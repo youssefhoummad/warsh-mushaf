@@ -79,6 +79,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: ./tools/ui_run.sh app/build/outputs/apk/debug/app-debug.apk
 
+      - name: The debug APK this run tested
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
       - name: Screenshots
         uses: actions/upload-artifact@v4
         if: always()
