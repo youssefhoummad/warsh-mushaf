@@ -423,6 +423,7 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
     var area by remember { mutableStateOf(IntSize.Zero) }
     var right by remember { mutableStateOf<ImageBitmap?>(null) }
     var left by remember { mutableStateOf<ImageBitmap?>(null) }
+    var current by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // كتقرا هنا ماشي داخل الرسم، باش القيمة تتبدل مع كل إطار والسحب كيمشي.
     val frac = pagerState.currentPageOffsetFraction
@@ -433,9 +434,11 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
         withContext(Dispatchers.IO) {
+            val c = pages.getOrNull(cur)?.let { renderPageBitmap(context, it, w, h, pal) }
             val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal) }
             val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal) }
             withContext(Dispatchers.Main) {
+                current = c?.asImageBitmap()
                 right = r?.asImageBitmap()
                 left = l?.asImageBitmap()
             }
@@ -450,6 +453,12 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         if (shift < -1f) {
             // الصفحة تحركات لليسر، فالبلاصة الخاوية على اليمين، وصفحة (index - 1) هي اللي كتدخل.
             val bandLeft = w + shift
+            // الصفحة اللي كيتقرا: نفس الصورة مرسومة فبلاصتها، كتبان غير فاش الـ View يبقى خاوي.
+            current?.let { bmp ->
+                clipRect(left = 0f, top = 0f, right = bandLeft, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
+                }
+            }
             right?.let { bmp ->
                 clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
@@ -457,6 +466,11 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
             }
         } else if (shift > 1f) {
             // الصفحة تحركات لليمن، فالبلاصة الخاوية على اليسار، وصفحة (index + 1) هي اللي كتدخل.
+            current?.let { bmp ->
+                clipRect(left = shift, top = 0f, right = w, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
+                }
+            }
             left?.let { bmp ->
                 clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
