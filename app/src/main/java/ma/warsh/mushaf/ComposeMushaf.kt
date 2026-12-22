@@ -54,6 +54,7 @@ import java.io.File
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -437,10 +438,13 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
     }
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
-        val w = size.width.toInt()
-        // فـ RTL الصفحة اللي من بعد (index + 1) كتجي على اليسار، واللي قبل (index - 1) على اليمين.
-        right?.let { drawImage(it, dstOffset = IntOffset(w, 0)) }
-        left?.let { drawImage(it, dstOffset = IntOffset(-w, 0)) }
+        val w = size.width
+        // فـ RTL: الصفحة اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
+        // الصفحتان كيتزحزحو مع السحب بنفس مقدار الصفحة الظاهرة، فالبلاصة اللي كتتخلى كتلقى فيها
+        // صفحة الجار مرسومة من قبل، من أول إطار.
+        val shift = pagerState.currentPageOffsetFraction * w
+        right?.let { drawImage(it, dstOffset = IntOffset((w + shift).roundToInt(), 0)) }
+        left?.let { drawImage(it, dstOffset = IntOffset((-w + shift).roundToInt(), 0)) }
     }
 }
 

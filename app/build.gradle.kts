@@ -25,8 +25,8 @@ android {
         applicationId = "ma.warsh.mushaf"
         minSdk = 24
         targetSdk = 36
-        versionCode = 30
-        versionName = "1.29"
+        versionCode = 31
+        versionName = "1.30"
     }
 
     signingConfigs {
