@@ -118,20 +118,27 @@ def main():
     # Hold the gesture open: finger down, moved part way, screencap, and only then lift it.
     # A plain `input swipe` finishes before the emulator has finished writing the PNG.
     w, h = D.screen()
-    y = int(h * 0.5)
-    x1, x2 = int(w * 0.85), int(w * 0.45)
-    D.shell("input motionevent DOWN %d %d" % (x1, y))
-    time.sleep(0.4)
-    for k in range(1, 7):
-        D.shell("input motionevent MOVE %d %d" % (x1 + (x2 - x1) * k // 6, y))
-        time.sleep(0.12)
-    time.sleep(0.5)
-    D.shot("r09-mid-drag")
-    note("mid-drag screenshot taken with the finger still down")
-    D.shell("input motionevent UP %d %d" % (x2, y))
-    time.sleep(2.0)
-    D.shot("r10-after-drag")
-    note("after the drag the reader shows: %s" % bottom_value("page"))
+
+    def held_drag(mid, end, tag):
+        y = int(h * 0.5)
+        D.shell("input motionevent DOWN %d %d" % (int(w * mid[0]), y))
+        time.sleep(0.4)
+        for k in range(1, 7):
+            D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * k / 6)), y))
+            time.sleep(0.12)
+        time.sleep(0.5)
+        D.shot("r09%s-mid-drag" % tag)
+        note("mid-drag %s: screenshot taken with the finger still down at %d%% of the way" % (tag or "forward", 40))
+        for k in range(1, 5):
+            D.shell("input motionevent MOVE %d %d" % (int(w * (mid[1] + (end - mid[1]) * k / 4)), y))
+            time.sleep(0.1)
+        D.shell("input motionevent UP %d %d" % (int(w * end), y))
+        time.sleep(2.0)
+        D.shot("r10%s-after-drag" % tag)
+        note("after the %s drag the reader shows: %s" % (tag or "forward", bottom_value("page")))
+
+    held_drag((0.85, 0.45), 0.10, "")           # dragging the page towards the next one
+    held_drag((0.15, 0.55), 0.90, "b-back")     # and back the other way
 
     # 5. dark mode: the status bar must be dark with readable icons.
     if not D.tap_text(["الإعدادات"], 15):
