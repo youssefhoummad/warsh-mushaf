@@ -24,10 +24,11 @@ def note(text):
 
 
 def label(prefix):
-    """The window's own value label, e.g. «الصفحة 4» or «الحزب 5»."""
+    """The window's own value label, e.g. «الصفحة 4» or «الحزب 5» (not the bare tab under the reader)."""
     for n in D.nodes(D.dump()):
-        if n["text"].startswith(prefix):
-            return n["text"]
+        t = n["text"]
+        if t.startswith(prefix) and len(t) > len(prefix) + 1:
+            return t
     return ""
 
 
@@ -86,6 +87,9 @@ def main():
     time.sleep(2.5)
     D.shot("r06-reader-after-hizb-jump")
     note("after انتقال the reader shows: %s" % bottom_value("hizb"))
+    time.sleep(4)
+    D.shot("r06b-reader-a-moment-later")
+    note("four seconds later the reader shows: %s" % bottom_value("hizb"))
 
     # 3. the × on the page window: does one press close it?
     D.tap_text(["الصفحة"], 20)
@@ -118,10 +122,20 @@ def main():
         note("settings gear not found")
     else:
         time.sleep(1.2)
-        D.tap_text(["داكن"], 10)
+        # the chip itself, not the row's description line («فاتح أو داكن أو تابع للهاتف»)
+        chip = None
+        for n in D.nodes(D.dump()):
+            if n["text"] == "داكن":
+                chip = n
+                break
+        if chip is not None:
+            D.tap_node(chip)
+        else:
+            tap_frac(0.343, 0.658)
         time.sleep(1.5)
+        D.shot("r11a-settings-dark")
         w, h = D.screen()
-        D.swipe(w // 2, int(h * 0.2), w // 2, int(h * 0.9), 350)  # close the sheet by dragging it down
+        D.swipe(w // 2, int(h * 0.65), w // 2, int(h * 0.95), 350)  # close the sheet by dragging it down
         time.sleep(1.5)
         D.shot("r11-dark-status-bar")
         note("dark mode screenshot taken with the status bar visible")
