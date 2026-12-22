@@ -24,11 +24,21 @@ def note(text):
 
 
 def label(prefix):
-    """The window's own value label, e.g. «الصفحة 4» or «الحزب 5» (not the bare tab under the reader)."""
-    for n in D.nodes(D.dump()):
+    """The window's own value label, e.g. «الصفحة 4» or «الحزب 5» (not the bare tab under the reader).
+
+    The label is sometimes two nodes (the word, then the number beside it), so fall back to
+    reading the number that sits on the same line as the word.
+    """
+    ns = D.nodes(D.dump())
+    for n in ns:
         t = n["text"]
         if t.startswith(prefix) and len(t) > len(prefix) + 1:
             return t
+    for n in ns:
+        if n["text"] == prefix:
+            near = [m for m in ns if m["text"].isdigit() and abs(m["y"] - n["y"]) < 90]
+            if near:
+                return "%s %s" % (prefix, near[0]["text"])
     return ""
 
 
@@ -105,15 +115,21 @@ def main():
     note("after one press on × the window is %s" % ("gone" if not window_open() else "still open"))
 
     # 4. mid-drag: screencap while the swipe is still moving, to see the neighbouring page.
+    # Hold the gesture open: finger down, moved part way, screencap, and only then lift it.
+    # A plain `input swipe` finishes before the emulator has finished writing the PNG.
     w, h = D.screen()
     y = int(h * 0.5)
-    p = subprocess.Popen(["adb", "shell", "input", "swipe", str(int(w * 0.85)), str(y), str(int(w * 0.15)), str(y), "3000"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1.2)
+    x1, x2 = int(w * 0.85), int(w * 0.45)
+    D.shell("input motionevent DOWN %d %d" % (x1, y))
+    time.sleep(0.4)
+    for k in range(1, 7):
+        D.shell("input motionevent MOVE %d %d" % (x1 + (x2 - x1) * k // 6, y))
+        time.sleep(0.12)
+    time.sleep(0.5)
     D.shot("r09-mid-drag")
-    note("mid-drag screenshot taken while the swipe was still running")
-    p.wait()
-    time.sleep(1.5)
+    note("mid-drag screenshot taken with the finger still down")
+    D.shell("input motionevent UP %d %d" % (x2, y))
+    time.sleep(2.0)
     D.shot("r10-after-drag")
     note("after the drag the reader shows: %s" % bottom_value("page"))
 
