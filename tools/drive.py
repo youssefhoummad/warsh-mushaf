@@ -321,13 +321,17 @@ def s_settings():
     tap_text(["فاتح"], 10)
     time.sleep(1.2)
     shot("21-settings-back-to-light")
-    tap_text(["إغلاق"], 8)
+    # close the sheet with back: the sheet's own close label is not reachable by text
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    shot("21b-after-settings-closed")
 
 
 def s_search():
-    # the settings sheet can still be over the reader: close it first
-    if tap_text(["إغلاق", "Close"], 3):
-        time.sleep(1)
+    # the settings sheet can still be over the reader: back closes it
+    if find(["المظهر"], 2) is not None:
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
     if not tap_text(["بحث"], 15):
         raise RuntimeError("search icon not found on the reader")
     time.sleep(1.5)
