@@ -71,9 +71,14 @@ class MushafPageView @JvmOverloads constructor(
         val n = max(lines.size, 1)
         val rowH = (bottom - top) / n
 
+        // حجم الخط: واحد لكل المصحف، محسوب على عدد الأسطر المعتاد (15) ماشي على عدد أسطر
+        // الصفحة. الصفحات اللي فيها أسطر قليلة (1 و 2، سبعة أسطر) كان الخط فيها كبير بزاف.
+        val REF_ROWS = 15f
+        val baseSize = (bottom - top) / REF_ROWS * 0.95f
+
         // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح
         textPaint.typeface = pageTypeface
-        var size = rowH * 0.95f
+        var size = baseSize
         textPaint.textSize = size
         var guard = 0
         while (guard < 300) {
@@ -95,7 +100,7 @@ class MushafPageView @JvmOverloads constructor(
             val cy = top + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                var bs = rowH * 0.34f
+                var bs = baseSize * 0.358f
                 centerPaint.textSize = bs
                 var g2 = 0
                 while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {

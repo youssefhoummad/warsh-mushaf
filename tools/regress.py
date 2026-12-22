@@ -163,6 +163,29 @@ def main():
         D.shot("r11-dark-status-bar")
         note("dark mode screenshot taken with the status bar visible")
 
+    # 6. حجم الخط: صفحة 1، صفحة 2، صفحة من الوسط، وآخر صفحة، كلها من نفس التشغيل.
+    def open_page(number, name):
+        D.shell("am force-stop %s" % D.PKG)
+        time.sleep(1)
+        xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
+               '<map>\n    <int name="last_page" value="%d" />\n</map>\n' % number)
+        with open("/tmp/mushaf_prefs.xml", "w") as f:
+            f.write(xml)
+        D.adb("push", "/tmp/mushaf_prefs.xml", "/data/local/tmp/mushaf_prefs.xml")
+        D.shell("run-as %s sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/mushaf_prefs.xml shared_prefs/mushaf.xml'" % D.PKG)
+        D.launch()
+        if D.find(["الصفحة"], 60) is None:
+            note("page %d did not open" % number)
+            return
+        time.sleep(3)
+        D.shot(name)
+        note("page %d: %s" % (number, bottom_value("page")))
+
+    open_page(1, "r12-page-1")
+    open_page(2, "r13-page-2")
+    open_page(300, "r14-page-300")
+    open_page(604, "r15-page-604")
+
     with open(LOG, "w") as f:
         f.write("\n".join(lines) + "\n")
     return 0
