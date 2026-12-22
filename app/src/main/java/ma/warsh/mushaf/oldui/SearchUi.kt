@@ -45,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -127,7 +129,12 @@ internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah
             Box {
                 Canvas(Modifier.matchParentSize()) {
                     highlight?.let { r ->
-                        drawRoundRect(color = pal.accent.copy(alpha = .16f), topLeft = r.topLeft, size = r.size,
+                        // شوية توسيع (3dp) باش الديل ديال الحرف الكبير (دال «الحمد») يدخل فالصندوق:
+                        // ذيل الدال كيخرج شوية على مستطيل الحرف نفسو. الجيران بعيدين بزاف على 3dp.
+                        val pad = 3.dp.toPx()
+                        drawRoundRect(color = pal.accent.copy(alpha = .16f),
+                            topLeft = Offset(r.left - pad, r.top - pad),
+                            size = Size(r.width + pad * 2f, r.height + pad * 2f),
                             cornerRadius = CornerRadius(6.dp.toPx()))
                     }
                 }
