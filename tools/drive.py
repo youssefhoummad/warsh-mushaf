@@ -328,11 +328,13 @@ def s_settings():
 
 
 def s_search():
-    # the settings sheet can still be over the reader: back closes it
+    # the settings sheet can still be over the reader: back closes it, and only then
     if find(["المظهر"], 2) is not None:
         shell("input keyevent KEYCODE_BACK")
-        time.sleep(1.5)
-    if not tap_text(["بحث"], 15):
+        time.sleep(2)
+    if find(["بحث"], 2) is None:
+        launch()                      # make sure the reader, not some other screen, is in front
+    if not tap_text(["بحث"], 20):
         raise RuntimeError("search icon not found on the reader")
     time.sleep(1.5)
     shot("22-search-open")
