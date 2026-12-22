@@ -340,7 +340,12 @@ def s_search():
     shot("22-search-open")
     if not type_arabic("الحمد"):
         raise RuntimeError("Arabic input needs the ADBKeyboard IME (set ADB_KB_APK in the workflow)")
-    time.sleep(3)
+    # the search runs over the whole text, so wait for the rows rather than shooting the spinner
+    for _ in range(40):
+        if [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]:
+            break
+        time.sleep(1)
+    time.sleep(1)
     shot("23-search-results")
     w, h = screen()
     rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
