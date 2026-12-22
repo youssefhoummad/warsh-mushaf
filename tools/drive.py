@@ -152,8 +152,20 @@ def pick_pack(filename):
                 tap_node(n)
                 break
         tap_text(["Downloads", "التنزيلات"], 5)
-    if not tap_text([filename], 15):
+    n = find([filename], 15)
+    if n is None:
         raise RuntimeError("file %s not visible in the picker" % filename)
+    # in the grid view the name label is not the tap target: tap the tile above it
+    shell("input tap %d %d" % (n["x"], max(10, n["y"] - 150)))
+    time.sleep(1.5)
+    if find([filename], 2) is not None:
+        tap_node(n)
+        time.sleep(1.5)
+    # the picker is gone once the app is the resumed activity again
+    for _ in range(20):
+        if PKG in shell("dumpsys activity activities | grep -m1 mResumedActivity"):
+            break
+        time.sleep(1)
 
 
 # ---------------------------------------------------------------- steps
