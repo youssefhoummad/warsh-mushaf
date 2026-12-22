@@ -173,6 +173,13 @@ def main():
             f.write(xml)
         D.adb("push", "/tmp/mushaf_prefs.xml", "/data/local/tmp/mushaf_prefs.xml")
         D.shell("run-as %s sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/mushaf_prefs.xml shared_prefs/mushaf.xml'" % D.PKG)
+        # الوضع الفاتح: هاد الصور كتبان فيها قياسات الخط مزيان (حبر غامق على ورق بيض)
+        theme = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
+                 '<map>\n    <string name="theme_mode">light</string>\n</map>\n')
+        with open("/tmp/mushaf_theme.xml", "w") as f:
+            f.write(theme)
+        D.adb("push", "/tmp/mushaf_theme.xml", "/data/local/tmp/mushaf_theme.xml")
+        D.shell("run-as %s sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/mushaf_theme.xml shared_prefs/quran_settings.xml'" % D.PKG)
         D.launch()
         if D.find(["الصفحة"], 60) is None:
             note("page %d did not open" % number)
