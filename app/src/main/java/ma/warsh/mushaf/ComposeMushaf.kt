@@ -208,10 +208,10 @@ fun ComposeMushaf(
                 // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
                 Box(Modifier.fillMaxSize()) {
                     // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
-                    // beyondViewportPageCount = 1: الصفحة اللي حداك كتترسم قبل ما تبدا السحبة، فما كتبانش
+                    // beyondViewportPageCount = 2: الصفحة اللي حداك كتترسم قبل ما تبدا السحبة، فما كتبانش
                     // صفحة خاوية وسط السحب. المحتوى كيتعطى للـ View فـ factory، فأول إطار ديالها فيه النص.
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f)),
-                        beyondViewportPageCount = 1) { index ->
+                        beyondViewportPageCount = 2) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
