@@ -146,10 +146,10 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(text("مصحف ورش", 30f, WarshPalette.strong, true).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-        root.addView(text("حزمة المصحف (الخطوط والصفحات) تُثبَّت مرة واحدة، ومن بعد كتحل المصحف عادي. تحديثات التطبيق ما كتحتاجش تعاود تنزيلها.",
+        root.addView(text("تُثبَّت حزمة المصحف (الخطوط والصفحات) مرة واحدة، ثم يُفتح المصحف مباشرة. تحديثات التطبيق لا تتطلب تنزيلها مرة أخرى.",
             17f, WarshPalette.muted).apply { gravity = Gravity.CENTER; setLineSpacing(dp(6).toFloat(), 1f) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)))
-        val button = text("ثبّت حزمة المصحف", 21f, WarshPalette.accent, true).apply {
+        val button = text("تثبيت حزمة المصحف", 21f, WarshPalette.accent, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { setColor(WarshPalette.surahBadge); shape = GradientDrawable.OVAL }
             setOnClickListener { pickPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
@@ -161,13 +161,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun installPack(uri: Uri) {
-        showPackInstaller("كنتحقق من الحزمة…")
+        showPackInstaller("جارٍ التحقق من الحزمة…")
         Thread {
             val result = MushafPack.install(this, uri)
             runOnUiThread {
                 when (result) {
                     is MushafPack.InstallResult.Ok -> recreate()
-                    is MushafPack.InstallResult.Failed -> showPackInstaller("ما تركباتش الحزمة: ${result.message}")
+                    is MushafPack.InstallResult.Failed -> showPackInstaller("لم تُثبَّت الحزمة: ${result.message}")
                 }
             }
         }.start()

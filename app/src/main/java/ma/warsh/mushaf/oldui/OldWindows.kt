@@ -882,7 +882,8 @@ internal fun HizbPickerWindow(
                                     .clickable { onToggleBookmark() }, contentAlignment = Alignment.Center) {
                                     BookmarkGlyph(target == bookmark, Modifier.size(30.dp))
                                 }
-                                Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape).background(pal.surfaceHigh)
+                                // زر الإغلاق بلا دائرة، كيما الإشارة المرجعية حداك: الجوج زوايا كيتشابهو.
+                                Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                                     .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
                             // العجلة في الوسط: فراغ مرن فوقها وآخر تحتها، فيتوسطها الفراغ بين الرأس والأزرار.
@@ -890,7 +891,8 @@ internal fun HizbPickerWindow(
                             // The hizb ruler: hizbs only, top to bottom from hizb 1 to hizb 60. Ticks at the ends look smaller and fainter.
                             // Changing the hizb does not touch the ruler, so the selected position stays the same.
                             // Narrower than the full dialog width: about 60%, centred, but never narrower than 180dp so the labels fit.
-                            BoxWithConstraints(Modifier.fillMaxWidth().height(320.dp)) {
+                            // ارتفاع الدولاب = 4 × WheelItemHeight (52dp) بالضبط، باش ما يتقطعش أي حزب فالحافة.
+                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 4)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
@@ -970,7 +972,8 @@ internal fun PagePickerWindow(
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             BookmarkGlyph(bookmarked, Modifier.align(Alignment.CenterStart).size(30.dp)
                 .clickable { onToggleBookmark() })
-            Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape).background(pal.surfaceHigh)
+            // زر الإغلاق بلا دائرة، كيما العلامة المرجعية حداك: الجوج زوايا كيتشابهو.
+            Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                 .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
         }
         // المحتوى (المعاينة + الدولاب + «الصفحة N» + السورة) متوسّط عموديا بين الشريط العلوي وزر الانتقال،

@@ -53,7 +53,7 @@ object MushafPack {
         val pagesJson = File(d, "pages.json")
         val parsed = runCatching { JSONObject(pagesJson.readText()).getJSONArray("pages").length() }.getOrNull()
             ?: return "pages.json غير صالح"
-        if (parsed != 604) return "pages.json فيه $parsed صفحة وليس 604"
+        if (parsed != 604) return "pages.json يحوي $parsed صفحة وليس 604"
         return null
     }
 

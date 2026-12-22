@@ -132,7 +132,7 @@ fun ComposeMushaf(
     LaunchedEffect(searchOpen) {
         if (!searchOpen || ayahs.isNotEmpty() || textError.isNotEmpty()) return@LaunchedEffect
         if (!MushafRepository.hasText(context)) {
-            textError = "حزمة النص الجديدة (v2) غير مثبتة. ثبّت الحزمة الجديدة باش يخدم البحث."
+            textError = "حزمة النص الجديدة (الإصدار 2) غير مثبتة. ثبِّت الحزمة الجديدة ليعمل البحث."
             return@LaunchedEffect
         }
         ayahs = withContext(Dispatchers.Default) { MushafRepository.loadAyahs(context) }
@@ -239,7 +239,7 @@ fun ComposeMushaf(
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
-                            WindowSurface(drag, heightFraction = 0.9f) {
+                            WindowSurface(drag, heightFraction = if (window == "الإعدادات") null else 0.9f) {
                                 when (window) {
                                     "الإعدادات" -> SettingsWindow(
                                         themeMode = themeMode,
@@ -256,7 +256,7 @@ fun ComposeMushaf(
                                         showHint = !prefs.getBoolean("surah_hint_dismissed", false),
                                         selectedSurah = pageMeta.getOrNull(page - 1)?.surah ?: 1,
                                         favorites = favorites,
-                                        font = null,
+                                        font = searchFont,
                                         onToggleFavorites = {},
                                         onDismissHint = { prefs.edit().putBoolean("surah_hint_dismissed", true).apply() },
                                         onPick = { number ->
@@ -277,7 +277,8 @@ fun ComposeMushaf(
                                             target = target,
                                             bookmark = prefs.getInt("bookmark_hizb", 0),
                                             start = hizbs.getOrNull(target - 1)?.let { h ->
-                                                Ayah(h.surah, h.surahName, h.ayah, "", h.page, h.number)
+                                                // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
+                                                Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
                                             onTarget = { },
                                             onToggleBookmark = { },
@@ -293,7 +294,7 @@ fun ComposeMushaf(
                                         bookmarked = prefs.getInt("bookmark_page", 0) == page,
                                         bookmarks = setOf(prefs.getInt("bookmark_page", 0)).filter { it > 0 }.toSet(),
                                         pageTotal = pages.size,
-                                        font = null,
+                                        font = searchFont,
                                         onTarget = { },
                                         onToggleBookmark = { },
                                         onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },

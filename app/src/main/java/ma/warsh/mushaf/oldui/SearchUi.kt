@@ -69,7 +69,7 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
     Box(modifier, contentAlignment = Alignment.Center) {
         if (!loaded) {
             Text(if (loadError.isNotEmpty()) "تعذّر تحميل نص القرآن الكامل. أعد فتح التطبيق بعد قليل."
-                else "نص القرآن الكامل ما زال يُحمَّل. جرّب البحث بعد لحظات.",
+                else "نص القرآن الكامل قيد التحميل. أعد المحاولة بعد لحظات.",
                 color = pal.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
         } else if (outcome == null || outcome.query != query) {
             CircularProgressIndicator(color = pal.accent)
@@ -91,16 +91,28 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
     }
 }
 
+// حركة (تشكيل) أو فراغ: ما كيدخلش ف حدود التلوين.
+private fun isMarkOrSpace(c: Char): Boolean {
+    if (c == ' ' || c == '\u00A0') return true
+    val t = Character.getType(c)
+    return t == Character.NON_SPACING_MARK.toInt() || t == Character.ENCLOSING_MARK.toInt() || t == Character.FORMAT.toInt()
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
     val pal = LocalPalette.current
+    // الحدود ديال التلوين كتقف على الحروف، ماشي على الحركات ولا الفراغ: باش الصندوق ما يفوتش للكلمة اللي حداك.
+    var from = hit.from.coerceIn(0, hit.snippet.length)
+    var to = hit.to.coerceIn(from, hit.snippet.length)
+    while (from < to && isMarkOrSpace(hit.snippet[from])) from++
+    while (to > from && isMarkOrSpace(hit.snippet[to - 1])) to--
     val snippet = buildAnnotatedString {
-        append(hit.snippet.substring(0, hit.from))
+        append(hit.snippet.substring(0, from))
         withStyle(SpanStyle(color = pal.accent, fontWeight = FontWeight.Bold, background = pal.accent.copy(alpha = .16f))) {
-            append(hit.snippet.substring(hit.from, hit.to))
+            append(hit.snippet.substring(from, to))
         }
-        append(hit.snippet.substring(hit.to))
+        append(hit.snippet.substring(to))
     }
     Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(18.dp))
         .combinedClickable(onClick = { onOpen(hit.ayah) }, onLongClick = { onPeek(hit.ayah) }),
