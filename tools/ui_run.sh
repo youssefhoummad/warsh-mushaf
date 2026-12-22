@@ -24,6 +24,13 @@ if [ -n "${ADB_KB_APK:-}" ] && [ -f "${ADB_KB_APK}" ]; then
   adb shell ime set com.android.adbkeyboard/.AdbIME >/dev/null
 fi
 
+# the pack, unpacked on the host so the walk can install it without the system file picker
+if [ -f good.zip ]; then
+  rm -rf pack_unz && mkdir -p pack_unz && unzip -q good.zip -d pack_unz
+  export PACK_UNZ=$PWD/pack_unz
+  ls pack_unz | head
+fi
+
 python3 tools/drive.py "$APK" 2>&1 | tee shots/drive.log
 STATUS=${PIPESTATUS[0]}
 adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true

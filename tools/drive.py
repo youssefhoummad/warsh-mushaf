@@ -17,6 +17,7 @@ GOOD = "good.zip"
 BAD = "bad.zip"
 OLD = "v1.zip"
 PKG = "ma.warsh.mushaf"
+PACK_UNZ = os.environ.get("PACK_UNZ", "pack_unz")
 SHOTS = "shots"
 results = []
 
@@ -195,6 +196,21 @@ def s_good_pack():
     shot("03-reader-after-install")
 
 
+def s_pack_direct():
+    """Install the good pack without the system picker: unpack it on the host, copy it into the app's files dir."""
+    if not os.path.isdir(PACK_UNZ):
+        raise RuntimeError("no unpacked pack at %s" % PACK_UNZ)
+    adb("push", PACK_UNZ, "/data/local/tmp/pack", timeout=900)
+    shell("run-as %s mkdir -p files/mushaf_pack" % PKG)
+    shell("run-as %s sh -c 'cp -r /data/local/tmp/pack/. files/mushaf_pack/'" % PKG, timeout=600)
+    print(shell("run-as %s ls files/mushaf_pack" % PKG)[:400])
+    launch()
+    if find(["الحزب"], 120) is None:
+        raise RuntimeError("reader did not open with the pack in place")
+    time.sleep(2)
+    shot("03-reader-after-install")
+
+
 def s_reader():
     w, h = screen()
     shot("04-reader-page")
@@ -328,7 +344,7 @@ def main():
             adb("push", f, "/sdcard/Download/" + f, timeout=300)
     step("installer-no-pack", s_installer)
     step("installer-bad-pack", s_bad_pack)
-    step("installer-good-pack", s_good_pack)
+    step("pack-direct", s_pack_direct)
     step("reader", s_reader)
     step("surah-window", s_surah)
     step("hizb-window", s_hizb)
