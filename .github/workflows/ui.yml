@@ -50,8 +50,10 @@ jobs:
             gh release download pack-v2 --pattern 'warsh-mushaf-pack-v2.zip' --dir . --clobber
           fi
           ls -l warsh-mushaf-pack-v2.zip
-          # a deliberately broken pack for the installer's failure path
-          head -c 200000 warsh-mushaf-pack-v2.zip > warsh-mushaf-pack-bad.zip
+          # short names: the system file picker cuts long names to "warsh-mushaf-...", which a tap cannot tell apart
+          mv warsh-mushaf-pack-v2.zip good.zip
+          head -c 200000 good.zip > bad.zip
+          ls -l good.zip bad.zip
 
       - name: Arabic input for the search step
         run: |

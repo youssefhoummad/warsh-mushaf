@@ -13,9 +13,9 @@ import time
 import xml.etree.ElementTree as ET
 
 APK = sys.argv[1] if len(sys.argv) > 1 else "app/build/outputs/apk/release/app-release.apk"
-GOOD = "warsh-mushaf-pack-v2.zip"
-BAD = "warsh-mushaf-pack-bad.zip"
-OLD = "warsh-mushaf-pack-v1.zip"
+GOOD = "good.zip"
+BAD = "bad.zip"
+OLD = "v1.zip"
 PKG = "ma.warsh.mushaf"
 SHOTS = "shots"
 results = []
