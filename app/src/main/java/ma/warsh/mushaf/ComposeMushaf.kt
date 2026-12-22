@@ -155,17 +155,6 @@ fun ComposeMushaf(
     }
 
     // الصفحة الحالية تُقرأ في تأثير، لا أثناء التركيب، حتى لا تُعاد النوافذ كل إطار.
-    // خط الصفحة الجارة كيتحمل قبل السحبة (الملف كيتقرا من الحزمة)، باش الصفحة اللي كتجي مع الصبع تكون جاهزة.
-    LaunchedEffect(pagerState.currentPage) {
-        val i = pagerState.currentPage
-        withContext(Dispatchers.IO) {
-            listOf(i - 1, i + 1).forEach { j ->
-                val number = pages.getOrNull(j)?.number ?: return@forEach
-                runCatching { MushafRepository.pageTypeface(context, number) }
-            }
-        }
-    }
-
     LaunchedEffect(pagerState.currentPage) {
         val current = pages.getOrNull(pagerState.currentPage)?.number ?: return@LaunchedEffect
         if (current != page) {
@@ -219,14 +208,24 @@ fun ComposeMushaf(
                 // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
                 Box(Modifier.fillMaxSize()) {
                     // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
-                    // beyondViewportPageCount = 1: الصفحة اللي حداك كتترسم قبل ما تبدا السحبة، فما كتبانش صفحة خاوية
-                    // وسط السحب. الخط ديالها كيتحمل قبليا فـ LaunchedEffect تحت.
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f)),
-                        beyondViewportPageCount = 1) { index ->
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f))) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
-                            factory = { ctx -> MushafPageView(ctx) },
+                            // الصفحة كتتعطى للـ View فاش كيتخلق، ماشي غير فـ update: هكذا أول إطار ديال
+                            // الصفحة اللي كتجي مع السحبة كيكون فيه النص، ماشي سطح خاوي.
+                            factory = { ctx ->
+                                MushafPageView(ctx).also { v ->
+                                    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                    v.setPage(
+                                        pd.number,
+                                        pd.lines,
+                                        pd.centeredLineIndices,
+                                        MushafRepository.pageTypeface(context, pd.number),
+                                        MushafRepository.basmalaTypeface(context, pd.number),
+                                    )
+                                }
+                            },
                             update = { view ->
                                 // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
