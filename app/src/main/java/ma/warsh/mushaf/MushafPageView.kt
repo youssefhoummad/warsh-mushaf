@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * رسم صفحة من مصحف ورش بخط الصفحة الخاص بها (خطوط وحي).
@@ -76,9 +77,14 @@ class MushafPageView @JvmOverloads constructor(
         val REF_ROWS = 15f
         val baseSize = (bottom - top) / REF_ROWS * 0.95f
 
-        // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح
+        // سقف الحجم: الخط المعياري ديال الكتاب، هو الحجم اللي كيعمر فيه أطول سطر ف الصفحات
+        // الممتلئة العرض كامل (BOOK_LINE_EM). بلا هاد السقف كل صفحة كتصغر الخط حتى يدخل
+        // أطول سطر ديالها، فالصفحات الخفيفة كتاخد الحجم الكبير ديال السقف.
+        val standardSize = min(baseSize, maxW / BOOK_LINE_EM)
+
+        // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح، ولكن ما كيتعداش السقف
         textPaint.typeface = pageTypeface
-        var size = baseSize
+        var size = standardSize
         textPaint.textSize = size
         var guard = 0
         while (guard < 300) {
@@ -135,6 +141,13 @@ class MushafPageView @JvmOverloads constructor(
     companion object {
         const val BASMALA = "b"
         const val BASMALA_GLYPH = "\uF8DC"
+
+        /**
+         * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
+         * بخطوطها: الوسيط 16.497 (أطول سطر ف الكتاب كله 17.683 ف الصفحة 576، وهو شاذ).
+         * على هاد القياس كيتحسب حجم خط واحد لكل المصحف: maxW / BOOK_LINE_EM.
+         */
+        private const val BOOK_LINE_EM = 16.497f
 
         fun arabicDigits(n: Int): String {
             // Western Arabic numerals are the convention used in the Moroccan reference UI.
