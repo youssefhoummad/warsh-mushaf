@@ -25,10 +25,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: SDK parts (compileSdk 36)
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Install SDK parts (compileSdk 36)
+        run: |
+          SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" >/dev/null
 
       - uses: gradle/actions/setup-gradle@v4
         with:
