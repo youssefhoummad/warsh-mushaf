@@ -33,5 +33,9 @@ fi
 
 python3 tools/drive.py "$APK" 2>&1 | tee shots/drive.log
 STATUS=${PIPESTATUS[0]}
+# Extra check: do the page and hizb windows really move the reader, dark status bar, mid-drag page, close button.
+if [ "${REGRESS:-1}" != "0" ]; then
+  python3 tools/regress.py 2>&1 | tee shots/regress.log || true
+fi
 adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
 exit "$STATUS"

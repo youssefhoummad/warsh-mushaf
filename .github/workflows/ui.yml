@@ -9,6 +9,10 @@ on:
         description: 'Direct URL of warsh-mushaf-pack-v2.zip (leave empty to take the pack-v2 release asset of this repo)'
         required: false
         default: ''
+      regress:
+        description: 'Run the extra page/hizb/dark/mid-drag check (1 by default, 0 to skip)'
+        required: false
+        default: '1'
   push:
     branches: [main]
   pull_request:
@@ -70,6 +74,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ADB_KB_APK: ${{ github.workspace }}/ADBKeyboard.apk
+          REGRESS: ${{ github.event.inputs.regress }}
         with:
           api-level: 34
           arch: x86_64

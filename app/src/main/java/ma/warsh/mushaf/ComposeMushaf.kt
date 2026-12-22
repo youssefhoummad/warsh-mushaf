@@ -101,6 +101,10 @@ fun ComposeMushaf(
     var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
+    // الهدف المؤقت ديال النافذتين: الصفحة و الحزب اللي كيبينو دابا قبل «انتقال».
+    // بلا هاد الحالة، onTarget كان فارغ و الهدف ما كيتبدلش، ف«انتقال» كيرجع لنفس الصفحة.
+    var pageTarget by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
+    var hizbTarget by remember { mutableIntStateOf(pageMeta.getOrNull(initialPage - 1)?.hizb ?: 1) }
     // البحث: نفس حالة التطبيق السابق (خانة، نتيجة، نظرة عند الضغط المطول).
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -120,9 +124,15 @@ fun ComposeMushaf(
     SideEffect {
         (rootView.context as? Activity)?.window?.let { w ->
             WindowCompat.getInsetsController(w, rootView).apply {
+                // أيقونات شريط الحالة: داكنة على الفاتح، فاتحة على الداكن.
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
+            // شريط الحالة كياخد لون خلفية التطبيق (قاعدة كل تطبيقاته)، و شريط التنقل لون الشريط السفلي.
+            // هاد السطرين ضروريين حيت الثيم فـ themes.xml كيثبت statusBarColor على الفاتح.
+            @Suppress("DEPRECATION")
+            w.statusBarColor = pal.bg.toArgb()
+            @Suppress("DEPRECATION")
             w.navigationBarColor = pal.bottomBar.toArgb()
             w.isNavigationBarContrastEnforced = false
         }
@@ -145,6 +155,17 @@ fun ComposeMushaf(
     }
 
     // الصفحة الحالية تُقرأ في تأثير، لا أثناء التركيب، حتى لا تُعاد النوافذ كل إطار.
+    // خط الصفحة الجارة كيتحمل قبل السحبة (الملف كيتقرا من الحزمة)، باش الصفحة اللي كتجي مع الصبع تكون جاهزة.
+    LaunchedEffect(pagerState.currentPage) {
+        val i = pagerState.currentPage
+        withContext(Dispatchers.IO) {
+            listOf(i - 1, i + 1).forEach { j ->
+                val number = pages.getOrNull(j)?.number ?: return@forEach
+                runCatching { MushafRepository.pageTypeface(context, number) }
+            }
+        }
+    }
+
     LaunchedEffect(pagerState.currentPage) {
         val current = pages.getOrNull(pagerState.currentPage)?.number ?: return@LaunchedEffect
         if (current != page) {
@@ -175,7 +196,11 @@ fun ComposeMushaf(
                                 selected = selected,
                                 onClick = {
                                     tab = name
-                                    window = if (window == name) "" else name
+                                    val next = if (window == name) "" else name
+                                    // كل مرة كتحل النافذة كتبدا من الصفحة/الحزب اللي هو دابا.
+                                    if (next == "الصفحة") pageTarget = page
+                                    if (next == "الحزب") hizbTarget = pageMeta.getOrNull(page - 1)?.hizb ?: 1
+                                    window = next
                                 },
                                 icon = { TabValue(value = tabValue(name, page, pageMeta), selected = selected, pal = pal) },
                                 label = { TabCaption(caption = name, selected = selected, pal = pal) },
@@ -194,7 +219,10 @@ fun ComposeMushaf(
                 // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
                 Box(Modifier.fillMaxSize()) {
                     // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f))) { index ->
+                    // beyondViewportPageCount = 1: الصفحة اللي حداك كتترسم قبل ما تبدا السحبة، فما كتبانش صفحة خاوية
+                    // وسط السحب. الخط ديالها كيتحمل قبليا فـ LaunchedEffect تحت.
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f)),
+                        beyondViewportPageCount = 1) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -272,7 +300,7 @@ fun ComposeMushaf(
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
-                                        val target = pageMeta.getOrNull(page - 1)?.hizb ?: 1
+                                        val target = hizbTarget
                                         HizbPickerWindow(
                                             drag = drag,
                                             target = target,
@@ -281,7 +309,7 @@ fun ComposeMushaf(
                                                 // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
                                                 Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
-                                            onTarget = { },
+                                            onTarget = { hizbTarget = it },
                                             onToggleBookmark = { },
                                             onGo = { ayah -> scope.launch { pagerState.scrollToPage(ayah.page - 1) }; window = "" },
                                             onClose = { window = "" },
@@ -289,14 +317,14 @@ fun ComposeMushaf(
                                     }
                                     else -> PagePickerWindow(
                                         drag = drag,
-                                        target = page,
-                                        preview = pageMeta.getOrNull(page - 1)?.preview.orEmpty(),
-                                        surahName = pageMeta.getOrNull(page - 1)?.surahName.orEmpty(),
-                                        bookmarked = prefs.getInt("bookmark_page", 0) == page,
+                                        target = pageTarget,
+                                        preview = pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty(),
+                                        surahName = pageMeta.getOrNull(pageTarget - 1)?.surahName.orEmpty(),
+                                        bookmarked = prefs.getInt("bookmark_page", 0) == pageTarget,
                                         bookmarks = setOf(prefs.getInt("bookmark_page", 0)).filter { it > 0 }.toSet(),
                                         pageTotal = pages.size,
                                         font = searchFont,
-                                        onTarget = { },
+                                        onTarget = { pageTarget = it },
                                         onToggleBookmark = { },
                                         onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },
                                         onClose = { window = "" },
