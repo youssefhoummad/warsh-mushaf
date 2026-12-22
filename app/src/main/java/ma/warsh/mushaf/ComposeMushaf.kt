@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -220,9 +221,6 @@ fun ComposeMushaf(
                 Box(Modifier.fillMaxSize()) {
                     // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
                     Box(Modifier.fillMaxSize().padding(top = Dp(48f))) {
-                    // صفحة الجار مرسومة فـ bitmap تحت الـ pager، فكتبان من أول إطار ديال السحبة،
-                    // وما كتحتاجش صفحة تانية مкомпوزة حدا الصفحة الظاهرة (هي اللي كانت كتخلي الرسم يختفي).
-                    NeighbourBackdrop(pagerState, pages, pal)
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
@@ -254,6 +252,9 @@ fun ComposeMushaf(
                             },
                         )
                     }
+                    // صفحة الجار مرسومة فـ bitmap فوق الـ pager، مقصوصة على البلاصة اللي خلاها،
+                    // فكتبان من أول إطار ديال السحبة، وما كتحتاجش صفحة تانية مركبة حداها.
+                    NeighbourBackdrop(pagerState, pages, pal)
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -412,8 +413,9 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
 
 /**
  * صفحة الجار قبل ما تبدا السحبة: كترسم الصفحة اللي على اليمين واللي على اليسار فـ bitmap،
- * وكتلصقهم تحت الـ pager. الـ pager كيزحزح الصفحة الظاهرة براسها، فالبلاصة اللي كتبقى خاوية
- * كتلقى فيها الصفحة الجاية مرسومة من قبل. جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
+ * وكتلصقهم فوق الـ pager مقصوصين على البلاصة اللي خلاها الصفحة الظاهرة. هكذا ما كايناش
+ * صفحة تانية مركبة حداها، والبلاصة الخاوية كتلقى فيها صفحة الجار من أول إطار.
+ * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
 @Composable
 private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette) {
@@ -421,6 +423,9 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
     var area by remember { mutableStateOf(IntSize.Zero) }
     var right by remember { mutableStateOf<ImageBitmap?>(null) }
     var left by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    // كتقرا هنا ماشي داخل الرسم، باش القيمة تتبدل مع كل إطار والسحب كيمشي.
+    val frac = pagerState.currentPageOffsetFraction
 
     LaunchedEffect(pagerState.currentPage, area, pal) {
         val cur = pagerState.currentPage
@@ -439,12 +444,25 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
         val w = size.width
-        // فـ RTL: الصفحة اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
-        // الصفحتان كيتزحزحو مع السحب بنفس مقدار الصفحة الظاهرة، فالبلاصة اللي كتتخلى كتلقى فيها
-        // صفحة الجار مرسومة من قبل، من أول إطار.
-        val shift = pagerState.currentPageOffsetFraction * w
-        right?.let { drawImage(it, dstOffset = IntOffset((w + shift).roundToInt(), 0)) }
-        left?.let { drawImage(it, dstOffset = IntOffset((-w + shift).roundToInt(), 0)) }
+        val h = size.height
+        // فـ RTL: اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
+        val shift = frac * w
+        if (shift < -1f) {
+            // الصفحة تحركات لليسر، فالبلاصة الخاوية على اليمين، وصفحة (index - 1) هي اللي كتدخل.
+            val bandLeft = w + shift
+            right?.let { bmp ->
+                clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
+                }
+            }
+        } else if (shift > 1f) {
+            // الصفحة تحركات لليمن، فالبلاصة الخاوية على اليسار، وصفحة (index + 1) هي اللي كتدخل.
+            left?.let { bmp ->
+                clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
+                }
+            }
+        }
     }
 }
 
