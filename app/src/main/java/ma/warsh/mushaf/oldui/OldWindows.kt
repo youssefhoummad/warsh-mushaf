@@ -759,7 +759,8 @@ internal fun SurahPickerWindow(
                             // The pickers' close button: the same 46dp circle in the surface-high tone, the same 20dp
                             // glyph, the same distance from the top (18dp + half a 56dp row) and from the end edge
                             // (14dp of the window's own padding plus 8dp here, plus half the button).
-                            Box(Modifier.align(Alignment.CenterStart).padding(end = 8.dp).size(46.dp).clip(CircleShape).background(pal.surfaceHigh)
+                            // زر الإغلاق بلا دائرة، كيما القلب حداك.
+                            Box(Modifier.align(Alignment.CenterStart).padding(end = 8.dp).size(46.dp).clip(CircleShape)
                                 .clickable { onClose() }, contentAlignment = Alignment.Center) {
                                 CloseGlyph(pal.strong, Modifier.size(20.dp))
                             }
@@ -891,8 +892,9 @@ internal fun HizbPickerWindow(
                             // The hizb ruler: hizbs only, top to bottom from hizb 1 to hizb 60. Ticks at the ends look smaller and fainter.
                             // Changing the hizb does not touch the ruler, so the selected position stays the same.
                             // Narrower than the full dialog width: about 60%, centred, but never narrower than 180dp so the labels fit.
-                            // ارتفاع الدولاب = 4 × WheelItemHeight (52dp) بالضبط، باش ما يتقطعش أي حزب فالحافة.
-                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 4)) {
+                            // ارتفاع الدولاب = 5 × WheelItemHeight (52dp) بالضبط. القيمة فردية، فالحزب المختار كيبقى فوسط
+                            // الدولاب و كيبقى فوقو و تحتو عدد صحيح من الأرقام: ما كيتقطع حتى حزب فالحافة.
+                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 5)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
@@ -1415,7 +1417,7 @@ internal fun WindowLayer(onDismiss: () -> Unit, onLightTap: (() -> Unit)? = null
  */
 @Composable
 internal fun WindowSurface(drag: DragDismissState, windowTab: String = "", bottomPad: Dp? = null,
-                            heightFraction: Float? = null, content: @Composable () -> Unit) {
+                            heightFraction: Float? = null, wrapContent: Boolean = false, content: @Composable () -> Unit) {
     val pal = LocalPalette.current
     val insets = WindowInsets.navigationBars
     val bottomInset = insets.getBottom(LocalDensity.current)
@@ -1445,12 +1447,13 @@ internal fun WindowSurface(drag: DragDismissState, windowTab: String = "", botto
             shape = RoundedCornerShape(topStart = WindowCorner, topEnd = WindowCorner),
             color = pal.surface,
         ) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+            Column(Modifier.fillMaxWidth().then(if (wrapContent) Modifier else Modifier.fillMaxHeight())) {
                 Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 44.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(pal.divider))
                 }
                 // محتوى النافذة محاذى للأسفل داخل سطحها.
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) { content() }
+                Box(Modifier.fillMaxWidth().then(if (wrapContent) Modifier else Modifier.weight(1f)),
+                    contentAlignment = Alignment.BottomCenter) { content() }
             }
         }
     }
@@ -1665,16 +1668,17 @@ internal fun SettingsWindow(
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
-    Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 14.dp, vertical = 9.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)) {
         // The handle stays at the top; only the settings below it scroll.
         Box(Modifier.fillMaxWidth().height(58.dp)) {
             Text("الإعدادات", Modifier.align(Alignment.Center), color = pal.gold, fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui)
-            Surface(shape = CircleShape, color = pal.surface, modifier = Modifier.align(Alignment.CenterEnd).size(44.dp).clickable { onClose() }) {
-                Box(contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(22.dp)) }
+            // زر الإغلاق بلا خلفية، كيما باقي النوافذ.
+            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) {
+                CloseGlyph(pal.strong, Modifier.size(22.dp))
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             SettingsSection("المظهر والقراءة", pal) {
                 SettingsRow("المظهر", pal, "فاتح أو داكن أو تابع للهاتف.",
                     control = {

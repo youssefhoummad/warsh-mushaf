@@ -6,6 +6,7 @@ package ma.warsh.mushaf.oldui
 // داخل مساحة الصفحة (التطبيق السابق كان كيديرهم فوق الصفحة بشريط الحالة).
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -37,9 +38,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -52,6 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -91,25 +98,21 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
     }
 }
 
-// حركة (تشكيل) أو فراغ: ما كيدخلش ف حدود التلوين.
-private fun isMarkOrSpace(c: Char): Boolean {
-    if (c == ' ' || c == '\u00A0') return true
-    val t = Character.getType(c)
-    return t == Character.NON_SPACING_MARK.toInt() || t == Character.ENCLOSING_MARK.toInt() || t == Character.FORMAT.toInt()
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
     val pal = LocalPalette.current
-    // الحدود ديال التلوين كتقف على الحروف، ماشي على الحركات ولا الفراغ: باش الصندوق ما يفوتش للكلمة اللي حداك.
+    // الحدود ديال التلوين: كنبداو من الحروف، ماشي من الحركات ولا الفراغ.
     var from = hit.from.coerceIn(0, hit.snippet.length)
     var to = hit.to.coerceIn(from, hit.snippet.length)
     while (from < to && isMarkOrSpace(hit.snippet[from])) from++
     while (to > from && isMarkOrSpace(hit.snippet[to - 1])) to--
+    // التلوين كيتحسب من المستطيل اللي كتحتلو الكلمة فعليا بعد ما يتلاى النص بخط ورش، ماشي من عدد الحروف:
+    // هكذا الصندوق ما كيتعداش للكلمة اللي حداها.
+    var highlight by remember(hit.snippet, from, to, font) { mutableStateOf<Rect?>(null) }
     val snippet = buildAnnotatedString {
         append(hit.snippet.substring(0, from))
-        withStyle(SpanStyle(color = pal.accent, fontWeight = FontWeight.Bold, background = pal.accent.copy(alpha = .16f))) {
+        withStyle(SpanStyle(color = pal.accent, fontWeight = FontWeight.Bold)) {
             append(hit.snippet.substring(from, to))
         }
         append(hit.snippet.substring(to))
@@ -121,9 +124,39 @@ internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah
             Text("${hit.ayah.surahName} - الآية ${westernNumber(hit.ayah.number)} · صفحة ${westernNumber(hit.ayah.page)}",
                 color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text(snippet, color = pal.ink, fontSize = 17.sp, lineHeight = 28.sp, fontFamily = AppType.quran(font))
+            Box {
+                Canvas(Modifier.matchParentSize()) {
+                    highlight?.let { r ->
+                        drawRoundRect(color = pal.accent.copy(alpha = .16f), topLeft = r.topLeft, size = r.size,
+                            cornerRadius = CornerRadius(6.dp.toPx()))
+                    }
+                }
+                Text(snippet, color = pal.ink, fontSize = 17.sp, lineHeight = 28.sp, fontFamily = AppType.quran(font),
+                    onTextLayout = { layout -> highlight = wordRect(layout, from, to) })
+            }
         }
     }
+}
+
+// مستطيل الكلمة كما ترسمت فعلا: اجتماع مستطيلات حروفها (بلا الحركات و الفراغ).
+private fun wordRect(layout: TextLayoutResult, from: Int, to: Int): Rect? {
+    var r: Rect? = null
+    for (i in from until to) {
+        if (i >= layout.layoutInput.text.length) break
+        if (isMarkOrSpace(layout.layoutInput.text[i])) continue
+        val b = layout.getBoundingBox(i)
+        r = r?.let { old ->
+            Rect(minOf(old.left, b.left), minOf(old.top, b.top), maxOf(old.right, b.right), maxOf(old.bottom, b.bottom))
+        } ?: b
+    }
+    return r
+}
+
+// حركة (تشكيل) أو فراغ: ما كيدخلش ف حدود التلوين.
+private fun isMarkOrSpace(c: Char): Boolean {
+    if (c == ' ' || c == '\u00A0') return true
+    val t = Character.getType(c)
+    return t == Character.NON_SPACING_MARK.toInt() || t == Character.ENCLOSING_MARK.toInt() || t == Character.FORMAT.toInt()
 }
 
 /**

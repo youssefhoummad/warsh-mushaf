@@ -239,7 +239,8 @@ fun ComposeMushaf(
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
-                            WindowSurface(drag, heightFraction = if (window == "الإعدادات") null else 0.9f) {
+                            WindowSurface(drag, heightFraction = if (window == "الإعدادات") null else 0.9f,
+                                wrapContent = window == "الإعدادات") {
                                 when (window) {
                                     "الإعدادات" -> SettingsWindow(
                                         themeMode = themeMode,
