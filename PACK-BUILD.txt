@@ -1,0 +1,96 @@
+HOW TO BUILD THE MUSHAF PACK (warsh-mushaf-pack-v2.zip)
+=======================================================
+Written 2026-12-22 for the 1.18 source tree. Reproducible without the original build box.
+
+WHAT THE PACK IS
+The app ships without content. A pack is a zip the user installs once through the app's own
+installer screen; the app unpacks it into filesDir/mushaf_pack and verifies it before swapping
+anything (MushafPack.verify + MushafPack.install in app/src/main/java/ma/warsh/mushaf/MushafPack.kt).
+
+LAYOUT INSIDE THE ZIP (all paths at the root of the zip)
+  fonts/QCF4_Warsh_01_W.ttf ... fonts/QCF4_Warsh_50_W.ttf   (50 files)
+  pages.json          604 pages, each {"p":n,"l":[...lines...]}
+  page_meta.json      per page: {"p","h","s","name","preview"}
+  hizbs.json          60 hizbs: {"n","s","name","a","p"}
+  surahs.json         114 surahs: {"n","name","page","ayahs"}
+  quran_text.json     full text: {"meta":...,"surahs":[{"number","name_ar","ayahs":[{"ayah","text","page","hizb"}]}]}
+  UthmanicWarsh-v-3.0.ttf   the text face used for search results and the peek window
+  manifest.json       {"version":2,"pages":604,"fonts":50,"text":true,"files":{"<path>":"<sha256>",...}}
+
+WHERE EACH FILE COMES FROM
+1) The 50 page fonts, the full text and the text face come from the public source release of the
+   earlier app (quran v105):
+     https://github.com/youssefhoummad/quran/releases/download/v105/quran-0.1.105-source.zip
+   inside it:
+     app/src/main/assets/fonts/QCF4_Warsh_01_W.ttf ... _50_W.ttf   -> pack fonts/
+     app/src/main/assets/warsh-quran.json                          -> pack quran_text.json (rename)
+     app/src/main/assets/UthmanicWarsh-v-3.0.ttf                    -> pack root (same name)
+   (warsh-quran.json and UthmanicWarsh-v-3.0.ttf are also in the working copy of that repo at
+   app/src/main/assets/.)
+
+2) pages.json, page_meta.json, hizbs.json and surahs.json are NOT public: they belong to the
+   user's own project (WarshMushaf_source_no_fonts.zip, assets/). Any CI needs those four files
+   supplied (they are excluded from this source zip on purpose). Verify them by sha256 before use:
+     pages.json      299484 B  918a40e1a4e9bbee163b356daa102529e6d889408ab229892468b9bccf1984ed
+     page_meta.json  228332 B  9479c1a10f267de78a39af90aded80b93640976468cc22aea81c8192f431f47c
+     hizbs.json        3313 B  4ea9c4b54a4d7a2b52659af3d1ff23419109221871449ce3a8e6d22da2236a99
+     surahs.json       7310 B  1002e52f8d5fce298bc16f7bc25058ea5853d77d35c57f0210d6b2a05ce4dde5
+   Reference sha256 for the two files taken from the public release:
+     quran_text.json (warsh-quran.json)  1897007 B  8777f857dfbad93b68ffbc4a6d6751454a00d50e5f734f83a55947db21e72a69
+     UthmanicWarsh-v-3.0.ttf              251428 B  b644f1c6665baa95c9c0ab40b01a7f3e89edc42a0f50d3b244318a843bec81a9
+
+STEPS
+  mkdir pack && cd pack
+  # 1. the 50 fonts
+  mkdir fonts
+  for i in $(seq -w 1 50); do cp "<release>/app/src/main/assets/fonts/QCF4_Warsh_${i}_W.ttf" fonts/; done
+  # 2. the text and the text face
+  cp "<release>/app/src/main/assets/warsh-quran.json" quran_text.json
+  cp "<release>/app/src/main/assets/UthmanicWarsh-v-3.0.ttf" .
+  # 3. the four JSONs from the app project
+  cp <project>/assets/{pages,page_meta,hizbs,surahs}.json .
+  # 4. the manifest (python3, standard library only)
+  python3 - <<'PY'
+  import json, hashlib, os
+  files = {}
+  for root, dirs, fs in os.walk('.'):
+      for f in fs:
+          p = os.path.join(root, f).replace('./', '', 1)
+          if p == 'manifest.json':
+              continue
+          files[p] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+  man = {"version": 2, "pages": 604, "fonts": 50, "text": True, "files": dict(sorted(files.items()))}
+  json.dump(man, open('manifest.json', 'w'), ensure_ascii=False, indent=1)
+  print(len(files), 'files')
+  PY
+  # 5. zip it (any zip tool; entries at the root)
+  cd pack && zip -q -r -X ../warsh-mushaf-pack-v2.zip .
+
+CHECK BEFORE SHIPPING
+  - manifest lists 56 files; 50 of them under fonts/
+  - unzip -l shows pages.json with 604 pages:
+      python3 -c "import json;print(len(json.load(open('pages.json'))['pages']))"
+  - every sha256 in manifest.json matches its file
+  - cross-check the two data sets agree on the hizb of every page (this is what proves a search
+    hit's page number is the same page the mushaf draws):
+      python3 - <<'PY'
+      import json
+      q = json.load(open('quran_text.json')); pm = json.load(open('page_meta.json'))['pages']
+      first = {}
+      for s in q['surahs']:
+          for a in s['ayahs']:
+              first.setdefault(a['page'], a['hizb'])
+      print('mismatches', sum(1 for r in pm if first.get(r['p']) != r['h']), 'of', len(pm))
+      PY
+    expected: mismatches 0 of 604
+
+REFERENCE BUILD (this exact recipe, 2026-12-22)
+  59,541,372 B, md5 019fbedcc5dea0c77ef488a89cf0243e
+  (pack v1, without quran_text.json and the text face, was 59,082,770 B, md5 8388c010d87327f36c0c74df1ac72201)
+
+WHAT THE APP ACCEPTS
+MushafPack.verify rejects the pack unless: manifest.json exists and parses; pages == 604;
+fonts == 50; every file named in manifest.json exists with a matching sha256; fonts/ holds exactly
+50 .ttf; pages.json parses to 604 pages. install() unpacks to a temp dir, verifies, then swaps, so a
+bad pack leaves the previous one untouched. A truncated zip, a renamed file, or a single altered
+byte fails the check and the installer shows why.

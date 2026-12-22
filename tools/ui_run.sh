@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs the UI walk on the emulator the workflow started and keeps the screenshots in ./shots.
+set -uo pipefail
+APK="${1:-app/build/outputs/apk/release/app-release.apk}"
+mkdir -p shots
+
+adb wait-for-device
+# The boot is done when the package manager answers and the launcher is up.
+for i in $(seq 1 120); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+  sleep 2
+done
+adb shell settings put global window_animation_scale 0.5
+adb shell settings put global transition_animation_scale 0.5
+adb shell settings put global animator_duration_scale 1.0
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000
+adb shell svc power stayon true >/dev/null 2>&1 || true
+
+# Optional: an IME that can type Arabic from adb (search needs it). Without it the search step is skipped and said so.
+if [ -n "${ADB_KB_APK:-}" ] && [ -f "${ADB_KB_APK}" ]; then
+  adb install -r "$ADB_KB_APK" >/dev/null && adb shell ime enable com.android.adbkeyboard/.AdbIME >/dev/null
+  adb shell ime set com.android.adbkeyboard/.AdbIME >/dev/null
+fi
+
+python3 tools/drive.py "$APK" 2>&1 | tee shots/drive.log
+STATUS=${PIPESTATUS[0]}
+adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
+exit "$STATUS"

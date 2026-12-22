@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Walks the mushaf app on the emulator and shoots one screenshot per feature.
+
+Nothing here touches the app's source: it installs the built APK, installs the pack the way a
+person does (through the installer screen and the system file picker), then drives the UI with
+adb taps found from the accessibility tree, not from hard-coded coordinates.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+APK = sys.argv[1] if len(sys.argv) > 1 else "app/build/outputs/apk/release/app-release.apk"
+GOOD = "warsh-mushaf-pack-v2.zip"
+BAD = "warsh-mushaf-pack-bad.zip"
+OLD = "warsh-mushaf-pack-v1.zip"
+PKG = "ma.warsh.mushaf"
+SHOTS = "shots"
+results = []
+
+
+def run(args, timeout=120):
+    p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    return p.stdout + p.stderr
+
+
+def adb(*args, timeout=120):
+    return run(["adb", *args], timeout=timeout)
+
+
+def shell(cmd, timeout=120):
+    return adb("shell", cmd, timeout=timeout)
+
+
+def shot(name):
+    path = os.path.join(SHOTS, name + ".png")
+    with open(path, "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=120)
+    print("shot", path, os.path.getsize(path), "bytes")
+    return path
+
+
+def dump():
+    for _ in range(3):
+        shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml")
+        if "<hierarchy" in xml:
+            return xml
+        time.sleep(0.5)
+    return ""
+
+
+def nodes(xml):
+    try:
+        root = ET.fromstring(xml[xml.index("<hierarchy"):])
+    except Exception:
+        return []
+    out = []
+    for n in root.iter("node"):
+        b = re.findall(r"-?\d+", n.get("bounds", ""))
+        if len(b) != 4:
+            continue
+        x1, y1, x2, y2 = map(int, b)
+        out.append({
+            "text": (n.get("text") or "").strip(),
+            "desc": (n.get("content-desc") or "").strip(),
+            "cls": n.get("class") or "",
+            "x": (x1 + x2) // 2,
+            "y": (y1 + y2) // 2,
+        })
+    return out
+
+
+def find(texts, timeout=15, cls=None):
+    """First node whose text or content-desc is one of texts (substring), else None."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes(dump()):
+            if cls and cls not in n["cls"]:
+                continue
+            for t in texts:
+                if t and (t in n["text"] or t in n["desc"]):
+                    return n
+        time.sleep(1)
+    return None
+
+
+def tap_node(n):
+    shell("input tap %d %d" % (n["x"], n["y"]))
+    time.sleep(0.8)
+
+
+def tap_text(texts, timeout=15, cls=None):
+    n = find(texts, timeout, cls)
+    if n is None:
+        return False
+    tap_node(n)
+    return True
+
+
+def swipe(x1, y1, x2, y2, ms=300):
+    shell("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
+    time.sleep(0.8)
+
+
+def screen():
+    out = shell("wm size")
+    m = re.search(r"(\d+)x(\d+)", out)
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 2340)
+
+
+def long_press(x, y, ms=900):
+    shell("input swipe %d %d %d %d %d" % (x, y, x, y, ms))
+    time.sleep(1.2)
+
+
+def type_arabic(text):
+    """Arabic cannot go through `input text`; the ADBKeyboard IME can, when the workflow installed it."""
+    out = shell("am broadcast -a ADB_INPUT_TEXT --es msg '%s'" % text)
+    return "Broadcast completed" in out or "result=0" in out
+
+
+def step(name, fn):
+    print("\n=== %s ===" % name)
+    try:
+        fn()
+        results.append((name, "ok", ""))
+    except Exception as e:  # one failing step must not stop the walk
+        results.append((name, "failed", str(e)))
+        print("FAILED:", name, e)
+        shot("fail-" + name.replace(" ", "-"))
+
+
+def launch():
+    shell("am force-stop %s" % PKG)
+    shell("am start -n %s/.ComposeMushafActivity" % PKG)
+    time.sleep(4)
+
+
+def pick_pack(filename):
+    """The installer button opens the system file picker; navigate to Downloads and tap the file."""
+    if not tap_text(["ثبّت حزمة المصحف"], 20):
+        raise RuntimeError("installer button not found")
+    time.sleep(2.5)
+    # Drawer -> Downloads, when the picker opens on Recents.
+    if find([filename], 3) is None:
+        for label in ["Downloads", "التنزيلات", "Show roots", "إظهار الجذور"]:
+            n = find([label], 2)
+            if n:
+                tap_node(n)
+                break
+        tap_text(["Downloads", "التنزيلات"], 5)
+    if not tap_text([filename], 15):
+        raise RuntimeError("file %s not visible in the picker" % filename)
+
+
+# ---------------------------------------------------------------- steps
+
+def s_installer():
+    shell("pm uninstall %s" % PKG)
+    adb("install", "-r", APK, timeout=300)
+    launch()
+    if find(["ثبّت حزمة المصحف"], 30) is None:
+        raise RuntimeError("installer screen did not appear")
+    shot("01-installer-no-pack")
+
+
+def s_bad_pack():
+    pick_pack(BAD)
+    if find(["ما تركباتش", "الحزمة"], 40) is None:
+        raise RuntimeError("no failure message for the bad pack")
+    shot("02-installer-bad-pack")
+
+
+def s_good_pack():
+    pick_pack(GOOD)
+    # Copying 60 MB onto the device and verifying 56 sha256 takes a while on an emulator.
+    if find(["الحزب"], 180) is None:
+        raise RuntimeError("reader did not open after installing the good pack")
+    time.sleep(2)
+    shot("03-reader-after-install")
+
+
+def s_reader():
+    w, h = screen()
+    shot("04-reader-page")
+    swipe(int(w * 0.8), h // 2, int(w * 0.2), h // 2, 400)   # next page
+    time.sleep(1.2)
+    shot("05-reader-next-page")
+    swipe(int(w * 0.2), h // 2, int(w * 0.8), h // 2, 400)   # back
+    time.sleep(1.2)
+    shot("06-reader-back")
+
+
+def s_surah():
+    tap_text(["السورة"], 15)
+    time.sleep(1)
+    shot("07-surah-window")
+    w, h = screen()
+    swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.35), 500)  # scroll the list
+    time.sleep(1)
+    shot("08-surah-list-scrolled")
+    if tap_text(["المفضلة"], 8):
+        time.sleep(1)
+        shot("09-surah-favourites")
+        tap_text(["المفضلة"], 5)
+    # open a surah from the list: the first row that is a number
+    rows = [n for n in nodes(dump()) if n["text"].isdigit() or n["text"] in ("١", "٢", "٣")]
+    if rows:
+        tap_node(rows[0])
+        time.sleep(2)
+        shot("10-surah-opened")
+    # close with a drag down
+    swipe(w // 2, int(h * 0.2), w // 2, int(h * 0.9), 350)
+    time.sleep(1)
+    shot("11-after-drag-close")
+
+
+def s_hizb():
+    tap_text(["الحزب"], 15)
+    time.sleep(1)
+    shot("12-hizb-window")
+    w, h = screen()
+    swipe(w // 2, int(h * 0.55), w // 2, int(h * 0.3), 500)   # spin the wheel
+    time.sleep(1.5)
+    shot("13-hizb-wheel-spun")
+    if tap_text(["انتقال"], 10):
+        time.sleep(2)
+        shot("14-hizb-jumped")
+
+
+def s_page():
+    tap_text(["الصفحة"], 15)
+    time.sleep(1)
+    shot("15-page-window")
+    w, h = screen()
+    # the two step arrows sit at the bottom corners of the sheet
+    swipe(int(w * 0.5), int(h * 0.55), int(w * 0.75), int(h * 0.55), 400)  # ruler moves
+    time.sleep(1.5)
+    shot("16-page-ruler-moved")
+    if tap_text(["انتقال"], 10):
+        time.sleep(2)
+        shot("17-page-jumped")
+
+
+def s_settings():
+    if not tap_text(["الإعدادات"], 15):
+        raise RuntimeError("gear not found on the reader")
+    time.sleep(1.2)
+    shot("18-settings-window")
+    if not tap_text(["داكن"], 10):
+        raise RuntimeError("appearance control not found")
+    time.sleep(1.5)
+    shot("19-settings-dark")
+    launch()
+    time.sleep(3)
+    shot("20-reader-dark-after-restart")
+    tap_text(["الإعدادات"], 15)
+    time.sleep(1)
+    tap_text(["فاتح"], 10)
+    time.sleep(1.2)
+    shot("21-settings-back-to-light")
+    tap_text(["إغلاق"], 8)
+
+
+def s_search():
+    if not tap_text(["بحث"], 15):
+        raise RuntimeError("search icon not found on the reader")
+    time.sleep(1.5)
+    shot("22-search-open")
+    if not type_arabic("الحمد"):
+        raise RuntimeError("Arabic input needs the ADBKeyboard IME (set ADB_KB_APK in the workflow)")
+    time.sleep(3)
+    shot("23-search-results")
+    w, h = screen()
+    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    if not rows:
+        raise RuntimeError("no result rows")
+    tap_node(rows[0])
+    time.sleep(2.5)
+    shot("24-search-opened-page")
+    tap_text(["بحث"], 15)
+    time.sleep(1.5)
+    if not type_arabic("الحمد"):
+        raise RuntimeError("Arabic input unavailable")
+    time.sleep(3)
+    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    if rows:
+        long_press(rows[0]["x"], rows[0]["y"])
+        time.sleep(1.5)
+        shot("25-search-peek")
+
+
+def s_old_pack():
+    if not os.path.exists(OLD):
+        print("no v1 pack in the workspace: skipping the old-pack message check")
+        return
+    adb("push", OLD, "/sdcard/Download/" + OLD, timeout=300)
+    launch()
+    # installing v1 over v2 is allowed by the app: it replaces the pack
+    pick_pack(OLD)
+    time.sleep(8)
+    tap_text(["بحث"], 15)
+    time.sleep(1.5)
+    type_arabic("الحمد")
+    time.sleep(3)
+    shot("26-old-pack-message")
+
+
+def main():
+    os.makedirs(SHOTS, exist_ok=True)
+    for f in (GOOD, BAD, OLD):
+        if os.path.exists(f):
+            adb("push", f, "/sdcard/Download/" + f, timeout=300)
+    step("installer-no-pack", s_installer)
+    step("installer-bad-pack", s_bad_pack)
+    step("installer-good-pack", s_good_pack)
+    step("reader", s_reader)
+    step("surah-window", s_surah)
+    step("hizb-window", s_hizb)
+    step("page-window", s_page)
+    step("settings", s_settings)
+    step("search", s_search)
+    step("old-pack-message", s_old_pack)
+    print("\n=== summary ===")
+    failed = 0
+    for name, status, note in results:
+        print("%-22s %-7s %s" % (name, status, note))
+        failed += status != "ok"
+    with open(os.path.join(SHOTS, "summary.txt"), "w") as f:
+        for name, status, note in results:
+            f.write("%s\t%s\t%s\n" % (name, status, note))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

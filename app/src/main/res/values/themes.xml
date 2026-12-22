@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.WarshMushaf" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/app_accent</item>
+        <item name="colorAccent">@color/app_accent</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/bottom_bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="PickerSheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/picker_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/picker_sheet_exit</item>
+    </style>
+</resources>

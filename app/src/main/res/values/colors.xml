@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#FFFDFBF7</color>
+    <color name="app_surface_high">#FFF1ECE1</color>
+    <color name="app_divider">#FFE3D7C4</color>
+    <color name="app_ink">#FF2E2A24</color>
+    <color name="app_accent">#FF81592A</color>
+    <color name="app_gold">#FFA38158</color>
+    <color name="bottom_bar">#FFF0E9DC</color>
+    <color name="bar_muted">#FF6E685E</color>
+</resources>

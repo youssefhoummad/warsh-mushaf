@@ -1,0 +1,366 @@
+package ma.warsh.mushaf
+
+import android.app.Activity
+import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import java.io.File
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ma.warsh.mushaf.oldui.Ayah
+import ma.warsh.mushaf.oldui.AyahPeekWindow
+import ma.warsh.mushaf.oldui.QuranSearch
+import ma.warsh.mushaf.oldui.SearchGlyph
+import ma.warsh.mushaf.oldui.SearchSheet
+import ma.warsh.mushaf.oldui.DarkPalette
+import ma.warsh.mushaf.oldui.GearGlyph
+import ma.warsh.mushaf.oldui.HizbPickerWindow
+import ma.warsh.mushaf.oldui.LightPalette
+import ma.warsh.mushaf.oldui.LocalPalette
+import ma.warsh.mushaf.oldui.PagePickerWindow
+import ma.warsh.mushaf.oldui.SettingsWindow
+import ma.warsh.mushaf.oldui.SurahPickerWindow
+import ma.warsh.mushaf.oldui.THEME_DARK
+import ma.warsh.mushaf.oldui.THEME_KEY
+import ma.warsh.mushaf.oldui.THEME_LIGHT
+import ma.warsh.mushaf.oldui.TabCaption
+import ma.warsh.mushaf.oldui.TabValue
+import ma.warsh.mushaf.oldui.WindowLayer
+import ma.warsh.mushaf.oldui.WindowSurface
+import ma.warsh.mushaf.oldui.hizbOrdinal
+
+/**
+ * الشاشة التي تجمع صفحاته (MushafPageView عبر AndroidView، بلا أي تغيير في رسمها)
+ * مع نوافذ التطبيق السابق نفسها (سور، أحزاب، صفحة، إعدادات) وشريطه.
+ *
+ * النوافذ تُرسم داخل طبقة داخل مساحة الصفحة (WindowLayer كما في التطبيق السابق)،
+ * لا في نافذة Dialog، فالشريط السفلي يبقى ظاهرا والنافذة تنتهي عند حدوده.
+ */
+@Composable
+fun ComposeMushaf(
+    pages: List<PageData>,
+    surahs: List<SurahInfo>,
+    hizbs: List<HizbInfo>,
+    pageMeta: List<PageMeta>,
+    initialPage: Int,
+    onPageSelected: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val rootView = LocalView.current
+    val prefs = remember { context.getSharedPreferences("mushaf", Context.MODE_PRIVATE) }
+    // المظهر: نفس مفتاح التطبيق السابق (quran_settings / theme_mode) ونفس القيم.
+    var themeMode by remember { mutableStateOf(loadThemeMode(context)) }
+    val dark = when (themeMode) {
+        THEME_DARK -> true
+        THEME_LIGHT -> false
+        else -> isSystemInDarkTheme()
+    }
+    val pal = if (dark) DarkPalette else LightPalette
+    var favorites by remember { mutableStateOf(loadFavorites(context)) }
+    var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
+    var tab by remember { mutableStateOf("الصفحة") }
+    var window by remember { mutableStateOf("") }
+    // البحث: نفس حالة التطبيق السابق (خانة، نتيجة، نظرة عند الضغط المطول).
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var ayahs by remember { mutableStateOf<List<Ayah>>(emptyList()) }
+    var searchOutcome by remember { mutableStateOf<QuranSearch.Outcome?>(null) }
+    var textError by remember { mutableStateOf("") }
+    var peekAyah by remember { mutableStateOf<Ayah?>(null) }
+    // خط نص البحث: نفس خط التطبيق السابق (UthmanicWarsh) اللي كيرسم الرسم كيما هو، من الحزمة.
+    val searchFont = remember {
+        val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
+        if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
+    }
+    val pagerState = rememberPagerState(initialPage = page - 1) { pages.size }
+    val scope = rememberCoroutineScope()
+
+    // أيقونات شريطي الحالة والتنقل تتبع المظهر، وشريط التنقل يأخذ لون الشريط السفلي (كما في التطبيق السابق).
+    SideEffect {
+        (rootView.context as? Activity)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, rootView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+            w.navigationBarColor = pal.bottomBar.toArgb()
+            w.isNavigationBarContrastEnforced = false
+        }
+    }
+
+    // نص البحث كيتقرا مرة واحدة من الحزمة، و فهرس البحث كيتجهز ف الخلفية قبل أول حرف.
+    LaunchedEffect(searchOpen) {
+        if (!searchOpen || ayahs.isNotEmpty() || textError.isNotEmpty()) return@LaunchedEffect
+        if (!MushafRepository.hasText(context)) {
+            textError = "حزمة النص الجديدة (v2) غير مثبتة. ثبّت الحزمة الجديدة باش يخدم البحث."
+            return@LaunchedEffect
+        }
+        ayahs = withContext(Dispatchers.Default) { MushafRepository.loadAyahs(context) }
+        withContext(Dispatchers.Default) { QuranSearch.warmUp(ayahs) }
+    }
+    LaunchedEffect(query, searchOpen) {
+        if (!searchOpen || query.isBlank() || ayahs.isEmpty()) { searchOutcome = null; return@LaunchedEffect }
+        val q = query
+        searchOutcome = withContext(Dispatchers.Default) { QuranSearch.search(ayahs, q) }
+    }
+
+    // الصفحة الحالية تُقرأ في تأثير، لا أثناء التركيب، حتى لا تُعاد النوافذ كل إطار.
+    LaunchedEffect(pagerState.currentPage) {
+        val current = pages.getOrNull(pagerState.currentPage)?.number ?: return@LaunchedEffect
+        if (current != page) {
+            page = current
+            onPageSelected(current)
+        }
+    }
+
+    // فتح آية من نتيجة بحث: نروح لصفحتها و نسد البحث.
+    val openAyah: (Ayah) -> Unit = { ayah ->
+        scope.launch { pagerState.scrollToPage((ayah.page - 1).coerceIn(0, pages.size - 1)) }
+        peekAyah = null
+        searchOpen = false
+        query = ""
+        searchOutcome = null
+    }
+
+    CompositionLocalProvider(LocalPalette provides pal, LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Scaffold(
+            containerColor = pal.bg,
+            bottomBar = {
+                Column {
+                    HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
+                    NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
+                        listOf("الحزب", "الصفحة", "السورة").forEach { name ->
+                            val selected = tab == name
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    tab = name
+                                    window = if (window == name) "" else name
+                                },
+                                icon = { TabValue(value = tabValue(name, page, pageMeta), selected = selected, pal = pal) },
+                                label = { TabCaption(caption = name, selected = selected, pal = pal) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = pal.accent, selectedTextColor = pal.accent,
+                                    indicatorColor = pal.barIndicator,
+                                    unselectedIconColor = pal.barMuted, unselectedTextColor = pal.barMuted,
+                                ),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { inner ->
+            Box(Modifier.fillMaxSize().padding(inner)) {
+                // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
+                Box(Modifier.fillMaxSize()) {
+                    // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f))) { index ->
+                        val pd = pages[index]
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx -> MushafPageView(ctx) },
+                            update = { view ->
+                                // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
+                                view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                view.setPage(
+                                    pd.number,
+                                    pd.lines,
+                                    pd.centeredLineIndices,
+                                    MushafRepository.pageTypeface(context, pd.number),
+                                    MushafRepository.basmalaTypeface(context, pd.number),
+                                )
+                            },
+                        )
+                    }
+
+                    // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
+                    if (searchOpen) {
+                        SearchSheet(
+                            query = query,
+                            onQuery = { query = it },
+                            outcome = searchOutcome,
+                            loaded = ayahs.isNotEmpty(),
+                            loadError = textError,
+                            font = searchFont,
+                            onPeek = { peekAyah = it },
+                            onOpen = { ayah -> openAyah(ayah) },
+                            onClose = { searchOpen = false; query = ""; searchOutcome = null },
+                        )
+                    }
+
+                    // نافذة النظرة: الآية و اللي قبلها و اللي بعدها (الضغط المطول على نتيجة).
+                    peekAyah?.let { target ->
+                        AyahPeekWindow(ayahs, target, searchFont,
+                            onDismiss = { peekAyah = null },
+                            onOpen = { openAyah(target) })
+                    }
+
+                    if (window.isNotEmpty()) {
+                        WindowLayer(onDismiss = { window = "" }) { drag ->
+                            // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
+                            // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
+                            WindowSurface(drag, heightFraction = 0.9f) {
+                                when (window) {
+                                    "الإعدادات" -> SettingsWindow(
+                                        themeMode = themeMode,
+                                        onThemeMode = { mode ->
+                                            themeMode = mode
+                                            saveThemeMode(context, mode)
+                                        },
+                                        onClose = { window = "" },
+                                    )
+                                    "السورة" -> SurahPickerWindow(
+                                        drag = drag,
+                                        options = surahs.map { it.number to it.name },
+                                        favoriteOnly = false,
+                                        showHint = !prefs.getBoolean("surah_hint_dismissed", false),
+                                        selectedSurah = pageMeta.getOrNull(page - 1)?.surah ?: 1,
+                                        favorites = favorites,
+                                        font = null,
+                                        onToggleFavorites = {},
+                                        onDismissHint = { prefs.edit().putBoolean("surah_hint_dismissed", true).apply() },
+                                        onPick = { number ->
+                                            surahs.firstOrNull { it.number == number }?.let { s -> scope.launch { pagerState.scrollToPage(s.page - 1) } }
+                                            window = ""
+                                        },
+                                        onToggleFavorite = { number ->
+                                            favorites = if (number in favorites) favorites - number else favorites + number
+                                            saveFavorites(context, favorites)
+                                        },
+                                        onPlay = { },
+                                        onClose = { window = "" },
+                                    )
+                                    "الحزب" -> {
+                                        val target = pageMeta.getOrNull(page - 1)?.hizb ?: 1
+                                        HizbPickerWindow(
+                                            drag = drag,
+                                            target = target,
+                                            bookmark = prefs.getInt("bookmark_hizb", 0),
+                                            start = hizbs.getOrNull(target - 1)?.let { h ->
+                                                Ayah(h.surah, h.surahName, h.ayah, "", h.page, h.number)
+                                            },
+                                            onTarget = { },
+                                            onToggleBookmark = { },
+                                            onGo = { ayah -> scope.launch { pagerState.scrollToPage(ayah.page - 1) }; window = "" },
+                                            onClose = { window = "" },
+                                        )
+                                    }
+                                    else -> PagePickerWindow(
+                                        drag = drag,
+                                        target = page,
+                                        preview = pageMeta.getOrNull(page - 1)?.preview.orEmpty(),
+                                        surahName = pageMeta.getOrNull(page - 1)?.surahName.orEmpty(),
+                                        bookmarked = prefs.getInt("bookmark_page", 0) == page,
+                                        bookmarks = setOf(prefs.getInt("bookmark_page", 0)).filter { it > 0 }.toSet(),
+                                        pageTotal = pages.size,
+                                        font = null,
+                                        onTarget = { },
+                                        onToggleBookmark = { },
+                                        onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },
+                                        onClose = { window = "" },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                // الشريط العلوي: طبقة فوق الصفحة (zIndex 2f) باش الـ AndroidView ما تغطيهش،
+                // و الصفحة عندها padding علوي 48dp فالأسفل منو.
+                // شريط علوي رفيع فيه زر الإعدادات في اليمين (في RTL المركز الأول هو اليمين)،
+                // نفس مكان قائمة التطبيق السابق. زر البحث كيجي فاليسار فمرحلة البحث.
+                if (!searchOpen) Box(Modifier.fillMaxWidth().height(Dp(48f)).zIndex(2f)) {
+                    Box(
+                        Modifier.align(androidx.compose.ui.Alignment.CenterStart).size(Dp(48f)).clip(CircleShape)
+                            .clickable { window = if (window == "الإعدادات") "" else "الإعدادات" }
+                            .semantics { contentDescription = "الإعدادات" },
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        GearGlyph(pal.accent, Modifier.size(Dp(22f)))
+                    }
+                    // زر البحث ف اليسار (ف RTL CenterEnd هو اليسار)، نفس مكان التطبيق السابق.
+                    Box(
+                        Modifier.align(androidx.compose.ui.Alignment.CenterEnd).size(Dp(48f)).clip(CircleShape)
+                            .clickable {
+                                searchOpen = !searchOpen
+                                if (!searchOpen) { query = ""; searchOutcome = null }
+                            }
+                            .semantics { contentDescription = "بحث" },
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        SearchGlyph(pal.accent, Modifier.size(Dp(22f)))
+                    }
+                }
+                }
+            }
+        }
+    }
+}
+
+private fun tabValue(name: String, page: Int, meta: List<PageMeta>): String = when (name) {
+    "الحزب" -> hizbOrdinal(meta.getOrNull(page - 1)?.hizb ?: 1)
+    "الصفحة" -> page.toString()
+    else -> meta.getOrNull(page - 1)?.surahName.orEmpty()
+}
+
+private fun loadFavorites(context: Context): Set<Int> =
+    context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE)
+        .getStringSet("favorites", emptySet())?.mapNotNull(String::toIntOrNull)?.toSet() ?: emptySet()
+
+private fun saveFavorites(context: Context, values: Set<Int>) {
+    context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).edit()
+        .putStringSet("favorites", values.map(Int::toString).toSet()).apply()
+}
+
+internal fun loadThemeMode(context: Context): String =
+    context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).getString(THEME_KEY, "system") ?: "system"
+
+private fun saveThemeMode(context: Context, mode: String) {
+    context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).edit().putString(THEME_KEY, mode).apply()
+}
+
+/** هل التطبيق داكن؟ يُستعمل في الشاشة قبل تركيب الواجهة، فما يمكنش نصيب isSystemInDarkTheme. */
+internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(context)) {
+    THEME_DARK -> true
+    THEME_LIGHT -> false
+    else -> (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+}
