@@ -117,9 +117,27 @@ def long_press(x, y, ms=900):
     time.sleep(1.2)
 
 
+def ensure_ime():
+    """ADBKeyboard must be the current IME or the broadcast goes nowhere."""
+    ime = "com.android.adbkeyboard/.AdbIME"
+    if "adbkeyboard" not in shell("ime list -s"):
+        apk = os.environ.get("ADB_KB_APK", "")
+        if apk and os.path.exists(apk):
+            adb("install", "-r", apk, timeout=180)
+        else:
+            print("ADBKeyboard APK not found at", apk)
+    shell("ime enable %s" % ime)
+    shell("ime set %s" % ime)
+    time.sleep(1)
+    return "adbkeyboard" in shell("ime list -s") and "adbkeyboard" in shell("settings get secure default_input_method")
+
+
 def type_arabic(text):
     """Arabic cannot go through `input text`; the ADBKeyboard IME can, when the workflow installed it."""
+    if not ensure_ime():
+        return False
     out = shell("am broadcast -a ADB_INPUT_TEXT --es msg '%s'" % text)
+    time.sleep(1)
     return "Broadcast completed" in out or "result=0" in out
 
 
@@ -307,6 +325,9 @@ def s_settings():
 
 
 def s_search():
+    # the settings sheet can still be over the reader: close it first
+    if tap_text(["إغلاق", "Close"], 3):
+        time.sleep(1)
     if not tap_text(["بحث"], 15):
         raise RuntimeError("search icon not found on the reader")
     time.sleep(1.5)
