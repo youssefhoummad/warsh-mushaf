@@ -134,10 +134,22 @@ def step(name, fn):
         shot("fail-" + name.replace(" ", "-"))
 
 
+def dismiss_anr():
+    """The launcher sometimes shows an ANR dialog over the app while the 60 MB pack is copied; send it away."""
+    for label in ["Wait", "انتظار", "Close app", "إغلاق التطبيق"]:
+        n = find([label], 1)
+        if n is not None:
+            print("dismissing a system dialog:", label)
+            tap_node(n)
+            time.sleep(1)
+            return
+
+
 def launch():
     shell("am force-stop %s" % PKG)
     shell("am start -n %s/.ComposeMushafActivity" % PKG)
     time.sleep(4)
+    dismiss_anr()
 
 
 def pick_pack(filename):
@@ -205,6 +217,7 @@ def s_pack_direct():
     shell("run-as %s sh -c 'cp -r /data/local/tmp/pack/. files/mushaf_pack/'" % PKG, timeout=600)
     print(shell("run-as %s ls files/mushaf_pack" % PKG)[:400])
     launch()
+    dismiss_anr()
     if find(["الحزب"], 120) is None:
         raise RuntimeError("reader did not open with the pack in place")
     time.sleep(2)
