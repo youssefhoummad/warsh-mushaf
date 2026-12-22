@@ -2,6 +2,9 @@ package ma.warsh.mushaf
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Bitmap
+import android.view.View
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
@@ -33,7 +37,12 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -54,6 +63,7 @@ import ma.warsh.mushaf.oldui.QuranSearch
 import ma.warsh.mushaf.oldui.SearchGlyph
 import ma.warsh.mushaf.oldui.SearchSheet
 import ma.warsh.mushaf.oldui.DarkPalette
+import ma.warsh.mushaf.oldui.Palette
 import ma.warsh.mushaf.oldui.GearGlyph
 import ma.warsh.mushaf.oldui.HizbPickerWindow
 import ma.warsh.mushaf.oldui.LightPalette
@@ -208,10 +218,11 @@ fun ComposeMushaf(
                 // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
                 Box(Modifier.fillMaxSize()) {
                     // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
-                    // beyondViewportPageCount = 2: الصفحة اللي حداك كتترسم قبل ما تبدا السحبة، فما كتبانش
-                    // صفحة خاوية وسط السحب. المحتوى كيتعطى للـ View فـ factory، فأول إطار ديالها فيه النص.
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(top = Dp(48f)),
-                        beyondViewportPageCount = 2) { index ->
+                    Box(Modifier.fillMaxSize().padding(top = Dp(48f))) {
+                    // صفحة الجار مرسومة فـ bitmap تحت الـ pager، فكتبان من أول إطار ديال السحبة،
+                    // وما كتحتاجش صفحة تانية مкомпوزة حدا الصفحة الظاهرة (هي اللي كانت كتخلي الرسم يختفي).
+                    NeighbourBackdrop(pagerState, pages, pal)
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -241,6 +252,7 @@ fun ComposeMushaf(
                                 )
                             },
                         )
+                    }
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -395,4 +407,60 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
     THEME_LIGHT -> false
     else -> (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
+}
+
+/**
+ * صفحة الجار قبل ما تبدا السحبة: كترسم الصفحة اللي على اليمين واللي على اليسار فـ bitmap،
+ * وكتلصقهم تحت الـ pager. الـ pager كيزحزح الصفحة الظاهرة براسها، فالبلاصة اللي كتبقى خاوية
+ * كتلقى فيها الصفحة الجاية مرسومة من قبل. جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
+ */
+@Composable
+private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette) {
+    val context = LocalContext.current
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    var right by remember { mutableStateOf<ImageBitmap?>(null) }
+    var left by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(pagerState.currentPage, area, pal) {
+        val cur = pagerState.currentPage
+        val w = area.width
+        val h = area.height
+        if (w <= 0 || h <= 0) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal) }
+            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal) }
+            withContext(Dispatchers.Main) {
+                right = r?.asImageBitmap()
+                left = l?.asImageBitmap()
+            }
+        }
+    }
+
+    Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
+        val w = size.width.toInt()
+        // فـ RTL الصفحة اللي من بعد (index + 1) كتجي على اليسار، واللي قبل (index - 1) على اليمين.
+        right?.let { drawImage(it, dstOffset = IntOffset(w, 0)) }
+        left?.let { drawImage(it, dstOffset = IntOffset(-w, 0)) }
+    }
+}
+
+/** نفس مسار الرسم ديال الصفحة الظاهرة، ولكن فـ bitmap بالقياس اللي غادي ياخدو بلاصتها. */
+private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette): Bitmap {
+    val v = MushafPageView(context)
+    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+    v.setPage(
+        pd.number,
+        pd.lines,
+        pd.centeredLineIndices,
+        MushafRepository.pageTypeface(context, pd.number),
+        MushafRepository.basmalaTypeface(context, pd.number),
+    )
+    v.measure(
+        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+    )
+    v.layout(0, 0, w, h)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+    v.draw(android.graphics.Canvas(bmp))
+    return bmp
 }
