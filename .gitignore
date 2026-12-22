@@ -7,3 +7,4 @@ keystore.properties
 shots/
 *.zip
 *.apk
+__pycache__/
