@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,11 +67,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -140,6 +145,8 @@ fun ComposeMushaf(
     var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
+    // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
+    var barPx by remember { mutableFloatStateOf(0f) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
@@ -252,7 +259,11 @@ fun ComposeMushaf(
                     enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 // الشريط يُقاس هنا (BarMetrics) فتتوقف النافذة عند حده العلوي، ويُرسم فوق طبقة النوافذ (zIndex)
                 // فما يغطيه حتى شي نافذة و ما يظلمش: سطوعه المعتاد محفوظ.
-                Column(Modifier.zIndex(2f).onGloballyPositioned { BarMetrics.heightPx = it.size.height.toFloat() }) {
+                Column(Modifier.zIndex(2f).onGloballyPositioned {
+                    val h = it.size.height.toFloat()
+                    BarMetrics.heightPx = h
+                    if (h != barPx) barPx = h
+                }) {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
                     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
                         listOf("الحزب", "الصفحة", "السورة").forEach { name ->
@@ -353,7 +364,10 @@ fun ComposeMushaf(
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
                             WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص") null else 0.9f,
-                                wrapContent = window == "الإعدادات" || window == "التراخيص") {
+                                wrapContent = window == "الإعدادات" || window == "التراخيص",
+                                // أين ينتهي الشريط بالضبط: ارتفاعه المقيس ناقص ما خصّصه الـ Scaffold أصلا للمحتوى،
+                                // فلا تنزل النافذة مرتين و لا تبقى فجوة تبان فيها الصفحة.
+                                bottomPad = windowBottomPad(inner, barPx, LocalDensity.current)) {
                                 when (window) {
                                     "الإعدادات" -> SettingsWindow(
                                         themeMode = themeMode,
@@ -505,6 +519,17 @@ private fun loadFavorites(context: Context): Set<Int> =
 private fun saveFavorites(context: Context, values: Set<Int>) {
     context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).edit()
         .putStringSet("favorites", values.map(Int::toString).toSet()).apply()
+}
+
+/**
+ * المسافة التي تبقى أسفل النافذة حتى تصل إلى حد الشريط العلوي من الشريط السفلي.
+ * المحتوى في الـ Scaffold مخصوم منه الشريط أحيانا (فلا حاجة لشي زيادة)، و أحيانا لا (فالحاجة هي ارتفاعه كله).
+ * الطرح يعطي الصحيح في الحالتين: لا فجوة تبان فيها الصفحة، و لا نزول تحت الشريط.
+ */
+private fun windowBottomPad(inner: PaddingValues, barPx: Float, density: Density): Dp {
+    val inset = with(density) { inner.calculateBottomPadding() }
+    val bar = with(density) { barPx.toDp() }
+    return (bar - inset).coerceAtLeast(0.dp)
 }
 
 private fun loadBookmarkedPages(context: Context): Set<Int> =
