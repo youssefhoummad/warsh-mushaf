@@ -75,6 +75,23 @@ class MushafPageView @JvmOverloads constructor(
         return tf
     }
 
+    /**
+     * الاسم كيفما كيرسمه خط أسماء السور. هاد الخط عندو رسمة مزخرفة لكل اسم، و لكن كيطلب
+     * الإملاء القياسي (أ / ى / إنْـ). خمسة أسماء ف بيانات المصحف مكتوبين بشكل آخر،
+     * فبلا هاد التصحيح كيطلعو عاديين بلا زخرفة: سبإ، الشوري، النبإ، الانفطار، الانشقاق.
+     */
+    private fun bannerName(n: String): String {
+        val b = bareName(n)
+        return when (b) {
+            "سبإ" -> "سبأ"
+            "الشوري" -> "الشورى"
+            "النبإ" -> "النبأ"
+            "الانفطار" -> "الإنفطار"
+            "الانشقاق" -> "الإنشقاق"
+            else -> b
+        }
+    }
+
     /** الاسم بلا حركات: الخط اللي عطانا المستعمل ما فيهش الحركات، و هو كيرسمها ف تصميمو. */
     private fun bareName(n: String): String {
         val sb = StringBuilder(n.length)
@@ -235,7 +252,7 @@ class MushafPageView @JvmOverloads constructor(
                 var nameSize = bandH * 0.56f
                 // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم
                 // (باش ما تتكتبش «سورة» مرتين).
-                val label = bareName(headerNames[k])
+                val label = bannerName(headerNames[k])
                 // الاسم كيتصغّر إلا ما كانش فاسح بين الزخرفتين، باش ما يتغطاش الرسم.
                 val free = (w - 2f * mx) - 2f * (bw * 0.62f)
                 namePaint.textSize = nameSize
