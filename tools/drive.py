@@ -541,9 +541,12 @@ def s_listening():
         raise RuntimeError("play button not found in the surah window")
     tap_node(n)
     time.sleep(2.5)
-    # إذن الإشعارات (أندرويد 13+): الحوار كيوقف الشاشة، فكيتسمح ليه إلا بان
-    if tap_text(["السماح"], 4):
-        time.sleep(2)
+    # إذن الإشعارات (أندرويد 13+): الحوار كيوقف الشاشة، فكيتسمح ليه إلا بان.
+    # المحاكي بالإنجليزية و الهاتف بالعربية، فكيتقلب على الجوج.
+    for label in ("السماح", "Allow"):
+        if tap_text([label], 3):
+            time.sleep(2.5)
+            break
     shot("43-player-bar")
     if find(["إيقاف"], 8) is None:
         raise RuntimeError("the player bar did not appear after starting a surah")
