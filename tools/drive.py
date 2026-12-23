@@ -670,6 +670,37 @@ def s_themes_gloss():
 
 
 
+def open_surah(label, max_swipes=45):
+    """Open a surah from the picker by scrolling to its row and tapping it (deterministic page jump)."""
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.2)
+    w, h = screen()
+    for _ in range(max_swipes):
+        n = find([label], 1)
+        if n is not None:
+            tap_node(n)
+            time.sleep(2.5)
+            return True
+        swipe(w // 2, int(h * 0.72), w // 2, int(h * 0.38), 350)
+        time.sleep(0.5)
+    return False
+
+
+def s_banner_pages():
+    """زخرفة عنوان السورة على الجهاز: الصفحة 2 (البقرة) و الصفحة 604 (الناس)."""
+    launch()
+    if find(["الحزب"], 40) is None:
+        raise RuntimeError("reader did not open")
+    if not open_surah("سورة البَقَرَة"):
+        raise RuntimeError("al-Baqara row not found")
+    shot("53-banner-page2")
+    if not open_surah("سورة النَّاس"):
+        raise RuntimeError("an-Nas row not found")
+    shot("54-banner-page604")
+
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     for f in (GOOD, BAD, OLD):
@@ -685,6 +716,7 @@ def main():
     step("settings", s_settings)
     step("listening", s_listening)
     step("themes-gloss", s_themes_gloss)
+    step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)
     step("old-pack-message", s_old_pack)
