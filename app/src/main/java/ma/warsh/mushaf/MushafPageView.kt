@@ -67,8 +67,10 @@ class MushafPageView @JvmOverloads constructor(
 
         val mx = w * 0.05f
         val maxW = w - 2f * mx
-        val top = h * 0.055f
-        val bottom = h * 0.935f
+        // مساحة الأسطر: كانت 88% من ارتفاع الصفحة (هامش 5.5% فوق و 6.5% تحت)، زادت 5% ف 1.37
+        // (تباعد أوسع شوية) والهوامش تقاسمو بنفس النسبة: 3.5% فوق و 4.1% تحت.
+        val top = h * 0.035f
+        val bottom = h * 0.959f
         val n = max(lines.size, 1)
 
         // الصفحتان 1 و 2 وحدهما: خط أصغر من المعياري، بلا تمديد أفقي، السطر ف الوسط،
@@ -118,7 +120,7 @@ class MushafPageView @JvmOverloads constructor(
             val cy = blockTop + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                var bs = baseSize * BASMALA_SCALE
+                var bs = standardSize * BASMALA_RATIO
                 centerPaint.textSize = bs
                 var g2 = 0
                 while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
@@ -160,8 +162,8 @@ class MushafPageView @JvmOverloads constructor(
          */
         const val BASMALA_GLYPH = "\uF8DD"
 
-        /** حجم البسملة نسبة لحجم السطر المعياري (كان 0.358، زيد 10% ف 1.37). */
-        private const val BASMALA_SCALE = 0.394f
+        /** حجم البسملة نسبة لحجم خط الكتاب المعياري (كان 0.618 ف 1.36، زيد 10% ف 1.37). */
+        private const val BASMALA_RATIO = 0.68f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
