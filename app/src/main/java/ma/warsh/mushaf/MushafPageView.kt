@@ -82,9 +82,14 @@ class MushafPageView @JvmOverloads constructor(
         // أطول سطر ديالها، فالصفحات الخفيفة كتاخد الحجم الكبير ديال السقف.
         val standardSize = min(baseSize, maxW / BOOK_LINE_EM)
 
+        // الصفحتان 1 و 2 وحدهما: الخط 85% من الحجم المعياري، وبلا تمديد أفقي: الحروف
+        // بعرضها الطبيعي والسطر ما كيوصلش للحيط، وكل سطر ف الوسط. باقي الصفحات ما تبدلش.
+        val narrowPage = pageNumber == 1 || pageNumber == 2
+        val pageSize = if (narrowPage) standardSize * NARROW_SCALE else standardSize
+
         // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح، ولكن ما كيتعداش السقف
         textPaint.typeface = pageTypeface
-        var size = standardSize
+        var size = pageSize
         textPaint.textSize = size
         var guard = 0
         while (guard < 300) {
@@ -117,7 +122,7 @@ class MushafPageView @JvmOverloads constructor(
                 canvas.drawText(BASMALA_GLYPH, w / 2f, cy + bs * 0.30f, centerPaint)
             } else {
                 val baseline = cy + size * 0.32f
-                if (i in centeredLineIndices) {
+                if (narrowPage || i in centeredLineIndices) {
                     centerPaint.typeface = pageTypeface
                     centerPaint.textSize = size
                     centerPaint.textAlign = Paint.Align.CENTER
@@ -148,6 +153,9 @@ class MushafPageView @JvmOverloads constructor(
          * على هاد القياس كيتحسب حجم خط واحد لكل المصحف: maxW / BOOK_LINE_EM.
          */
         private const val BOOK_LINE_EM = 16.497f
+
+        /** الصفحتان 1 و 2: حجم خط أصغر من المعياري، بلا تمديد أفقي. */
+        private const val NARROW_SCALE = 0.85f
 
         fun arabicDigits(n: Int): String {
             // Western Arabic numerals are the convention used in the Moroccan reference UI.
