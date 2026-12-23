@@ -687,7 +687,9 @@ private fun SurahNumberBadge(number: Int, isFavorite: Boolean, onClick: () -> Un
     // Favorites get a solid light-gold disc and bold dark text; other numbers keep the dashed ring.
     Box(Modifier.size(48.dp).clip(CircleShape).background(if (isFavorite) pal.favBadge else Color.Transparent).drawBehind {
         if (!isFavorite) drawCircle(color = pal.divider, style = Stroke(width = 3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.6.dp.toPx(), 3.3.dp.toPx()))))
-    }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    }.clickable(onClick = onClick).semantics {
+        contentDescription = if (isFavorite) "إزالة من المفضلة" else "إضافة إلى المفضلة"
+    }, contentAlignment = Alignment.Center) {
         Text(westernNumber(number), color = if (isFavorite) pal.onFavBadge else pal.strong, fontSize = 19.sp,
             fontWeight = if (isFavorite) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal)
     }
@@ -740,7 +742,8 @@ internal fun SurahPickerWindow(
     onDismissHint: () -> Unit,
     onPick: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
-    onPlay: (Int) -> Unit,
+    // null = الاستماع غير موجود بعد في هذا التطبيق: الزر يبقى في مكانه كما هو مرسوم، لكنه باهت ولا يفعل شيئا.
+    onPlay: ((Int) -> Unit)?,
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -752,7 +755,9 @@ internal fun SurahPickerWindow(
                             .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 0.dp)) {
                         Box(Modifier.fillMaxWidth().height(56.dp)) {
                             Text("السُّوَر", Modifier.align(Alignment.Center), color = pal.strong, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Surface(shape = CircleShape, color = pal.surface, modifier = Modifier.align(Alignment.CenterEnd).size(44.dp).clickable { onToggleFavorites() }) {
+                            Surface(shape = CircleShape, color = pal.surface,
+                                modifier = Modifier.align(Alignment.CenterEnd).size(44.dp).clickable { onToggleFavorites() }
+                                    .semantics { contentDescription = if (favoriteOnly) "عرض كل السور" else "عرض المفضلة فقط" }) {
                                 // Lucide heart: outline when the list is all surahs, solid gold while only favorites are shown.
                                 Box(contentAlignment = Alignment.Center) { FavoriteGlyph(favoriteOnly, Modifier.size(26.dp)) }
                             }
@@ -829,8 +834,16 @@ internal fun SurahPickerWindow(
                                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
                                                 }
                                                 Spacer(Modifier.width(8.dp))
-                                                Surface(shape = CircleShape, color = pal.surface, modifier = Modifier.size(34.dp).clickable { onPlay(number) }) {
-                                                    Box(contentAlignment = Alignment.Center) { PlayGlyph(pal.gold, Modifier.size(15.dp)) }
+                                                Surface(shape = CircleShape, color = pal.surface,
+                                                    modifier = Modifier.size(34.dp)
+                                                        .then(if (onPlay == null) Modifier else Modifier.clickable { onPlay(number) })
+                                                        .semantics {
+                                                            contentDescription = if (onPlay == null) "الاستماع غير متاح بعد" else "استماع"
+                                                        }) {
+                                                    // الزر الباهت يعني: مرسوم، ولم يُشتغل به بعد. زر ذهبي لا يفعل شيئا أسوأ من زر باهت.
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        PlayGlyph(if (onPlay == null) pal.muted else pal.gold, Modifier.size(15.dp))
+                                                    }
                                                 }
                                             }
                                             }
@@ -880,7 +893,9 @@ internal fun HizbPickerWindow(
                             Box(Modifier.fillMaxWidth().height(56.dp)) {
                                 // Reference mark for this hizb: saves it (the wheel then shows the mark beside its name). 48 dp touch target.
                                 Box(Modifier.align(Alignment.CenterStart).size(48.dp).clip(CircleShape)
-                                    .clickable { onToggleBookmark() }, contentAlignment = Alignment.Center) {
+                                    .clickable { onToggleBookmark() }
+                                    .semantics { contentDescription = if (target == bookmark) "إزالة علامة الحزب" else "حفظ الحزب" },
+                                    contentAlignment = Alignment.Center) {
                                     BookmarkGlyph(target == bookmark, Modifier.size(30.dp))
                                 }
                                 // زر الإغلاق بلا دائرة، كيما الإشارة المرجعية حداك: الجوج زوايا كيتشابهو.
@@ -973,7 +988,8 @@ internal fun PagePickerWindow(
     Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             BookmarkGlyph(bookmarked, Modifier.align(Alignment.CenterStart).size(30.dp)
-                .clickable { onToggleBookmark() })
+                .clickable { onToggleBookmark() }
+                .semantics { contentDescription = if (bookmarked) "إزالة علامة الصفحة" else "حفظ الصفحة" })
             // زر الإغلاق بلا دائرة، كيما العلامة المرجعية حداك: الجوج زوايا كيتشابهو.
             Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                 .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
@@ -1201,7 +1217,7 @@ internal fun SearchGlyph(color: Color, modifier: Modifier = Modifier) {
 
 // Close (Lucide "x"): replaces the old multiplication-sign text in the dialogs.
 @Composable
-private fun CloseGlyph(color: Color, modifier: Modifier = Modifier) {
+internal fun CloseGlyph(color: Color, modifier: Modifier = Modifier) {
     LucideGlyph(CloseOutline, color, modifier)
 }
 
@@ -1665,6 +1681,7 @@ internal fun SettingsSwitch(on: Boolean, pal: Palette, onChange: (Boolean) -> Un
 internal fun SettingsWindow(
     themeMode: String,
     onThemeMode: (String) -> Unit,
+    onOpenLicences: () -> Unit,
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -1684,6 +1701,12 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
+            }
+            Spacer(Modifier.height(18.dp))
+            // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.
+            SettingsSection("عن التطبيق", pal) {
+                SettingsRow("التراخيص", pal, "خطوط المصحف واتفاقية استخدامها.",
+                    control = { SettingsAction("عرض", pal) { onOpenLicences() } })
             }
             Spacer(Modifier.height(28.dp))
         }

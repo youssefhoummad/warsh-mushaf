@@ -328,6 +328,112 @@ def s_settings():
     shot("21b-after-settings-closed")
 
 
+def s_new_items():
+    """الشريطان بلمسة، علامة الصفحة، علامة الحزب، فلتر المفضلة، التراخيص، سجل العطل."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    w, h = screen()
+    shot("30-reader-bars")
+    shell("input tap %d %d" % (w // 2, h // 2))
+    time.sleep(1.5)
+    shot("31-reader-bars-hidden")
+    if find(["الصفحة"], 2) is not None:
+        raise RuntimeError("the bars are still on screen after a tap on the page")
+    shell("input tap %d %d" % (w // 2, h // 2))
+    time.sleep(1.5)
+    if find(["الصفحة"], 6) is None:
+        raise RuntimeError("the bars did not come back on the second tap")
+    shot("32-reader-bars-back")
+
+    # page bookmark: save the page under the picker, go there, open the picker again and find it saved
+    tap_text(["الصفحة"], 15)
+    time.sleep(1)
+    if not tap_text(["حفظ الصفحة"], 10):
+        raise RuntimeError("page bookmark control not found")
+    time.sleep(1)
+    shot("33-page-bookmarked")
+    if tap_text(["انتقال"], 10):
+        time.sleep(2)
+    tap_text(["الصفحة"], 15)
+    time.sleep(1)
+    if find(["إزالة علامة الصفحة"], 8) is None:
+        raise RuntimeError("the page bookmark did not survive reopening the picker")
+    shot("34-page-bookmark-persisted")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+    # hizb bookmark
+    tap_text(["الحزب"], 15)
+    time.sleep(1)
+    if not tap_text(["حفظ الحزب"], 10):
+        raise RuntimeError("hizb bookmark control not found")
+    time.sleep(1)
+    shot("35-hizb-bookmarked")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+    # favourites: favourite one surah from its number badge, then the heart shows only the favourites
+    tap_text(["السورة"], 15)
+    time.sleep(1.2)
+    if not tap_text(["إضافة إلى المفضلة"], 10):
+        raise RuntimeError("surah favourite badge not found")
+    time.sleep(1)
+    shot("36-surah-favourited")
+    if not tap_text(["عرض المفضلة فقط"], 10):
+        raise RuntimeError("favourites filter not found")
+    time.sleep(1.2)
+    shot("37-surah-favourites-only")
+    rows = [n for n in nodes(dump()) if n["text"].startswith("سورة")]
+    if len(rows) != 1:
+        raise RuntimeError("the favourites filter left %d surah rows, expected 1" % len(rows))
+    tap_text(["عرض كل السور"], 10)
+    time.sleep(1.2)
+    shot("38-surah-all-again")
+    # the play button is drawn but not wired: it must be there and not clickable
+    play = find(["الاستماع غير متاح بعد"], 8)
+    if play is None:
+        raise RuntimeError("the play button is not marked as unavailable")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+    # licences: settings row, then the EULA text
+    if not tap_text(["الإعدادات"], 15):
+        raise RuntimeError("gear not found")
+    time.sleep(1.2)
+    shot("39-settings-with-licences")
+    if not tap_text(["التراخيص"], 10):
+        raise RuntimeError("licences row not found in settings")
+    time.sleep(1.2)
+    if find(["مجمع الملك فهد"], 8) is None:
+        raise RuntimeError("licences window did not open")
+    shot("40-licences")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+    # crash log: plant the file the crash handler writes, relaunch, the dialog must show it and copy it
+    with open("/tmp/crash-proof.txt", "w") as f:
+        f.write("Thread: main\njava.lang.RuntimeException: proof\n")
+    adb("push", "/tmp/crash-proof.txt", "/sdcard/crash-proof.txt")
+    shell("run-as %s sh -c 'cp /sdcard/crash-proof.txt files/crash.log'" % PKG)
+    launch()
+    if find(["حصل خطأ في المرة السابقة"], 30) is None:
+        raise RuntimeError("the crash dialog did not appear")
+    time.sleep(1)
+    shot("41-crash-dialog")
+    if not tap_text(["نسخ"], 10):
+        raise RuntimeError("no copy button in the crash dialog")
+    time.sleep(1)
+    if not tap_text(["إغلاق"], 10):
+        raise RuntimeError("no close button in the crash dialog")
+    time.sleep(1.5)
+    if find(["حصل خطأ في المرة السابقة"], 3) is not None:
+        raise RuntimeError("the crash dialog did not close")
+    shot("42-after-crash-dialog")
+
+
 def s_search():
     # the settings sheet can still be over the reader: back closes it, and only then
     if find(["المظهر"], 2) is not None:
@@ -396,6 +502,7 @@ def main():
     step("hizb-window", s_hizb)
     step("page-window", s_page)
     step("settings", s_settings)
+    step("new-items", s_new_items)
     step("search", s_search)
     step("old-pack-message", s_old_pack)
     print("\n=== summary ===")

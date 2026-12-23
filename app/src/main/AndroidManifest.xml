@@ -5,7 +5,7 @@
     <!-- مراجعة الحفظ: الاستماع للميكروفون. التطبيق كيطلبها غير فاش كتحل المراجعة. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <application
+    <application android:name=".MushafApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

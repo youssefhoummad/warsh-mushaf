@@ -1,9 +1,17 @@
 package ma.warsh.mushaf
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,17 +20,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +47,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
@@ -51,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
 import java.io.File
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
@@ -59,6 +76,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ma.warsh.mushaf.oldui.AppType
 import ma.warsh.mushaf.oldui.Ayah
 import ma.warsh.mushaf.oldui.AyahPeekWindow
 import ma.warsh.mushaf.oldui.QuranSearch
@@ -110,6 +128,12 @@ fun ComposeMushaf(
     }
     val pal = if (dark) DarkPalette else LightPalette
     var favorites by remember { mutableStateOf(loadFavorites(context)) }
+    // فلتر المفضلة في نافذة السور، وعلامات الصفحات والحزب، وحالة إظهار الشريطين، وسجل العطل السابق.
+    var favoriteOnly by remember { mutableStateOf(false) }
+    var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
+    var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
+    var chromeVisible by remember { mutableStateOf(true) }
+    var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
     var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
@@ -188,6 +212,9 @@ fun ComposeMushaf(
         Scaffold(
             containerColor = pal.bg,
             bottomBar = {
+                // الشريط السفلي يختفي مع لمسة على الصفحة، ويظهر بلمسة أخرى (كما في التطبيق السابق).
+                AnimatedVisibility(visible = chromeVisible,
+                    enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
                     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
@@ -214,13 +241,18 @@ fun ComposeMushaf(
                         }
                     }
                 }
+                }
             },
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(inner)) {
                 // مساحة الصفحة وحدها: النافذة تصعد داخلها بارتفاع محتواها، والشريط يبقى ظاهرا تحتها.
                 Box(Modifier.fillMaxSize()) {
-                    // الصفحة كتاخد المساحة كاملة minus الشريط العلوي، فما تقدرش تغطيه.
-                    Box(Modifier.fillMaxSize().padding(top = Dp(48f))) {
+                    // لمسة واحدة على الصفحة تبدّل الشريطين: تختفي في القراءة وترجع بلمسة أخرى، كما في التطبيق
+                    // السابق. اللمسة على الشريط نفسه لا تصل إلى هنا، والسحب يبقى للسحب بين الصفحات.
+                    // المساحة تعود للصفحة عندما يختفي الشريطان، والرسم نفسه ما يمسش.
+                    Box(Modifier.fillMaxSize()
+                        .pointerInput(Unit) { detectTapGestures { if (!searchOpen) chromeVisible = !chromeVisible } }
+                        .padding(top = if (chromeVisible) Dp(48f) else Dp(0f))) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
@@ -283,8 +315,8 @@ fun ComposeMushaf(
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
-                            WindowSurface(drag, heightFraction = if (window == "الإعدادات") null else 0.9f,
-                                wrapContent = window == "الإعدادات") {
+                            WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص") null else 0.9f,
+                                wrapContent = window == "الإعدادات" || window == "التراخيص") {
                                 when (window) {
                                     "الإعدادات" -> SettingsWindow(
                                         themeMode = themeMode,
@@ -292,17 +324,21 @@ fun ComposeMushaf(
                                             themeMode = mode
                                             saveThemeMode(context, mode)
                                         },
+                                        onOpenLicences = { window = "التراخيص" },
                                         onClose = { window = "" },
                                     )
+                                    "التراخيص" -> LicencesWindow(onClose = { window = "" })
                                     "السورة" -> SurahPickerWindow(
                                         drag = drag,
-                                        options = surahs.map { it.number to it.name },
-                                        favoriteOnly = false,
+                                        // فلتر المفضلة: نفس القلب في التطبيق السابق، يقتصر على السور المحفوظة.
+                                        options = surahs.filter { !favoriteOnly || it.number in favorites }
+                                            .map { it.number to it.name },
+                                        favoriteOnly = favoriteOnly,
                                         showHint = !prefs.getBoolean("surah_hint_dismissed", false),
                                         selectedSurah = pageMeta.getOrNull(page - 1)?.surah ?: 1,
                                         favorites = favorites,
                                         font = searchFont,
-                                        onToggleFavorites = {},
+                                        onToggleFavorites = { favoriteOnly = !favoriteOnly },
                                         onDismissHint = { prefs.edit().putBoolean("surah_hint_dismissed", true).apply() },
                                         onPick = { number ->
                                             surahs.firstOrNull { it.number == number }?.let { s -> scope.launch { pagerState.scrollToPage(s.page - 1) } }
@@ -312,7 +348,8 @@ fun ComposeMushaf(
                                             favorites = if (number in favorites) favorites - number else favorites + number
                                             saveFavorites(context, favorites)
                                         },
-                                        onPlay = { },
+                                        // الاستماع ما زال غير موجود في هذا التطبيق، فالزر يبقى باهتا ولا يفعل شيئا.
+                                        onPlay = null,
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
@@ -320,13 +357,17 @@ fun ComposeMushaf(
                                         HizbPickerWindow(
                                             drag = drag,
                                             target = target,
-                                            bookmark = prefs.getInt("bookmark_hizb", 0),
+                                            bookmark = bookmarkHizb,
                                             start = hizbs.getOrNull(target - 1)?.let { h ->
                                                 // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
                                                 Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
                                             onTarget = { hizbTarget = it },
-                                            onToggleBookmark = { },
+                                            onToggleBookmark = {
+                                                // علامة واحدة للحزب، كما في التطبيق السابق: ضغطها مرة أخرى يرفعها.
+                                                bookmarkHizb = if (bookmarkHizb == target) 0 else target
+                                                prefs.edit().putInt("bookmark_hizb", bookmarkHizb).apply()
+                                            },
                                             onGo = { ayah -> scope.launch { pagerState.scrollToPage(ayah.page - 1) }; window = "" },
                                             onClose = { window = "" },
                                         )
@@ -336,12 +377,17 @@ fun ComposeMushaf(
                                         target = pageTarget,
                                         preview = pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty(),
                                         surahName = pageMeta.getOrNull(pageTarget - 1)?.surahName.orEmpty(),
-                                        bookmarked = prefs.getInt("bookmark_page", 0) == pageTarget,
-                                        bookmarks = setOf(prefs.getInt("bookmark_page", 0)).filter { it > 0 }.toSet(),
+                                        bookmarked = pageTarget in bookmarkPages,
+                                        bookmarks = bookmarkPages,
                                         pageTotal = pages.size,
                                         font = searchFont,
                                         onTarget = { pageTarget = it },
-                                        onToggleBookmark = { },
+                                        onToggleBookmark = {
+                                            // علامات صفحات متعددة، كما في التطبيق السابق: الرول يعرضها كلها.
+                                            bookmarkPages = if (pageTarget in bookmarkPages) bookmarkPages - pageTarget
+                                                else bookmarkPages + pageTarget
+                                            saveBookmarkedPages(context, bookmarkPages)
+                                        },
                                         onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },
                                         onClose = { window = "" },
                                     )
@@ -350,10 +396,12 @@ fun ComposeMushaf(
                         }
                     }
                 // الشريط العلوي: طبقة فوق الصفحة (zIndex 2f) باش الـ AndroidView ما تغطيهش،
-                // و الصفحة عندها padding علوي 48dp فالأسفل منو.
+                // و الصفحة عندها padding علوي 48dp فالأسفل منو. يختفي مع الشريط السفلي بلمسة على الصفحة.
                 // شريط علوي رفيع فيه زر الإعدادات في اليمين (في RTL المركز الأول هو اليمين)،
                 // نفس مكان قائمة التطبيق السابق. زر البحث كيجي فاليسار فمرحلة البحث.
-                if (!searchOpen) Box(Modifier.fillMaxWidth().height(Dp(48f)).zIndex(2f)) {
+                AnimatedVisibility(visible = chromeVisible && !searchOpen, enter = fadeIn(), exit = fadeOut(),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).zIndex(2f)) {
+                Box(Modifier.fillMaxWidth().height(Dp(48f))) {
                     Box(
                         Modifier.align(androidx.compose.ui.Alignment.CenterStart).size(Dp(48f)).clip(CircleShape)
                             .clickable { window = if (window == "الإعدادات") "" else "الإعدادات" }
@@ -376,7 +424,33 @@ fun ComposeMushaf(
                     }
                 }
                 }
+                }
             }
+        }
+        // سجل العطل السابق: نافذة واحدة عند الفتح، بنص كامل يُنسخ.
+        crashLog?.let { log ->
+            AlertDialog(
+                onDismissRequest = {},
+                containerColor = pal.surface,
+                title = { Text("حصل خطأ في المرة السابقة", color = pal.strong, fontSize = 19.sp, fontFamily = AppType.ui) },
+                text = {
+                    Column(Modifier.heightIn(max = Dp(360f)).verticalScroll(rememberScrollState())) {
+                        Text(log, fontSize = 11.sp, lineHeight = 15.sp, color = pal.ink)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("crash", log))
+                        Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
+                    }) { Text("نسخ", color = pal.accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { CrashLog.clear(context); crashLog = null }) {
+                        Text("إغلاق", color = pal.accent)
+                    }
+                },
+            )
         }
     }
 }
@@ -395,6 +469,18 @@ private fun saveFavorites(context: Context, values: Set<Int>) {
     context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).edit()
         .putStringSet("favorites", values.map(Int::toString).toSet()).apply()
 }
+
+private fun loadBookmarkedPages(context: Context): Set<Int> =
+    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE)
+        .getStringSet("bookmarked_pages", emptySet())?.mapNotNull(String::toIntOrNull)?.toSet() ?: emptySet()
+
+private fun saveBookmarkedPages(context: Context, values: Set<Int>) {
+    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE).edit()
+        .putStringSet("bookmarked_pages", values.map(Int::toString).toSet()).apply()
+}
+
+private fun loadBookmarkHizb(context: Context): Int =
+    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE).getInt("bookmark_hizb", 0)
 
 internal fun loadThemeMode(context: Context): String =
     context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).getString(THEME_KEY, "system") ?: "system"
