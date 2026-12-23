@@ -146,7 +146,35 @@ class MushafPageView @JvmOverloads constructor(
         headerLines = lines
         headerNames = names
         if (names.isNotEmpty()) ensureBanner()
+        rebuildRows()
         invalidate()
+    }
+
+    // نموذج سطور الصفحة: كيتبنى مرة واحدة ملي كتتعطى الصفحة أو بدايات السور، و الرسم كيدور عليه.
+    private var rowKind: IntArray = IntArray(0)
+    private var rowLine: IntArray = IntArray(0)
+    private var rowLabel: Array<String> = emptyArray()
+
+    private fun rebuildRows() {
+        val nameOf = HashMap<Int, String>()
+        for (k in headerLines.indices) {
+            val li = headerLines[k]
+            if (li in lines.indices && k < headerNames.size) nameOf[li] = bannerName(headerNames[k])
+        }
+        val kinds = ArrayList<Int>()
+        val lineIdx = ArrayList<Int>()
+        val labels = ArrayList<String>()
+        for (i in lines.indices) {
+            val title = nameOf[i]
+            if (title != null) {
+                kinds.add(ROW_TITLE); lineIdx.add(-1); labels.add(title)
+            }
+            kinds.add(if (lines[i] == BASMALA) ROW_BASMALA else ROW_TEXT)
+            lineIdx.add(i); labels.add("")
+        }
+        rowKind = kinds.toIntArray()
+        rowLine = lineIdx.toIntArray()
+        rowLabel = labels.toTypedArray()
     }
 
     private var pageNumber: Int = 0
@@ -171,6 +199,7 @@ class MushafPageView @JvmOverloads constructor(
         this.centeredLineIndices = centeredLineIndices
         this.pageTypeface = pageTf
         this.basmalaTypeface = bsmlTf
+        rebuildRows()
         invalidate()
     }
 
@@ -248,17 +277,18 @@ class MushafPageView @JvmOverloads constructor(
             guard++
         }
 
-        // زخرفة عنوان السورة عند كل بداية سورة ف الصفحة: كتاخد الفراغ اللي قبل سطر البسملة ديالها.
-        // إلا كان الفراغ أضيق من الحد الأدنى، ما كتترسمش (و ما كيتحركش شي سطر باش تتعمر).
+        // الصفحة كتترسم من نموذج سطور واحد: كل سطر عندو نوعو (نص / بسملة / عنوان سورة)،
+        // و الدورة وحدة كترسم كلشي ف نفس المرور. عنوان السورة ماشي حاجة كتزاد فوق المتن من بعد:
+        // هو سطر من سطور الصفحة، بحال أي سطر آخر.
         val bmp = banner
-        if (bmp != null && headerLines.isNotEmpty()) {
-            val bandPaint = Paint().apply { color = bannerField }
-            for (k in headerLines.indices) {
-                val li = headerLines[k]
-                if (li < 0 || li >= lines.size) continue
+        val bandPaint = Paint().apply { color = bannerField }
+        for (r in rowKind.indices) {
+            val cy = blockTop + r * rowH + rowH / 2f
+            if (rowKind[r] == ROW_TITLE) {
+                if (bmp == null) continue
                 // سطر الزخرفة هو اللي قبل سطر البسملة
-                val bandCy = blockTop + (rowOf[li] - 1) * rowH + rowH / 2f
                 val bandH = rowH * BAND_ROW_RATIO
+                val bandCy = cy
                 if (bandH < h * 0.016f) continue
                 val bandTop = bandCy - bandH / 2f
                 // الهندسة من الصورة المرجعية: الشريط كيعمر عرض النص كامل، الزخرفتين ف الطرفين
@@ -286,7 +316,7 @@ class MushafPageView @JvmOverloads constructor(
                 namePaint.color = bannerInk
                 namePaint.typeface = surahNameTypeface()
                 // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم.
-                val label = bannerName(headerNames[k])
+                val label = rowLabel[r]
                 // الاسم كيتصغّر حتى يدخل ف الحقل الفاتح كامل، بهامش 2dp من كل جهة.
                 val pad = 2f * resources.displayMetrics.density
                 val maxNameW = panelW - 2f * pad
@@ -305,12 +335,11 @@ class MushafPageView @JvmOverloads constructor(
                 // التوسيط على علو الحروف المرسومة بالضبط، باش الاسم ما يمسش حافة الحقل.
                 val ty = bandTop + bandH / 2f - tb.exactCenterY()
                 canvas.drawText(label, w / 2f, ty, namePaint)
+                continue
             }
-        }
-
-        var i = 0
-        for (ln in lines) {
-            val cy = blockTop + rowOf[i] * rowH + rowH / 2f
+            val i = rowLine[r]
+            if (i < 0 || i >= lines.size) continue
+            val ln = lines[i]
             // التظليل: مستطيل خفيف على الأسطر اللي كتحتلهم الآية، قبل الحروف، بلا ما يتبدل أي شيء آخر.
             val m = mark
             if (m != null && i in m[0]..m[2] && ln != BASMALA) {
@@ -361,7 +390,6 @@ class MushafPageView @JvmOverloads constructor(
                     }
                 }
             }
-            i++
         }
 
     }
@@ -386,6 +414,9 @@ class MushafPageView @JvmOverloads constructor(
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
         const val NAME_START_RATIO = 0.78f
 
+        const val ROW_TEXT = 0
+        const val ROW_BASMALA = 1
+        const val ROW_TITLE = 2
         const val BASMALA = "b"
 
         /**
