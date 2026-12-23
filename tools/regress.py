@@ -193,6 +193,7 @@ def main():
     # 7. صفحة صغيرة (2) وسط السحب: الصفحة الجارة مرسومة فوق الـ pager حتى وهي بحجم خط أصغر.
     held_drag((0.85, 0.45), 0.10, "-p2-fwd")
     held_drag((0.15, 0.55), 0.90, "-p2-back")
+    open_page(305, "r16-page-305-surah")
     open_page(300, "r14-page-300")
     open_page(604, "r15-page-604")
 

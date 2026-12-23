@@ -121,7 +121,7 @@ object MushafRepository {
         return tf
     }
 
-    /** البسملة موجودة داخل خط الصفحة نفسه عند الرمز U+F8DC، فلا حاجة لملف bsml.ttf. */
+    /** البسملة موجودة داخل خط الصفحة نفسه عند الرمز U+F8DD (كاملة)، فلا حاجة لملف bsml.ttf. */
     fun basmalaTypeface(ctx: Context, page: Int): Typeface = pageTypeface(ctx, page)
 
     /** نص القرآن الكامل (للبحث): quran_text.json من الحزمة v2، بنفس ترتيب التطبيق السابق. */

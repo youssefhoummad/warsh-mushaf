@@ -118,16 +118,15 @@ class MushafPageView @JvmOverloads constructor(
             val cy = blockTop + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                val glyph = if (narrowPage) BASMALA_GLYPH_FULL else BASMALA_GLYPH
-                var bs = baseSize * 0.358f
+                var bs = baseSize * BASMALA_SCALE
                 centerPaint.textSize = bs
                 var g2 = 0
-                while (centerPaint.measureText(glyph) > maxW * 0.92f && g2 < 200) {
+                while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
                     bs *= 0.96f
                     centerPaint.textSize = bs
                     g2++
                 }
-                canvas.drawText(glyph, w / 2f, cy + bs * 0.30f, centerPaint)
+                canvas.drawText(BASMALA_GLYPH, w / 2f, cy + bs * 0.30f, centerPaint)
             } else {
                 val baseline = cy + size * 0.32f
                 if (narrowPage || i in centeredLineIndices) {
@@ -155,12 +154,14 @@ class MushafPageView @JvmOverloads constructor(
         const val BASMALA = "b"
 
         /**
-         * رموز البسملة ف خطوط الصفحات: U+F8DC هو «الرحمن الرحيم» فقط (نصف البسملة)،
-         * و U+F8DD هو البسملة كاملة «بسم الله الرحمن الرحيم». الصفحتان 1 و 2 كيرسمو
-         * الكاملة، وباقي المصحف مازال على الرمز القديم (نفس الحالة من قبل 1.33).
+         * رمز البسملة ف خطوط الصفحات: U+F8DD هو البسملة كاملة «بسم الله الرحمن الرحيم»،
+         * وهو موجود ف الـ50 خط كاملين. الرمز U+F8DC اللي كان مستعمل قبل 1.37 هو غير
+         * «الرحمن الرحيم» (نص البسملة)، ولذلك كانت كتبان ناقصة ف المصحف كله.
          */
-        const val BASMALA_GLYPH = "\uF8DC"
-        const val BASMALA_GLYPH_FULL = "\uF8DD"
+        const val BASMALA_GLYPH = "\uF8DD"
+
+        /** حجم البسملة نسبة لحجم السطر المعياري (كان 0.358، زيد 10% ف 1.37). */
+        private const val BASMALA_SCALE = 0.394f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
