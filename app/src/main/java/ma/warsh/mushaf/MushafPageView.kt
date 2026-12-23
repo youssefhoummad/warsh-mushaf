@@ -64,6 +64,41 @@ class MushafPageView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
+
+    /**
+     * الزخرفة كتتحمل مع أول إنشاء للصفحة، ماشي ملي كيوصل اسم السورة: باش الصفحة ما ترسمش
+     * حتى إطار بلا زخرفة و من بعد تبان الزخرفة "مقحمة" فوق المتن.
+     */
+    init {
+        ensureBanner()
+    }
+
+    private fun ensureBanner() {
+        if (banner != null) return
+        val b = runCatching {
+            context.assets.open(SURAH_BANNER).use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull() ?: return
+        banner = b
+        val px = b.getPixel(2, b.height / 2)
+        bannerField = android.graphics.Color.argb(255, android.graphics.Color.red(px),
+            android.graphics.Color.green(px), android.graphics.Color.blue(px))
+        var darkest = 0xFF2A2118.toInt()
+        var best = Int.MAX_VALUE
+        var x = b.width / 2
+        while (x < b.width) {
+            var y = 0
+            while (y < b.height) {
+                val c = b.getPixel(x, y)
+                val lum = android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)
+                if (lum < best) { best = lum; darkest = c }
+                y += 3
+            }
+            x += 3
+        }
+        bannerInk = android.graphics.Color.argb(255, android.graphics.Color.red(darkest),
+            android.graphics.Color.green(darkest), android.graphics.Color.blue(darkest))
+    }
+
     // خط أسماء السور اللي عطاه المستعمل (Elgharib QCF4 Warsh SName)، من assets. إلا ما تحملش، كيبقى الخط العادي.
     private var nameTypeface: Typeface? = null
     private fun surahNameTypeface(): Typeface {
@@ -105,39 +140,12 @@ class MushafPageView @JvmOverloads constructor(
 
     /**
      * بدايات السور ف هاد الصفحة: رقم السطر (سطر البسملة) و اسم السورة، بالترتيب.
-     * كل بداية كتاخد زخرفتها ف الفراغ اللي كاين قبل سطرها، بلا ما تتحرك حتى شي سطر.
      */
     fun setSurahHeaders(lines: IntArray, names: Array<String>) {
         if (headerLines.contentEquals(lines) && headerNames.contentEquals(names)) return
         headerLines = lines
         headerNames = names
-        if (names.isNotEmpty() && banner == null) {
-            banner = runCatching {
-                context.assets.open(SURAH_BANNER).use { android.graphics.BitmapFactory.decodeStream(it) }
-            }.getOrNull()
-            // لون الحقل كيتاخد من الزخرفة نفسها (أول بكسل من اليسار)، فما كاينش شي لون مخترع.
-            banner?.let { b ->
-                val px = b.getPixel(2, b.height / 2)
-                bannerField = android.graphics.Color.argb(255, android.graphics.Color.red(px),
-                    android.graphics.Color.green(px), android.graphics.Color.blue(px))
-                // لون الاسم من الزخرفة نفسها: أغمق بكسل ف الجهة المزخرفة.
-                var darkest = 0xFF2A2118.toInt()
-                var best = Int.MAX_VALUE
-                var x = b.width / 2
-                while (x < b.width) {
-                    var y = 0
-                    while (y < b.height) {
-                        val c = b.getPixel(x, y)
-                        val lum = android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)
-                        if (lum < best) { best = lum; darkest = c }
-                        y += 3
-                    }
-                    x += 3
-                }
-                bannerInk = android.graphics.Color.argb(255, android.graphics.Color.red(darkest),
-                    android.graphics.Color.green(darkest), android.graphics.Color.blue(darkest))
-            }
-        }
+        if (names.isNotEmpty()) ensureBanner()
         invalidate()
     }
 
@@ -206,7 +214,10 @@ class MushafPageView @JvmOverloads constructor(
                 rowOf[i] = r; r++                          // سطر البسملة/الآية
             }
         }
-        val rowH = if (narrowPage) (bottom - top) / REF_ROWS else (bottom - top) / totalRows
+        // التباعد واحد ف كل الصفحات: علو كتلة النص ÷ 15 سطر، كيفما كان عدد الأسطر ف الصفحة.
+        // الصفحة اللي فيها زخرفة كتاخد سطر الزخرفة من 15، و الصفحة اللي ما فيهاش كتبقى فيها
+        // مساحة خالية ف الأخير — و لكن التباعد ما كيتبدلش بين الصفحات.
+        val rowH = (bottom - top) / REF_ROWS
         val blockTop = if (narrowPage) top + ((bottom - top) - totalRows * rowH) / 2f else top
 
         // سقف الحجم: الخط المعياري ديال الكتاب، هو الحجم اللي كيعمر فيه أطول سطر ف الصفحات
@@ -279,7 +290,7 @@ class MushafPageView @JvmOverloads constructor(
                 val pad = 2f * resources.displayMetrics.density
                 val maxNameW = panelW - 2f * pad
                 val maxNameH = bandH - 2f * pad
-                var nameSize = bandH * 0.95f
+                var nameSize = bandH * NAME_START_RATIO
                 val tb = android.graphics.Rect()
                 namePaint.textSize = nameSize
                 namePaint.getTextBounds(label, 0, label.length, tb)
@@ -367,7 +378,10 @@ class MushafPageView @JvmOverloads constructor(
         const val BANNER_PANEL_SRC = 0.295f
         // تجربة (قابلة للرجوع): الزخرفة كتاخد سطر براسها، و علوها 90% من السطر كما ف المرجعية.
         const val BANNER_OWN_ROW = true
-        const val BAND_ROW_RATIO = 0.90f
+        // القياسات من المرجعية: الشريط 0.94 من السطر، البسملة 0.70 من السطر.
+        const val BAND_ROW_RATIO = 0.94f
+        // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
+        const val NAME_START_RATIO = 0.78f
 
         const val BASMALA = "b"
 
@@ -383,7 +397,8 @@ class MushafPageView @JvmOverloads constructor(
          * كان 0.618 ف 1.36، و 0.68 ف 1.37-1.39، و السلايدر المؤقت تحيد ف 1.40 بعد ما
          * اختار هاد الحجم.
          */
-        const val BASMALA_RATIO = 1.16f
+        // البسملة: حبرها 0.70 من السطر. حبر الحرف ≈ 1.31 × الحجم، فالحجم = 0.70/1.31 = 0.534 من السطر.
+        const val BASMALA_RATIO = 0.965f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
