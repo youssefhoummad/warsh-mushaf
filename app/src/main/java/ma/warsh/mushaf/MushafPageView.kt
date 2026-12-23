@@ -176,11 +176,18 @@ class MushafPageView @JvmOverloads constructor(
                 val bandPaint = Paint().apply { color = bannerField }
                 canvas.drawRect(mx, bandTop, w - mx, bandTop + bandH, bandPaint)
                 val bw = bandH * bmp.width / bmp.height
+                // الزخرفة على الجوج جهات: اليمين كما هي، و اليسار نفسها معكوسة، و الاسم ف الوسط.
                 val dst = android.graphics.RectF(w - mx - bw, bandTop, w - mx, bandTop + bandH)
                 canvas.drawBitmap(bmp, null, dst, bannerPaint)
+                canvas.save()
+                canvas.translate(mx + bw, 0f)
+                canvas.scale(-1f, 1f)
+                val dstLeft = android.graphics.RectF(0f, bandTop, bw, bandTop + bandH)
+                canvas.drawBitmap(bmp, null, dstLeft, bannerPaint)
+                canvas.restore()
                 namePaint.color = inkColor
                 namePaint.textSize = bandH * 0.44f
-                val fieldL = mx + 6f
+                val fieldL = mx + bw - 6f
                 val fieldR = w - mx - bw + 10f
                 val ty = bandTop + bandH / 2f - (namePaint.descent() + namePaint.ascent()) / 2f
                 canvas.drawText("سورة $header", (fieldL + fieldR) / 2f, ty, namePaint)
