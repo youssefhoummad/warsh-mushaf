@@ -58,10 +58,11 @@ class MushafPageView @JvmOverloads constructor(
     private var headerNames: Array<String> = emptyArray()
     private var banner: android.graphics.Bitmap? = null
     private var bannerField: Int = 0
+    private var bannerInk: Int = 0xFF2A2118.toInt()
     private val bannerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
 
     /**
@@ -81,6 +82,22 @@ class MushafPageView @JvmOverloads constructor(
                 val px = b.getPixel(2, b.height / 2)
                 bannerField = android.graphics.Color.argb(255, android.graphics.Color.red(px),
                     android.graphics.Color.green(px), android.graphics.Color.blue(px))
+                // لون الاسم من الزخرفة نفسها: أغمق بكسل ف الجهة المزخرفة.
+                var darkest = 0xFF2A2118.toInt()
+                var best = Int.MAX_VALUE
+                var x = b.width / 2
+                while (x < b.width) {
+                    var y = 0
+                    while (y < b.height) {
+                        val c = b.getPixel(x, y)
+                        val lum = android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)
+                        if (lum < best) { best = lum; darkest = c }
+                        y += 3
+                    }
+                    x += 3
+                }
+                bannerInk = android.graphics.Color.argb(255, android.graphics.Color.red(darkest),
+                    android.graphics.Color.green(darkest), android.graphics.Color.blue(darkest))
             }
         }
         invalidate()
@@ -192,10 +209,20 @@ class MushafPageView @JvmOverloads constructor(
                 canvas.scale(-1f, 1f)
                 canvas.drawBitmap(bmp, null, android.graphics.RectF(0f, bandTop, bw, bandTop + bandH), bannerPaint)
                 canvas.restore()
-                namePaint.color = inkColor
-                namePaint.textSize = bandH * 0.46f
+                namePaint.color = bannerInk
+                var nameSize = bandH * 0.56f
+                val label = "سورة " + headerNames[k]
+                // الاسم كيتصغّر إلا ما كانش فاسح بين الزخرفتين، باش ما يتغطاش الرسم.
+                val free = (w - 2f * mx) - 2f * (bw * 0.62f)
+                namePaint.textSize = nameSize
+                var guard = 0
+                while (namePaint.measureText(label) > free && nameSize > bandH * 0.24f && guard < 40) {
+                    nameSize *= 0.96f
+                    namePaint.textSize = nameSize
+                    guard++
+                }
                 val ty = bandTop + bandH / 2f - (namePaint.descent() + namePaint.ascent()) / 2f
-                canvas.drawText("سورة " + headerNames[k], (mx + bw - 6f + w - mx - bw + 10f) / 2f, ty, namePaint)
+                canvas.drawText(label, (mx + bw - 6f + w - mx - bw + 10f) / 2f, ty, namePaint)
             }
         }
 
