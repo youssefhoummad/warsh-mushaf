@@ -236,38 +236,53 @@ class MushafPageView @JvmOverloads constructor(
                 val textTop = cy - size * 0.62f
                 val prevBottom = if (li == 0) 0f else (blockTop + (li - 1) * rowH + rowH / 2f) + size * 0.62f
                 val available = textTop - prevBottom - 2f
-                val bandH = min(available, h * 0.047f)
+                val bandH = min(available, h * BAND_H_FRAC)
                 if (bandH < h * 0.016f) continue
                 val bandTop = textTop - bandH - 1f
-                canvas.drawRect(mx, bandTop, w - mx, bandTop + bandH, bandPaint)
-                val bw = bandH * bmp.width / bmp.height
-                canvas.drawBitmap(bmp, null, android.graphics.RectF(w - mx - bw, bandTop, w - mx, bandTop + bandH), bannerPaint)
+                // الهندسة من الصورة المرجعية: الشريط كيعمر عرض النص كامل، الزخرفتين ف الطرفين
+                // كل واحدة 25% من العرض، و الحقل الفاتح ف الوسط 50%، و الاسم كيتوسط فيه.
+                val bandLeft = w * BAND_INSET_FRAC
+                val bandRight = w - w * BAND_INSET_FRAC
+                val bandW = bandRight - bandLeft
+                val endW = bandW * BAND_END_FRAC
+                val panelW = bandW - 2f * endW
+                val panelLeft = bandLeft + endW
+                val panelRight = bandRight - endW
+                canvas.drawRect(bandLeft, bandTop, bandRight, bandTop + bandH, bandPaint)
+                // الحقل الفاتح: الجزء الأملس من الزخرفة، ممدود على 50% من العرض.
+                val split = (bmp.width * BANNER_PANEL_SRC).toInt()
+                val panelSrc = android.graphics.Rect(0, 0, split, bmp.height)
+                val ornSrc = android.graphics.Rect(split, 0, bmp.width, bmp.height)
+                canvas.drawBitmap(bmp, panelSrc, android.graphics.RectF(panelLeft, bandTop, panelRight, bandTop + bandH), bannerPaint)
+                // الطرف الأيمن: الزخرفة كما هي. الطرف الأيسر: نفسها معكوسة (مرآة).
+                canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(bandRight - endW, bandTop, bandRight, bandTop + bandH), bannerPaint)
                 canvas.save()
-                canvas.translate(mx + bw, 0f)
+                canvas.translate(bandLeft + endW, 0f)
                 canvas.scale(-1f, 1f)
-                canvas.drawBitmap(bmp, null, android.graphics.RectF(0f, bandTop, bw, bandTop + bandH), bannerPaint)
+                canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(0f, bandTop, endW, bandTop + bandH), bannerPaint)
                 canvas.restore()
                 namePaint.color = bannerInk
                 namePaint.typeface = surahNameTypeface()
-                var nameSize = bandH * 0.56f
-                // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم
-                // (باش ما تتكتبش «سورة» مرتين).
+                // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم.
                 val label = bannerName(headerNames[k])
-                // الاسم كيتصغّر إلا ما كانش فاسح بين الزخرفتين، باش ما يتغطاش الرسم.
-                val free = (w - 2f * mx) - 2f * (bw * 0.62f)
+                // الاسم كيتصغّر حتى يدخل ف الحقل الفاتح كامل، بهامش 2dp من كل جهة.
+                val pad = 2f * resources.displayMetrics.density
+                val maxNameW = panelW - 2f * pad
+                val maxNameH = bandH - 2f * pad
+                var nameSize = bandH * 0.95f
+                val tb = android.graphics.Rect()
                 namePaint.textSize = nameSize
+                namePaint.getTextBounds(label, 0, label.length, tb)
                 var guard = 0
-                while (namePaint.measureText(label) > free && nameSize > bandH * 0.24f && guard < 40) {
+                while ((tb.width() > maxNameW || tb.height() > maxNameH) && nameSize > bandH * 0.20f && guard < 40) {
                     nameSize *= 0.96f
                     namePaint.textSize = nameSize
+                    namePaint.getTextBounds(label, 0, label.length, tb)
                     guard++
                 }
-                // التوسيط على علو الحروف المرسومة بالضبط (ماشي على قياسات الخط)، باش الاسم
-                // ما يمسش حافة الزخرفة من فوق و لا من تحت.
-                val tb = android.graphics.Rect()
-                namePaint.getTextBounds(label, 0, label.length, tb)
+                // التوسيط على علو الحروف المرسومة بالضبط، باش الاسم ما يمسش حافة الحقل.
                 val ty = bandTop + bandH / 2f - tb.exactCenterY()
-                canvas.drawText(label, (mx + bw - 6f + w - mx - bw + 10f) / 2f, ty, namePaint)
+                canvas.drawText(label, w / 2f, ty, namePaint)
             }
         }
 
@@ -333,6 +348,13 @@ class MushafPageView @JvmOverloads constructor(
         /** الزخرفة المستعملة: بدّل هاد السطر باش تولي الخضراء أو الوردية. */
         const val SURAH_BANNER = "surah-banner-gold.png"
         const val SURAH_NAME_FONT = "surah-name.ttf"
+        // هندسة الشريط، مأخوذة من الصورة المرجعية (576x1280): عرض الشريط 95.7% من الصفحة،
+        // علوه 5.2% من علو الصفحة، الزخرفة 25% من كل طرف، و الحقل الفاتح 50% ف الوسط.
+        const val BAND_INSET_FRAC = 0.0215f
+        const val BAND_END_FRAC = 0.25f
+        const val BAND_H_FRAC = 0.052f
+        // نسبة الجزء الأملس (الحقل) ف صورة الزخرفة: من 0 حتى 29.5%، و الباقي زخرفة.
+        const val BANNER_PANEL_SRC = 0.295f
 
         const val BASMALA = "b"
 
