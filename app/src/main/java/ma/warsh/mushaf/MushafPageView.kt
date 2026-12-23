@@ -70,21 +70,28 @@ class MushafPageView @JvmOverloads constructor(
         val top = h * 0.055f
         val bottom = h * 0.935f
         val n = max(lines.size, 1)
-        val rowH = (bottom - top) / n
+
+        // الصفحتان 1 و 2 وحدهما: خط أصغر من المعياري، بلا تمديد أفقي، السطر ف الوسط،
+        // وبسملة كاملة. باقي الصفحات ما تبدلش فيها والو.
+        val narrowPage = pageNumber == 1 || pageNumber == 2
 
         // حجم الخط: واحد لكل المصحف، محسوب على عدد الأسطر المعتاد (15) ماشي على عدد أسطر
         // الصفحة. الصفحات اللي فيها أسطر قليلة (1 و 2، سبعة أسطر) كان الخط فيها كبير بزاف.
         val REF_ROWS = 15f
         val baseSize = (bottom - top) / REF_ROWS * 0.95f
 
+        // التباعد بين الأسطر: صفحات المصحف الممتلئة كتقسم مساحة الصفحة على عدد أسطرها.
+        // الصفحتان 1 و 2 كياخدو تباعد الكتاب (15 سطر) والكتلة ديالهم كتوسط ف الصفحة،
+        // فما بقاتش الفراغات الكبار بين السطور.
+        val rowH = if (narrowPage) (bottom - top) / REF_ROWS else (bottom - top) / n
+        val blockTop = if (narrowPage) top + ((bottom - top) - n * rowH) / 2f else top
+
         // سقف الحجم: الخط المعياري ديال الكتاب، هو الحجم اللي كيعمر فيه أطول سطر ف الصفحات
         // الممتلئة العرض كامل (BOOK_LINE_EM). بلا هاد السقف كل صفحة كتصغر الخط حتى يدخل
         // أطول سطر ديالها، فالصفحات الخفيفة كتاخد الحجم الكبير ديال السقف.
         val standardSize = min(baseSize, maxW / BOOK_LINE_EM)
 
-        // الصفحتان 1 و 2 وحدهما: الخط 85% من الحجم المعياري، وبلا تمديد أفقي: الحروف
-        // بعرضها الطبيعي والسطر ما كيوصلش للحيط، وكل سطر ف الوسط. باقي الصفحات ما تبدلش.
-        val narrowPage = pageNumber == 1 || pageNumber == 2
+        // 85% من الحجم المعياري ف الصفحتين 1 و 2
         val pageSize = if (narrowPage) standardSize * NARROW_SCALE else standardSize
 
         // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح، ولكن ما كيتعداش السقف
@@ -108,18 +115,19 @@ class MushafPageView @JvmOverloads constructor(
 
         var i = 0
         for (ln in lines) {
-            val cy = top + i * rowH + rowH / 2f
+            val cy = blockTop + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
+                val glyph = if (narrowPage) BASMALA_GLYPH_FULL else BASMALA_GLYPH
                 var bs = baseSize * 0.358f
                 centerPaint.textSize = bs
                 var g2 = 0
-                while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
+                while (centerPaint.measureText(glyph) > maxW * 0.92f && g2 < 200) {
                     bs *= 0.96f
                     centerPaint.textSize = bs
                     g2++
                 }
-                canvas.drawText(BASMALA_GLYPH, w / 2f, cy + bs * 0.30f, centerPaint)
+                canvas.drawText(glyph, w / 2f, cy + bs * 0.30f, centerPaint)
             } else {
                 val baseline = cy + size * 0.32f
                 if (narrowPage || i in centeredLineIndices) {
@@ -145,7 +153,14 @@ class MushafPageView @JvmOverloads constructor(
 
     companion object {
         const val BASMALA = "b"
+
+        /**
+         * رموز البسملة ف خطوط الصفحات: U+F8DC هو «الرحمن الرحيم» فقط (نصف البسملة)،
+         * و U+F8DD هو البسملة كاملة «بسم الله الرحمن الرحيم». الصفحتان 1 و 2 كيرسمو
+         * الكاملة، وباقي المصحف مازال على الرمز القديم (نفس الحالة من قبل 1.33).
+         */
         const val BASMALA_GLYPH = "\uF8DC"
+        const val BASMALA_GLYPH_FULL = "\uF8DD"
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
