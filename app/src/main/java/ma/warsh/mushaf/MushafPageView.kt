@@ -52,6 +52,35 @@ class MushafPageView @JvmOverloads constructor(
         if (mark != null) { mark = null; invalidate() }
     }
 
+    // زخرفة عنوان السورة: صورة من عنده (كما هي، بلا إعادة رسم و بلا تبديل لون)، كتترسم غير فـ الهامش
+    // الفوقاني ديال الصفحة اللي كتبدا فيها السورة. الأسطر و القياسات و الخط ما كيتحركش والو.
+    private var headerName: String? = null
+    private var banner: android.graphics.Bitmap? = null
+    private var bannerField: Int = 0
+    private val bannerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT
+    }
+
+    /** اسم السورة إذا كانت كتبدا ف هاد الصفحة، و إلا null. */
+    fun setSurahHeader(name: String?) {
+        if (headerName == name) return
+        headerName = name
+        if (name != null && banner == null) {
+            banner = runCatching {
+                context.assets.open(SURAH_BANNER).use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            // لون الحقل كيتاخد من الزخرفة نفسها (أول بكسل من اليسار)، فما كاينش شي لون مخترع.
+            banner?.let { b ->
+                val px = b.getPixel(2, b.height / 2)
+                bannerField = android.graphics.Color.argb(255, android.graphics.Color.red(px),
+                    android.graphics.Color.green(px), android.graphics.Color.blue(px))
+            }
+        }
+        invalidate()
+    }
+
     private var pageNumber: Int = 0
     private var lines: List<String> = emptyList()
     private var centeredLineIndices: Set<Int> = emptySet()
@@ -135,6 +164,29 @@ class MushafPageView @JvmOverloads constructor(
             guard++
         }
 
+        // عنوان السورة: كيتحط ف الهامش الفوقاني، على عرض النص، و الزخرفة ف اليمين (بداية القراءة).
+        val header = headerName
+        val bmp = banner
+        if (header != null && bmp != null) {
+            val gap = h * 0.008f
+            val available = blockTop - gap
+            if (available >= h * 0.022f) {
+                val bandH = min(max(available, h * 0.022f), h * 0.047f)
+                val bandTop = blockTop - gap - bandH
+                val bandPaint = Paint().apply { color = bannerField }
+                canvas.drawRect(mx, bandTop, w - mx, bandTop + bandH, bandPaint)
+                val bw = bandH * bmp.width / bmp.height
+                val dst = android.graphics.RectF(w - mx - bw, bandTop, w - mx, bandTop + bandH)
+                canvas.drawBitmap(bmp, null, dst, bannerPaint)
+                namePaint.color = inkColor
+                namePaint.textSize = bandH * 0.44f
+                val fieldL = mx + 6f
+                val fieldR = w - mx - bw + 10f
+                val ty = bandTop + bandH / 2f - (namePaint.descent() + namePaint.ascent()) / 2f
+                canvas.drawText("سورة $header", (fieldL + fieldR) / 2f, ty, namePaint)
+            }
+        }
+
         var i = 0
         for (ln in lines) {
             val cy = blockTop + i * rowH + rowH / 2f
@@ -194,6 +246,9 @@ class MushafPageView @JvmOverloads constructor(
     }
 
     companion object {
+        /** الزخرفة المستعملة: بدّل هاد السطر باش تولي الخضراء أو الوردية. */
+        const val SURAH_BANNER = "surah-banner-gold.png"
+
         const val BASMALA = "b"
 
         /**

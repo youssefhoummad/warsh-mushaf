@@ -387,6 +387,8 @@ fun ComposeMushaf(
                             update = { view ->
                                 // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                // عنوان السورة غير ف الصفحة اللي كتبدا فيها السورة (البسملة فوقها).
+                                view.setSurahHeader(headerFor(pd, surahs))
                                 view.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
                                 val m = markNow
                                 if (m != null && m[0] == pd.number) view.setMark(m[1], m[2], m[3], m[4]) else view.clearMark()
@@ -767,4 +769,10 @@ private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
     v.draw(android.graphics.Canvas(bmp))
     return bmp
+}
+
+/** اسم السورة إذا كانت كتبدا ف هاد الصفحة: البسملة ف أول سطر، و رقم الصفحة هو صفحة بداية السورة. */
+private fun headerFor(pd: PageData, surahs: List<SurahInfo>): String? {
+    if (pd.lines.firstOrNull() != MushafPageView.BASMALA) return null
+    return surahs.firstOrNull { it.page == pd.number }?.name
 }
