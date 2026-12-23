@@ -4,13 +4,12 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.InputStream
-import java.util.zip.GZIPInputStream
 
 /**
  * الشرحان المحليان، كما في التطبيق السابق، من نفس الملفين:
  *
  *  - شرح الغريب: تفسير كل كلمة من كلمات الآية (word-glosses.json، من كتابَي «السراج» للخضيري و«التبيان» لابن الهائم).
- *  - موضوعات السورة ومقاصدها ونبذة عنها (surah-info.json.gz).
+ *  - موضوعات السورة ومقاصدها ونبذة عنها (surah-info.json).
  *
  * الملفان داخل التطبيق، فما كاين حتى اتصال. كلمة بلا شرح كترجع null، و النافذة كتقولها بصراحة بدل ما تخمّن.
  * الكلمات مُرقّمة داخل الآية (الأولى 1)، و هو نفس ترقيم الملف.
@@ -62,8 +61,9 @@ internal object LocalExtras {
         if (surahTried) return surahRoot
         surahTried = true
         surahRoot = runCatching {
-            val raw = BufferedInputStream(context.assets.open("surah-info.json.gz"))
-            val stream: InputStream = GZIPInputStream(raw)
+            // سمية .json عادية: البناء كيحيد .gz من اسم الملف فـ APK.
+            val raw = BufferedInputStream(context.assets.open("surah-info.json"))
+            val stream: InputStream = raw
             JSONObject(stream.bufferedReader().use { it.readText() })
         }.getOrNull()
         return surahRoot

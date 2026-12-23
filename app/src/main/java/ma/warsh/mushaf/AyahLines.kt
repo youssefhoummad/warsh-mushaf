@@ -2,7 +2,6 @@ package ma.warsh.mushaf
 
 import android.content.Context
 import org.json.JSONArray
-import java.util.zip.GZIPInputStream
 
 /**
  * خريطة الآية إلى موضعها في الصفحة: أي سطر، و أي glyph داخل السطر.
@@ -17,45 +16,32 @@ import java.util.zip.GZIPInputStream
  */
 internal object AyahLines {
 
-    private var flat: IntArray? = null
-    private var offsets: IntArray? = null
+    private var map: Map<Long, IntArray>? = null
 
-    private fun load(ctx: Context): IntArray? {
-        flat?.let { return it }
+    // المفتاح: السورة و رقم الآية، و القيمة: الصفحة، سطر أول، glyph أول، سطر آخر، glyph آخر.
+    // المفتاح كيتحسب من السورة و الآية مباشرة، بلا عد تراكمي: عدد الآيات فـ surahs.json ديال الحزمة
+    // ما كيطابقش النص (البقرة 285 فيه و 286 فالنص)، فالعد التراكمي كيغلط.
+    private fun load(ctx: Context): Map<Long, IntArray>? {
+        map?.let { return it }
+        // الملف كيتصيفط بسمية .json عادية: البناء كيحيد .gz و كيدخلو فـ APK بلاها، و الحل بسمية .gz
+        // كان كيرجع null بلا ما يبان شي خطأ.
         val data = runCatching {
-            ctx.assets.open("ayah-lines.json.gz").use { GZIPInputStream(it).bufferedReader().readText() }
+            ctx.assets.open("ayah-lines.json").use { it.bufferedReader().readText() }
         }.getOrNull() ?: return null
         val arr = JSONArray(data)
-        val out = IntArray(arr.length() * 5)
+        val out = HashMap<Long, IntArray>(arr.length() * 2)
         for (i in 0 until arr.length()) {
             val e = arr.getJSONArray(i)
-            for (j in 0 until 5) out[i * 5 + j] = e.getInt(j)
+            val key = (e.getInt(0).toLong() shl 32) or e.getInt(1).toLong()
+            out[key] = intArrayOf(e.getInt(2), e.getInt(3), e.getInt(4), e.getInt(5), e.getInt(6))
         }
-        flat = out
+        map = out
         return out
-    }
-
-    private fun surahOffsets(ctx: Context): IntArray {
-        offsets?.let { return it }
-        val surahs = MushafRepository.loadSurahs(ctx)
-        val out = IntArray(surahs.size + 1)
-        var acc = 0
-        surahs.forEachIndexed { i, s ->
-            out[i] = acc
-            acc += s.ayahs
-        }
-        out[surahs.size] = acc
-        return out.also { offsets = it }
     }
 
     /** (الصفحة، السطر الأول، الـ glyph الأول، السطر الأخير، الـ glyph الأخير) أو null. */
     fun forAyah(ctx: Context, surah: Int, ayah: Int): IntArray? {
-        val flat = load(ctx) ?: return null
-        val off = surahOffsets(ctx)
-        if (surah < 1 || surah > off.size - 1 || ayah < 1) return null
-        if (ayah > off[surah] - off[surah - 1]) return null
-        val idx = off[surah - 1] + (ayah - 1)
-        if (idx * 5 + 4 >= flat.size) return null
-        return intArrayOf(flat[idx * 5], flat[idx * 5 + 1], flat[idx * 5 + 2], flat[idx * 5 + 3], flat[idx * 5 + 4])
+        val m = load(ctx) ?: return null
+        return m[(surah.toLong() shl 32) or ayah.toLong()]
     }
 }
