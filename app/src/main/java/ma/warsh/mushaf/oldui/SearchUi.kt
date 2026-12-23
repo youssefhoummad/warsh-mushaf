@@ -184,7 +184,9 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
         listOfNotNull(before, target, after)
     }
     WindowLayer(onDismiss = onDismiss) { win ->
-        WindowSurface(win, "", bottomPad = 0.dp) {
+        // wrapContent = true: السطح يأخذ ارتفاع محتواه، لا ارتفاع الطبقة. بدونه كان العمود داخل السطح
+        // يتمدد (fillMaxHeight) فتصير النافذة بطول الشاشة و يبقى فراغ كبير فوق الآيات.
+        WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Column(Modifier.fillMaxWidth().heightIn(max = halfScreen).padding(start = 22.dp, end = 22.dp, bottom = 8.dp)) {
                     // Her change: the sheet's one action now sits at the top, on the left edge of the sheet (the end side in
@@ -209,7 +211,6 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
                                     .padding(horizontal = 8.dp, vertical = 4.dp))
                         }
                     }
-                    Spacer(Modifier.navigationBarsPadding())
                 }
             }
         }

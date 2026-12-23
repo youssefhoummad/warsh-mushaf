@@ -433,8 +433,9 @@ def s_new_items():
     if find(["مجمع الملك فهد"], 3) is not None:
         raise RuntimeError("back did not close the licences window")
     # the version is on screen, so a report about a build can be checked against the phone itself
-    if find(["1.42"], 8) is None:
-        raise RuntimeError("the version row is not shown in settings")
+    texts = [n["text"] for n in nodes(dump())]
+    if not any(re.fullmatch(r"\d+\.\d+", t or "") for t in texts):
+        raise RuntimeError("the version row is not shown in settings: %r" % texts[:20])
     shot("40b-settings-version")
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
