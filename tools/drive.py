@@ -207,8 +207,8 @@ def s_installer():
     adb("install", "-r", APK, timeout=300)
     launch()
     # The emulator sometimes throws a launcher ANR dialog over the installer screen.
-    for _ in range(6):
-        if find(["ثبّت حزمة المصحف"], 6) is not None:
+    for _ in range(15):
+        if find(["ثبّت حزمة المصحف"], 4) is not None:
             break
         dismiss_anr()
         time.sleep(1)
@@ -418,8 +418,12 @@ def s_new_items():
         raise RuntimeError("gear not found")
     time.sleep(1.2)
     shot("39-settings-with-licences")
+    # the licences row opens through its own action button, not by tapping the title
     if not tap_text(["التراخيص"], 10):
         raise RuntimeError("licences row not found in settings")
+    time.sleep(1)
+    if not tap_text(["عرض"], 10):
+        raise RuntimeError("the licences action button was not found")
     time.sleep(1.2)
     if find(["مجمع الملك فهد"], 8) is None:
         raise RuntimeError("licences window did not open")
