@@ -28,7 +28,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,8 +109,6 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
-    // حجم البسملة (سلايدر مؤقت ف الإعدادات): كيتقرا من الملف و كيتطبق ف الحين على الصفحة.
-    var basmalaScale by remember { mutableFloatStateOf(loadBasmalaScale(context)) }
     var favorites by remember { mutableStateOf(loadFavorites(context)) }
     var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
     var tab by remember { mutableStateOf("الصفحة") }
@@ -233,7 +230,6 @@ fun ComposeMushaf(
                             factory = { ctx ->
                                 MushafPageView(ctx).also { v ->
                                     v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-                                    v.setBasmalaScale(basmalaScale)
                                     v.setPage(
                                         pd.number,
                                         pd.lines,
@@ -244,10 +240,8 @@ fun ComposeMushaf(
                                 }
                             },
                             update = { view ->
-                                // اللونان يتبعان المظهر، و حجم البسملة يتبع السلايدر؛
-                                // الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
+                                // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-                                view.setBasmalaScale(basmalaScale)
                                 view.setPage(
                                     pd.number,
                                     pd.lines,
@@ -260,7 +254,7 @@ fun ComposeMushaf(
                     }
                     // صفحة الجار مرسومة فـ bitmap فوق الـ pager، مقصوصة على البلاصة اللي خلاها،
                     // فكتبان من أول إطار ديال السحبة، وما كتحتاجش صفحة تانية مركبة حداها.
-                    NeighbourBackdrop(pagerState, pages, pal, basmalaScale)
+                    NeighbourBackdrop(pagerState, pages, pal)
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -297,12 +291,6 @@ fun ComposeMushaf(
                                         onThemeMode = { mode ->
                                             themeMode = mode
                                             saveThemeMode(context, mode)
-                                        },
-                                        basmalaScale = basmalaScale,
-                                        onBasmalaScale = { v ->
-                                            val snapped = (v * 100f).roundToInt() / 100f
-                                            basmalaScale = snapped
-                                            saveBasmalaScale(context, snapped)
                                         },
                                         onClose = { window = "" },
                                     )
@@ -408,18 +396,6 @@ private fun saveFavorites(context: Context, values: Set<Int>) {
         .putStringSet("favorites", values.map(Int::toString).toSet()).apply()
 }
 
-/** حجم البسملة المحفوظ (سلايدر مؤقت ف الإعدادات). الافتراضي 0.68 كما ف 1.37. */
-internal fun loadBasmalaScale(context: Context): Float =
-    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE)
-        .getFloat("basmala_scale", MushafPageView.BASMALA_RATIO_DEFAULT)
-        .coerceIn(MushafPageView.BASMALA_SCALE_MIN, MushafPageView.BASMALA_SCALE_MAX)
-
-private fun saveBasmalaScale(context: Context, value: Float) {
-    context.getSharedPreferences("mushaf", Context.MODE_PRIVATE).edit()
-        .putFloat("basmala_scale", value.coerceIn(MushafPageView.BASMALA_SCALE_MIN, MushafPageView.BASMALA_SCALE_MAX))
-        .apply()
-}
-
 internal fun loadThemeMode(context: Context): String =
     context.getSharedPreferences("quran_settings", Context.MODE_PRIVATE).getString(THEME_KEY, "system") ?: "system"
 
@@ -442,7 +418,7 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
 @Composable
-private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette, basmalaScale: Float) {
+private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette) {
     val context = LocalContext.current
     var area by remember { mutableStateOf(IntSize.Zero) }
     var right by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -452,15 +428,15 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
     // كتقرا هنا ماشي داخل الرسم، باش القيمة تتبدل مع كل إطار والسحب كيمشي.
     val frac = pagerState.currentPageOffsetFraction
 
-    LaunchedEffect(pagerState.currentPage, area, pal, basmalaScale) {
+    LaunchedEffect(pagerState.currentPage, area, pal) {
         val cur = pagerState.currentPage
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            val c = pages.getOrNull(cur)?.let { renderPageBitmap(context, it, w, h, pal, basmalaScale) }
-            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal, basmalaScale) }
-            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal, basmalaScale) }
+            val c = pages.getOrNull(cur)?.let { renderPageBitmap(context, it, w, h, pal) }
+            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal) }
+            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal) }
             withContext(Dispatchers.Main) {
                 current = c?.asImageBitmap()
                 right = r?.asImageBitmap()
@@ -505,10 +481,9 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
 }
 
 /** نفس مسار الرسم ديال الصفحة الظاهرة، ولكن فـ bitmap بالقياس اللي غادي ياخدو بلاصتها. */
-private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette, basmalaScale: Float): Bitmap {
+private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette): Bitmap {
     val v = MushafPageView(context)
     v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-    v.setBasmalaScale(basmalaScale)
     v.setPage(
         pd.number,
         pd.lines,

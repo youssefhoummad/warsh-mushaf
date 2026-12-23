@@ -164,13 +164,11 @@ def main():
         note("dark mode screenshot taken with the status bar visible")
 
     # 6. حجم الخط: صفحة 1، صفحة 2، صفحة من الوسط، وآخر صفحة، كلها من نفس التشغيل.
-    def open_page(number, name, basmala=None):
+    def open_page(number, name):
         D.shell("am force-stop %s" % D.PKG)
         time.sleep(1)
-        # basmala: حجم البسملة المحفوظ، باش الصفحة تتصور بقيمة معينة ديال السلايدر
-        extra = '    <float name="basmala_scale" value="%s" />\n' % basmala if basmala is not None else ''
         xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
-               '<map>\n    <int name="last_page" value="%d" />\n' % number + extra + '</map>\n')
+               '<map>\n    <int name="last_page" value="%d" />\n</map>\n' % number)
         with open("/tmp/mushaf_prefs.xml", "w") as f:
             f.write(xml)
         D.adb("push", "/tmp/mushaf_prefs.xml", "/data/local/tmp/mushaf_prefs.xml")
@@ -199,48 +197,22 @@ def main():
     open_page(300, "r14-page-300")
     open_page(604, "r15-page-604")
 
-    # 8. سلايدر حجم البسملة (مؤقت) ف الإعدادات: كيبدل الحجم ف الحين على الصفحة.
-    def slider_percent():
-        for n in D.nodes(D.dump()):
-            if n["text"].endswith("%"):
-                return n["text"]
-        return ""
-
-    open_page(1, "r17-page-1-basmala-default")
+    # 8. الإعدادات ف 1.40: سلايدر البسملة تحيد، ما بقى غير المظهر.
+    open_page(1, "r17-page-1-basmala-116")
     if not D.tap_text(["الإعدادات"], 20):
-        note("settings gear not found for the basmala slider")
+        note("settings gear not found")
     else:
         time.sleep(1.5)
-        D.shot("r18-settings-basmala-slider")
-        note("settings open, slider reads %s" % slider_percent())
-        sl = None
-        for n in D.nodes(D.dump()):
-            if "SeekBar" in n["cls"] or n["desc"] == "حجم البسملة":
-                sl = n
-                break
-        if sl is None:
-            note("basmala slider node not found")
-        else:
-            note("slider bounds x %d..%d, y %d..%d" % (sl["x1"], sl["x2"], sl["y1"], sl["y2"]))
-            y = (sl["y1"] + sl["y2"]) // 2
-            span = sl["x2"] - sl["x1"]
-            # ف RTL القيمة كتكبر من اليمين لليسر: النقرة ف اليمين كتصغر و ف اليسار كتكبر.
-            D.shell("input tap %d %d" % (sl["x1"] + int(span * 0.94), y))
-            time.sleep(1.2)
-            D.shot("r18b-settings-basmala-small")
-            note("after a tap near the right end the slider reads %s" % slider_percent())
-            D.shell("input tap %d %d" % (sl["x1"] + int(span * 0.04), y))
-            time.sleep(1.2)
-            D.shot("r18c-settings-basmala-large")
-            note("after a tap near the left end the slider reads %s" % slider_percent())
-            w, h = D.screen()
-            D.swipe(w // 2, int(h * 0.55), w // 2, int(h * 0.95), 350)  # close the sheet
-            time.sleep(1.8)
-            D.shot("r19-page-1-basmala-large")
-            note("page 1 after the slider: %s" % bottom_value("page"))
-
-    # 9. البسملة ف أقصى القيمة (200%) على صفحة فيها بسملة و أسطر ممتلئة.
-    open_page(305, "r20-page-305-basmala-200", basmala=2.0)
+        D.shot("r18-settings-no-basmala")
+        ns = D.nodes(D.dump())
+        rows = [n["text"] for n in ns if n["text"]]
+        note("settings rows: %s" % " | ".join(rows))
+        note("any basmala row left: %s" % any("البسملة" in t for t in rows))
+        note("any slider left: %s" % any("SeekBar" in n["cls"] for n in ns))
+        w, h = D.screen()
+        D.swipe(w // 2, int(h * 0.55), w // 2, int(h * 0.95), 350)  # close the sheet
+        time.sleep(1.5)
+        D.shot("r19-page-1-after-settings")
 
     with open(LOG, "w") as f:
         f.write("\n".join(lines) + "\n")

@@ -38,18 +38,6 @@ class MushafPageView @JvmOverloads constructor(
     private var pageTypeface: Typeface? = null
     private var basmalaTypeface: Typeface? = null
 
-    // حجم البسملة: نسبة من حجم خط الكتاب المعياري. الافتراضي 0.68 (1.37)، و كيتبدل من
-    // السلايدر المؤقت ف الإعدادات.
-    private var basmalaScale: Float = loadBasmalaScale(context)
-
-    fun setBasmalaScale(scale: Float) {
-        val v = scale.coerceIn(BASMALA_SCALE_MIN, BASMALA_SCALE_MAX)
-        if (v != basmalaScale) {
-            basmalaScale = v
-            invalidate()
-        }
-    }
-
     fun setColors(background: Int, ink: Int) {
         if (bgColor != background) bgColor = background
         if (inkColor != ink) {
@@ -132,7 +120,7 @@ class MushafPageView @JvmOverloads constructor(
             val cy = blockTop + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                var bs = standardSize * basmalaScale
+                var bs = standardSize * BASMALA_RATIO
                 centerPaint.textSize = bs
                 var g2 = 0
                 while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
@@ -175,13 +163,11 @@ class MushafPageView @JvmOverloads constructor(
         const val BASMALA_GLYPH = "\uF8DD"
 
         /**
-         * حجم البسملة نسبة لحجم خط الكتاب المعياري (كان 0.618 ف 1.36، زيد 10% ف 1.37).
-         * هاد القيمة هي الافتراضية ديال السلايدر المؤقت ف الإعدادات. المدى 0.50 حتال 2.00
-         * (زيد 1.39: كان كيسالي ف 1.00 و ما كفاش).
+         * حجم البسملة نسبة لحجم خط الكتاب المعياري، واحد ف المصحف كله: 116% (1.40).
+         * كان 0.618 ف 1.36، و 0.68 ف 1.37-1.39، و السلايدر المؤقت تحيد ف 1.40 بعد ما
+         * اختار هاد الحجم.
          */
-        const val BASMALA_RATIO_DEFAULT = 0.68f
-        const val BASMALA_SCALE_MIN = 0.50f
-        const val BASMALA_SCALE_MAX = 2.00f
+        const val BASMALA_RATIO = 1.16f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2

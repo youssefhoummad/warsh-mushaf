@@ -25,7 +25,6 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
-import ma.warsh.mushaf.MushafPageView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1656,47 +1655,6 @@ internal fun SettingsAction(label: String, pal: Palette, onClick: () -> Unit) {
     }
 }
 
-/**
- * صف فيه سلايدر كياخد العرض كامل: العنوان و الشرح فوق، السلايدر تحتهم، و القيمة الحالية
- * مكتوبة حدا العنوان. مستعمل ف حجم البسملة (سلايدر مؤقت).
- */
-@Composable
-internal fun SettingsSliderRow(
-    title: String,
-    description: String,
-    valueText: String,
-    pal: Palette,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    sliderDesc: String,
-    onChange: (Float) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = pal.ink, fontSize = 16.sp, fontFamily = AppType.ui)
-                if (description.isNotBlank()) {
-                    Text(description, color = pal.muted, fontSize = 12.5.sp, lineHeight = 18.sp, fontFamily = AppType.ui,
-                        modifier = Modifier.padding(top = 2.dp))
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(valueText, color = pal.accent, fontSize = 15.sp, fontFamily = AppType.ui)
-        }
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = range,
-            steps = steps,
-            colors = SliderDefaults.colors(thumbColor = pal.accent, activeTrackColor = pal.accent,
-                inactiveTrackColor = pal.surface, activeTickColor = pal.muted, inactiveTickColor = pal.muted),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = 6.dp)
-                .semantics { contentDescription = sliderDesc },
-        )
-    }
-}
-
 @Composable
 internal fun SettingsSwitch(on: Boolean, pal: Palette, onChange: (Boolean) -> Unit) {
     Switch(checked = on, onCheckedChange = onChange)
@@ -1707,8 +1665,6 @@ internal fun SettingsSwitch(on: Boolean, pal: Palette, onChange: (Boolean) -> Un
 internal fun SettingsWindow(
     themeMode: String,
     onThemeMode: (String) -> Unit,
-    basmalaScale: Float,
-    onBasmalaScale: (Float) -> Unit,
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -1728,20 +1684,6 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
-            }
-            // سلايدر مؤقت: كبير/صغير ف البسملة حتى يتحدد الحجم اللي كيبغيه، من بعد كيتحيد.
-            SettingsSection("البسملة (مؤقت)", pal) {
-                SettingsSliderRow(
-                    title = "حجم البسملة",
-                    description = "تحكم مؤقت في حجم البسملة في المصحف كله، وسيُزال من هنا عند تحديد الحجم.",
-                    valueText = "${(basmalaScale * 100f).roundToInt()}%",
-                    pal = pal,
-                    value = basmalaScale,
-                    range = MushafPageView.BASMALA_SCALE_MIN..MushafPageView.BASMALA_SCALE_MAX,
-                    steps = 74,
-                    sliderDesc = "حجم البسملة",
-                    onChange = onBasmalaScale,
-                )
             }
             Spacer(Modifier.height(28.dp))
         }
