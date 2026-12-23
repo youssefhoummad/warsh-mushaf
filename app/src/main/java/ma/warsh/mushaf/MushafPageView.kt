@@ -64,6 +64,27 @@ class MushafPageView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
+    // خط أسماء السور اللي عطاه المستعمل (Elgharib QCF4 Warsh SName)، من assets. إلا ما تحملش، كيبقى الخط العادي.
+    private var nameTypeface: Typeface? = null
+    private fun surahNameTypeface(): Typeface {
+        nameTypeface?.let { return it }
+        val tf = runCatching {
+            Typeface.createFromAsset(context.assets, SURAH_NAME_FONT)
+        }.getOrNull() ?: android.graphics.Typeface.DEFAULT_BOLD
+        nameTypeface = tf
+        return tf
+    }
+
+    /** الاسم بلا حركات: الخط اللي عطانا المستعمل ما فيهش الحركات، و هو كيرسمها ف تصميمو. */
+    private fun bareName(n: String): String {
+        val sb = StringBuilder(n.length)
+        for (ch in n) {
+            val c = ch.code
+            if (c in 0x064B..0x065F || c == 0x0670 || c == 0x0653 || c == 0x0654 || c == 0x0655) continue
+            sb.append(ch)
+        }
+        return sb.toString()
+    }
 
     /**
      * بدايات السور ف هاد الصفحة: رقم السطر (سطر البسملة) و اسم السورة، بالترتيب.
@@ -210,8 +231,9 @@ class MushafPageView @JvmOverloads constructor(
                 canvas.drawBitmap(bmp, null, android.graphics.RectF(0f, bandTop, bw, bandTop + bandH), bannerPaint)
                 canvas.restore()
                 namePaint.color = bannerInk
+                namePaint.typeface = surahNameTypeface()
                 var nameSize = bandH * 0.56f
-                val label = "سورة " + headerNames[k]
+                val label = "سورة " + bareName(headerNames[k])
                 // الاسم كيتصغّر إلا ما كانش فاسح بين الزخرفتين، باش ما يتغطاش الرسم.
                 val free = (w - 2f * mx) - 2f * (bw * 0.62f)
                 namePaint.textSize = nameSize
@@ -287,6 +309,7 @@ class MushafPageView @JvmOverloads constructor(
     companion object {
         /** الزخرفة المستعملة: بدّل هاد السطر باش تولي الخضراء أو الوردية. */
         const val SURAH_BANNER = "surah-banner-gold.png"
+        const val SURAH_NAME_FONT = "surah-name.ttf"
 
         const val BASMALA = "b"
 
