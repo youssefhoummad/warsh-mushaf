@@ -433,10 +433,9 @@ def s_new_items():
     tap_text(["عرض كل السور"], 10)
     time.sleep(1.2)
     shot("38-surah-all-again")
-    # the play button is drawn but not wired: it must be there and not clickable
-    play = find(["الاستماع غير متاح بعد"], 8)
-    if play is None:
-        raise RuntimeError("the play button is not marked as unavailable")
+    # زر التشغيل ولا خدام من 1.46: كيتأكد غير أنه كاين، و التشغيل نفسو كيتجرب فخطوة الاستماع
+    if find(["استماع"], 8) is None:
+        raise RuntimeError("the play button is missing from the surah rows")
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
 
@@ -500,12 +499,12 @@ def s_new_items():
 
 
 def s_search():
-    # the settings sheet can still be over the reader: back closes it, and only then
-    if find(["المظهر"], 2) is not None:
-        shell("input keyevent KEYCODE_BACK")
-        time.sleep(2)
-    if find(["بحث"], 2) is None:
-        launch()                      # make sure the reader, not some other screen, is in front
+    # نبداو دايما من القارئ: أي نافذة باقية من خطوة سابقة كتخبي أيقونة البحث
+    launch()
+    if find(["الحزب"], 40) is None:
+        raise RuntimeError("reader did not open")
+    if find(["بحث"], 3) is None:
+        raise RuntimeError("search icon not found on the reader")
     if not tap_text(["بحث"], 20):
         raise RuntimeError("search icon not found on the reader")
     time.sleep(1.5)
@@ -598,7 +597,11 @@ def s_listening():
         raise RuntimeError("reciter row not found")
     time.sleep(1.2)
     shot("48-reciter-picked")
-    # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت)
+    # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت). قسم «الاستماع» زاد طول
+    # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة قبل اللمس.
+    w2, h2 = screen()
+    swipe(w2 // 2, int(h2 * 0.62), w2 // 2, int(h2 * 0.32), 400)
+    time.sleep(0.8)
     if not tap_text(["عرض"], 10):
         raise RuntimeError("downloads control not found in settings")
     time.sleep(1.2)
@@ -626,12 +629,17 @@ def s_themes_gloss():
     tap_node(n)
     time.sleep(1.5)
     shot("51-surah-themes")
+    # الرجوع كيسد نافذة الموضوعات، و نافذة السور كتبقى تحتها: كنسدها هي تاني باش نرجعو للقارئ
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1.2)
-    if find(["موضوعات السورة"], 3) is not None:
-        raise RuntimeError("the themes sheet did not close")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    launch()
+    if find(["الحزب"], 30) is None:
+        raise RuntimeError("the reader did not come back after the themes sheet")
     # شرح كلمة: نفس مسار البحث، ثم ضغطة مطولة على النتيجة، ثم لمسة على كلمة
-    tap_text(["بحث"], 15)
+    if not tap_text(["بحث"], 15):
+        raise RuntimeError("search icon not found")
     time.sleep(1.5)
     if not type_arabic("الحمد"):
         raise RuntimeError("Arabic input needs the ADBKeyboard IME")

@@ -443,13 +443,6 @@ fun ComposeMushaf(
                             onDismiss = { glossFor = null })
                     }
 
-                    // موضوعات السورة من زر المعلومات في نافذة السور.
-                    if (themesFor > 0) {
-                        val s = surahs.firstOrNull { it.number == themesFor }
-                        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = themesFor,
-                            onDismiss = { themesFor = 0 })
-                    }
-
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
@@ -565,6 +558,13 @@ fun ComposeMushaf(
                                 }
                             }
                         }
+                    }
+                    // موضوعات السورة كتترسم من بعد نافذة السور، و إلا كانت تحتها و ما كتبانش
+                    // (هادشي علاش ما كانتش كتبان ف 1.47: الـ WindowLayer كان كيغطيها).
+                    if (themesFor > 0) {
+                        val s = surahs.firstOrNull { it.number == themesFor }
+                        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = themesFor,
+                            onDismiss = { themesFor = 0 })
                     }
                 // الشريط العلوي: طبقة فوق الصفحة (zIndex 2f) باش الـ AndroidView ما تغطيهش،
                 // و الصفحة عندها padding علوي 48dp فالأسفل منو. يختفي مع الشريط السفلي بلمسة على الصفحة.
