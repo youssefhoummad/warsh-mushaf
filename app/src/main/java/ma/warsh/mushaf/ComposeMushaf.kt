@@ -189,6 +189,9 @@ fun ComposeMushaf(
             player.stop()
         }
     }
+    // موضوعات السورة، و شرح كلمة من نافذة النظرة.
+    var themesFor by remember { mutableIntStateOf(0) }
+    var glossFor by remember { mutableStateOf<Triple<Ayah, Int, String>?>(null) }
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
     // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
@@ -231,8 +234,10 @@ fun ComposeMushaf(
         onDispose { onRegisterPageTap(null) }
     }
     // زر الرجوع: يسدّ النافذة أو البحث المفتوح، ولا يخرج من التطبيق وفوقه نافذة.
-    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty()) {
+    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty() || glossFor != null || themesFor > 0) {
         when {
+            glossFor != null -> glossFor = null
+            themesFor > 0 -> themesFor = 0
             peekAyah != null -> peekAyah = null
             searchOpen -> { searchOpen = false; query = ""; searchOutcome = null }
             else -> window = ""
@@ -404,7 +409,30 @@ fun ComposeMushaf(
                     peekAyah?.let { target ->
                         AyahPeekWindow(ayahs, target, searchFont,
                             onDismiss = { peekAyah = null },
-                            onOpen = { openAyah(target) })
+                            onOpen = { openAyah(target) },
+                            onWordTap = { a, offset ->
+                                // الكلمة الملموسة و رقمها: مفتاح شرح الغريب.
+                                val word = wordAt(a.text, offset)
+                                if (word.isNotEmpty()) {
+                                    glossFor = Triple(a, wordNumberAt(a.text, offset), word)
+                                }
+                            })
+                    }
+
+                    // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش).
+                    glossFor?.let { (a, wordNumber, word) ->
+                        val meaning = remember(a, wordNumber) {
+                            LocalExtras.gloss(context, a.surah, a.number, wordNumber)
+                        }
+                        GlossWindow(word = word, surahName = a.surahName, ayahNumber = a.number, meaning = meaning,
+                            onDismiss = { glossFor = null })
+                    }
+
+                    // موضوعات السورة من زر المعلومات في نافذة السور.
+                    if (themesFor > 0) {
+                        val s = surahs.firstOrNull { it.number == themesFor }
+                        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = themesFor,
+                            onDismiss = { themesFor = 0 })
                     }
 
                     if (window.isNotEmpty()) {
@@ -477,6 +505,7 @@ fun ComposeMushaf(
                                             player.play(reciter, number, s?.name ?: "")
                                             window = ""
                                         },
+                                        onInfo = { themesFor = it },
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {

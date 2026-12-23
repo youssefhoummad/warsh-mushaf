@@ -745,6 +745,7 @@ internal fun SurahPickerWindow(
     // null = الاستماع غير موجود بعد في هذا التطبيق: الزر يبقى في مكانه كما هو مرسوم، لكنه باهت ولا يفعل شيئا.
     onPlay: ((Int) -> Unit)?,
     // موضوعات السورة: زر صغير في نفس السطر، بلا ما يتبدل شكل السطر.
+    onInfo: (Int) -> Unit,
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -835,6 +836,13 @@ internal fun SurahPickerWindow(
                                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
                                                 }
                                                 Spacer(Modifier.width(8.dp))
+                                                // معلومات السورة: نفس مقاس زر الاستماع، بأيقونة معلومات و ليس تشغيلا.
+                                                Surface(shape = CircleShape, color = pal.surface,
+                                                    modifier = Modifier.size(34.dp).clickable { onInfo(number) }
+                                                        .semantics { contentDescription = "موضوعات السورة" }) {
+                                                    Box(contentAlignment = Alignment.Center) { InfoGlyph(pal.strong, Modifier.size(18.dp)) }
+                                                }
+                                                Spacer(Modifier.width(6.dp))
                                                 Surface(shape = CircleShape, color = pal.surface,
                                                     modifier = Modifier.size(34.dp)
                                                         .then(if (onPlay == null) Modifier else Modifier.clickable { onPlay(number) })

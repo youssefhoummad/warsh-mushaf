@@ -569,6 +569,43 @@ def s_listening():
 
 
 
+def s_themes_gloss():
+    """موضوعات السورة من زر المعلومات في نافذة السور، و شرح كلمة من نافذة النظرة."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.2)
+    n = find(["موضوعات السورة"], 10)
+    if n is None:
+        raise RuntimeError("surah info button not found")
+    tap_node(n)
+    time.sleep(1.5)
+    shot("51-surah-themes")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    if find(["موضوعات السورة"], 3) is not None:
+        raise RuntimeError("the themes sheet did not close")
+    # شرح كلمة: نفس مسار البحث، ثم ضغطة مطولة على النتيجة، ثم لمسة على كلمة
+    tap_text(["بحث"], 15)
+    time.sleep(1.5)
+    if not type_arabic("الحمد"):
+        raise RuntimeError("Arabic input needs the ADBKeyboard IME")
+    time.sleep(3)
+    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    if not rows:
+        raise RuntimeError("no search result rows")
+    long_press(rows[0]["x"], rows[0]["y"])
+    time.sleep(1.5)
+    # الكلمة في أول سطر من نافذة النظرة: لمسة في وسط السطر
+    w, h = screen()
+    shell("input tap %d %d" % (int(w * 0.5), int(h * 0.62)))
+    time.sleep(1.5)
+    shot("52-word-gloss")
+
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     for f in (GOOD, BAD, OLD):
@@ -583,6 +620,7 @@ def main():
     step("page-window", s_page)
     step("settings", s_settings)
     step("listening", s_listening)
+    step("themes-gloss", s_themes_gloss)
     step("new-items", s_new_items)
     step("search", s_search)
     step("old-pack-message", s_old_pack)
