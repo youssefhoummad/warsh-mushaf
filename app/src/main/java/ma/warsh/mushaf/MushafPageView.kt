@@ -233,7 +233,9 @@ class MushafPageView @JvmOverloads constructor(
                 namePaint.color = bannerInk
                 namePaint.typeface = surahNameTypeface()
                 var nameSize = bandH * 0.56f
-                val label = "سورة " + bareName(headerNames[k])
+                // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم
+                // (باش ما تتكتبش «سورة» مرتين).
+                val label = bareName(headerNames[k])
                 // الاسم كيتصغّر إلا ما كانش فاسح بين الزخرفتين، باش ما يتغطاش الرسم.
                 val free = (w - 2f * mx) - 2f * (bw * 0.62f)
                 namePaint.textSize = nameSize
