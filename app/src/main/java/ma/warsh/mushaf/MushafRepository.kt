@@ -41,7 +41,15 @@ object MushafRepository {
                 centered[pageIndex - 1].add(out[pageIndex - 1].lines.lastIndex)
             }
         }
-        if (out.isNotEmpty()) centered[out.lastIndex].add(out.last().lines.lastIndex)
+        if (out.isNotEmpty()) {
+            centered[out.lastIndex].add(out.last().lines.lastIndex)
+            // 1.39: آخر سطرين من سورة الناس ف الصفحة الأخيرة ما كيتمدوش أفقيا (كان غير الأخير)،
+            // كيبقاو بعرض كلماتهم ف الوسط كيما السطر الأخير.
+            val lastPage = out.last()
+            if (lastPage.lines.size >= 2 && lastPage.lines[lastPage.lines.lastIndex - 1] != MushafPageView.BASMALA) {
+                centered[out.lastIndex].add(lastPage.lines.lastIndex - 1)
+            }
+        }
         return out.mapIndexed { index, page -> page.copy(centeredLineIndices = centered[index]) }
     }
 

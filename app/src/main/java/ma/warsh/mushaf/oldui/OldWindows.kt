@@ -1738,7 +1738,7 @@ internal fun SettingsWindow(
                     pal = pal,
                     value = basmalaScale,
                     range = MushafPageView.BASMALA_SCALE_MIN..MushafPageView.BASMALA_SCALE_MAX,
-                    steps = 24,
+                    steps = 74,
                     sliderDesc = "حجم البسملة",
                     onChange = onBasmalaScale,
                 )

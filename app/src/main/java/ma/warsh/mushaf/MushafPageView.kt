@@ -176,11 +176,12 @@ class MushafPageView @JvmOverloads constructor(
 
         /**
          * حجم البسملة نسبة لحجم خط الكتاب المعياري (كان 0.618 ف 1.36، زيد 10% ف 1.37).
-         * هاد القيمة هي الافتراضية ديال السلايدر المؤقت ف الإعدادات.
+         * هاد القيمة هي الافتراضية ديال السلايدر المؤقت ف الإعدادات. المدى 0.50 حتال 2.00
+         * (زيد 1.39: كان كيسالي ف 1.00 و ما كفاش).
          */
         const val BASMALA_RATIO_DEFAULT = 0.68f
         const val BASMALA_SCALE_MIN = 0.50f
-        const val BASMALA_SCALE_MAX = 1.00f
+        const val BASMALA_SCALE_MAX = 2.00f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2

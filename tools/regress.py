@@ -164,11 +164,13 @@ def main():
         note("dark mode screenshot taken with the status bar visible")
 
     # 6. حجم الخط: صفحة 1، صفحة 2، صفحة من الوسط، وآخر صفحة، كلها من نفس التشغيل.
-    def open_page(number, name):
+    def open_page(number, name, basmala=None):
         D.shell("am force-stop %s" % D.PKG)
         time.sleep(1)
+        # basmala: حجم البسملة المحفوظ، باش الصفحة تتصور بقيمة معينة ديال السلايدر
+        extra = '    <float name="basmala_scale" value="%s" />\n' % basmala if basmala is not None else ''
         xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
-               '<map>\n    <int name="last_page" value="%d" />\n</map>\n' % number)
+               '<map>\n    <int name="last_page" value="%d" />\n' % number + extra + '</map>\n')
         with open("/tmp/mushaf_prefs.xml", "w") as f:
             f.write(xml)
         D.adb("push", "/tmp/mushaf_prefs.xml", "/data/local/tmp/mushaf_prefs.xml")
@@ -236,6 +238,9 @@ def main():
             time.sleep(1.8)
             D.shot("r19-page-1-basmala-large")
             note("page 1 after the slider: %s" % bottom_value("page"))
+
+    # 9. البسملة ف أقصى القيمة (200%) على صفحة فيها بسملة و أسطر ممتلئة.
+    open_page(305, "r20-page-305-basmala-200", basmala=2.0)
 
     with open(LOG, "w") as f:
         f.write("\n".join(lines) + "\n")
