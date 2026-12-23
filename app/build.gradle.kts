@@ -50,6 +50,12 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
         }
+        // نسخة تجربة مستقلة: applicationId مختلف باش تتركب حدا النسخة العادية بلا ما تمسها،
+        // و موقعة بمفتاح الـ debug ديال أندرويد.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

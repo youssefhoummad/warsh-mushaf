@@ -245,7 +245,11 @@ class MushafPageView @JvmOverloads constructor(
                     namePaint.textSize = nameSize
                     guard++
                 }
-                val ty = bandTop + bandH / 2f - (namePaint.descent() + namePaint.ascent()) / 2f
+                // التوسيط على علو الحروف المرسومة بالضبط (ماشي على قياسات الخط)، باش الاسم
+                // ما يمسش حافة الزخرفة من فوق و لا من تحت.
+                val tb = android.graphics.Rect()
+                namePaint.getTextBounds(label, 0, label.length, tb)
+                val ty = bandTop + bandH / 2f - tb.exactCenterY()
                 canvas.drawText(label, (mx + bw - 6f + w - mx - bw + 10f) / 2f, ty, namePaint)
             }
         }
