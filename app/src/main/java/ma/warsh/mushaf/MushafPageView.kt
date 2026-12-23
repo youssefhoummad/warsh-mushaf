@@ -38,6 +38,18 @@ class MushafPageView @JvmOverloads constructor(
     private var pageTypeface: Typeface? = null
     private var basmalaTypeface: Typeface? = null
 
+    // حجم البسملة: نسبة من حجم خط الكتاب المعياري. الافتراضي 0.68 (1.37)، و كيتبدل من
+    // السلايدر المؤقت ف الإعدادات.
+    private var basmalaScale: Float = loadBasmalaScale(context)
+
+    fun setBasmalaScale(scale: Float) {
+        val v = scale.coerceIn(BASMALA_SCALE_MIN, BASMALA_SCALE_MAX)
+        if (v != basmalaScale) {
+            basmalaScale = v
+            invalidate()
+        }
+    }
+
     fun setColors(background: Int, ink: Int) {
         if (bgColor != background) bgColor = background
         if (inkColor != ink) {
@@ -93,7 +105,7 @@ class MushafPageView @JvmOverloads constructor(
         // أطول سطر ديالها، فالصفحات الخفيفة كتاخد الحجم الكبير ديال السقف.
         val standardSize = min(baseSize, maxW / BOOK_LINE_EM)
 
-        // 85% من الحجم المعياري ف الصفحتين 1 و 2
+        // 90% من الحجم المعياري ف الصفحتين 1 و 2 (كانت 85% ف 1.35-1.37)
         val pageSize = if (narrowPage) standardSize * NARROW_SCALE else standardSize
 
         // حجم الخط: أكبر حجم تجي فيه أطول سطر داخل العرض المتاح، ولكن ما كيتعداش السقف
@@ -120,7 +132,7 @@ class MushafPageView @JvmOverloads constructor(
             val cy = blockTop + i * rowH + rowH / 2f
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                var bs = standardSize * BASMALA_RATIO
+                var bs = standardSize * basmalaScale
                 centerPaint.textSize = bs
                 var g2 = 0
                 while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
@@ -162,8 +174,13 @@ class MushafPageView @JvmOverloads constructor(
          */
         const val BASMALA_GLYPH = "\uF8DD"
 
-        /** حجم البسملة نسبة لحجم خط الكتاب المعياري (كان 0.618 ف 1.36، زيد 10% ف 1.37). */
-        private const val BASMALA_RATIO = 0.68f
+        /**
+         * حجم البسملة نسبة لحجم خط الكتاب المعياري (كان 0.618 ف 1.36، زيد 10% ف 1.37).
+         * هاد القيمة هي الافتراضية ديال السلايدر المؤقت ف الإعدادات.
+         */
+        const val BASMALA_RATIO_DEFAULT = 0.68f
+        const val BASMALA_SCALE_MIN = 0.50f
+        const val BASMALA_SCALE_MAX = 1.00f
 
         /**
          * عرض أطول سطر ف الصفحات الممتلئة بوحدة الـ em، مقيس على 604 صفحة ديال الحزمة v2
@@ -172,8 +189,8 @@ class MushafPageView @JvmOverloads constructor(
          */
         private const val BOOK_LINE_EM = 16.497f
 
-        /** الصفحتان 1 و 2: حجم خط أصغر من المعياري، بلا تمديد أفقي. */
-        private const val NARROW_SCALE = 0.85f
+        /** الصفحتان 1 و 2: حجم خط أصغر من المعياري، بلا تمديد أفقي (0.85 ف 1.35-1.37، 0.90 ف 1.38). */
+        private const val NARROW_SCALE = 0.90f
 
         fun arabicDigits(n: Int): String {
             // Western Arabic numerals are the convention used in the Moroccan reference UI.

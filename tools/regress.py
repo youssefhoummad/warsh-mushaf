@@ -197,6 +197,46 @@ def main():
     open_page(300, "r14-page-300")
     open_page(604, "r15-page-604")
 
+    # 8. سلايدر حجم البسملة (مؤقت) ف الإعدادات: كيبدل الحجم ف الحين على الصفحة.
+    def slider_percent():
+        for n in D.nodes(D.dump()):
+            if n["text"].endswith("%"):
+                return n["text"]
+        return ""
+
+    open_page(1, "r17-page-1-basmala-default")
+    if not D.tap_text(["الإعدادات"], 20):
+        note("settings gear not found for the basmala slider")
+    else:
+        time.sleep(1.5)
+        D.shot("r18-settings-basmala-slider")
+        note("settings open, slider reads %s" % slider_percent())
+        sl = None
+        for n in D.nodes(D.dump()):
+            if "SeekBar" in n["cls"] or n["desc"] == "حجم البسملة":
+                sl = n
+                break
+        if sl is None:
+            note("basmala slider node not found")
+        else:
+            note("slider bounds x %d..%d, y %d..%d" % (sl["x1"], sl["x2"], sl["y1"], sl["y2"]))
+            y = (sl["y1"] + sl["y2"]) // 2
+            span = sl["x2"] - sl["x1"]
+            # ف RTL القيمة كتكبر من اليمين لليسر: النقرة ف اليمين كتصغر و ف اليسار كتكبر.
+            D.shell("input tap %d %d" % (sl["x1"] + int(span * 0.94), y))
+            time.sleep(1.2)
+            D.shot("r18b-settings-basmala-small")
+            note("after a tap near the right end the slider reads %s" % slider_percent())
+            D.shell("input tap %d %d" % (sl["x1"] + int(span * 0.04), y))
+            time.sleep(1.2)
+            D.shot("r18c-settings-basmala-large")
+            note("after a tap near the left end the slider reads %s" % slider_percent())
+            w, h = D.screen()
+            D.swipe(w // 2, int(h * 0.55), w // 2, int(h * 0.95), 350)  # close the sheet
+            time.sleep(1.8)
+            D.shot("r19-page-1-basmala-large")
+            note("page 1 after the slider: %s" % bottom_value("page"))
+
     with open(LOG, "w") as f:
         f.write("\n".join(lines) + "\n")
     return 0
