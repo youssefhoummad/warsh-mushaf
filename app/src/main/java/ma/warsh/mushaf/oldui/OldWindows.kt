@@ -1273,6 +1273,10 @@ internal class DragDismissState(val scope: CoroutineScope, val screenPx: Float) 
     /** Current vertical offset of the window in pixels. Read by the window's layout; written by the drag and the motions. */
     var offsetPx by mutableFloatStateOf(screenPx)
     private var motion: Job? = null
+    /** المسافة التي تصعد منها النافذة: ارتفاعها هي، لا ارتفاع الشاشة، فالصعود يبان كامل من الحد السفلي. */
+    var enterDistance = screenPx
+        private set
+    private var entered = false
     /** Height of the dialog area in pixels, measured. A closing window leaves by this much, so it is fully below the edge. */
     var travelPx = 0f
     /** Height of the window itself in pixels, measured. A drag past a third of it closes the window. */
@@ -1298,6 +1302,20 @@ internal class DragDismissState(val scope: CoroutineScope, val screenPx: Float) 
 
     /** Rises from the bottom to its place. */
     fun rise() = moveTo(0f, tween(WINDOW_MOTION_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+
+    /**
+     * الصعود الحقيقي: يبدأ من تحت مكانه بمسافة ارتفاعه نفسه، لا من تحت الشاشة كلها.
+     * بلا هذا، على شاشة طويلة، الجزء الأكبر من الحركة يقع خارج الشاشة و النافذة كتبان كأنها ظهرت فجأة.
+     * يُستدعى مرة واحدة، عندما تُقاس النافذة.
+     */
+    fun startEnter(heightPx: Float) {
+        if (entered || heightPx <= 0f) return
+        entered = true
+        enterDistance = heightPx
+        motion?.cancel()
+        offsetPx = heightPx
+        moveTo(0f, tween(WINDOW_MOTION_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
 
     /** Follows the finger: called on every touch move, so it is a plain state write and not a suspend call. */
     fun dragTo(y: Float) {
@@ -1409,7 +1427,7 @@ internal fun WindowLayer(onDismiss: () -> Unit, onLightTap: (() -> Unit)? = null
     ) {
         // The dim, and a tap outside the window closes it. Both stop where the bar begins.
         // التعتيم يتلاشى بتناسب مع نسبة السحب: كامل في مكانه، ويخف كلما نزلت النافذة، ويرجع إذا رجعت.
-        val dragFraction = (drag.offsetPx / drag.leaveDistance).coerceIn(0f, 1f)
+        val dragFraction = (drag.offsetPx / drag.enterDistance.coerceAtLeast(1f)).coerceIn(0f, 1f)
         val scrimAlpha = ScrimColor.alpha * (1f - dragFraction)
         Box(Modifier.matchParentSize().background(ScrimColor.copy(alpha = scrimAlpha)).pointerInput(Unit) {
             detectTapGestures {
@@ -1526,7 +1544,11 @@ private fun dragNestedScroll(state: DragDismissState) = object : NestedScrollCon
 
 /** Moves the window with the finger (applied to the window's surface), and records its height and place on the dialog. */
 private fun Modifier.dragWindowOffset(state: DragDismissState): Modifier =
-    this.onSizeChanged { state.windowPx = it.height.toFloat() }
+    this.onSizeChanged {
+        state.windowPx = it.height.toFloat()
+        // أول قياس للنافذة هو لحظة صعودها: من تحت مكانها، بمسافة ارتفاعها.
+        state.startEnter(it.height.toFloat())
+    }
         .onGloballyPositioned { coords ->
             state.windowTop = coords.positionInRoot().y
             state.windowBottom = state.windowTop + coords.size.height

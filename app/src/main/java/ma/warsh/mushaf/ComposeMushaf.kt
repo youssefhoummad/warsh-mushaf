@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -82,6 +83,7 @@ import kotlinx.coroutines.withContext
 import ma.warsh.mushaf.oldui.AppType
 import ma.warsh.mushaf.oldui.Ayah
 import ma.warsh.mushaf.oldui.AyahPeekWindow
+import ma.warsh.mushaf.oldui.BarMetrics
 import ma.warsh.mushaf.oldui.QuranSearch
 import ma.warsh.mushaf.oldui.SearchGlyph
 import ma.warsh.mushaf.oldui.SearchSheet
@@ -248,7 +250,9 @@ fun ComposeMushaf(
                 // الشريط السفلي يختفي مع لمسة على الصفحة، ويظهر بلمسة أخرى (كما في التطبيق السابق).
                 AnimatedVisibility(visible = chromeVisible,
                     enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                Column {
+                // الشريط يُقاس هنا (BarMetrics) فتتوقف النافذة عند حده العلوي، ويُرسم فوق طبقة النوافذ (zIndex)
+                // فما يغطيه حتى شي نافذة و ما يظلمش: سطوعه المعتاد محفوظ.
+                Column(Modifier.zIndex(2f).onGloballyPositioned { BarMetrics.heightPx = it.size.height.toFloat() }) {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
                     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
                         listOf("الحزب", "الصفحة", "السورة").forEach { name ->

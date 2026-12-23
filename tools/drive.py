@@ -285,7 +285,12 @@ def s_surah():
 
 
 def s_hizb():
-    tap_text(["الحزب"], 15)
+    n = find(["الحزب"], 15)
+    if n is None:
+        raise RuntimeError("hizb tab not found")
+    shell("input tap %d %d" % (n["x"], n["y"]))
+    # بلا انتظار: الصورة كتاخد النافذة و هي طالعة من الحد السفلي (الحركة 240 مللي ثانية)
+    shot("12a-hizb-window-rising")
     time.sleep(1)
     shot("12-hizb-window")
     w, h = screen()
