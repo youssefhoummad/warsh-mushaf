@@ -744,6 +744,7 @@ internal fun SurahPickerWindow(
     onToggleFavorite: (Int) -> Unit,
     // null = الاستماع غير موجود بعد في هذا التطبيق: الزر يبقى في مكانه كما هو مرسوم، لكنه باهت ولا يفعل شيئا.
     onPlay: ((Int) -> Unit)?,
+    // موضوعات السورة: زر صغير في نفس السطر، بلا ما يتبدل شكل السطر.
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -1237,6 +1238,18 @@ private fun PlayGlyph(color: Color, modifier: Modifier = Modifier) {
     LucideGlyph(PlayOutline, color, modifier, strokeDp = 1.5f, fillColor = color)
 }
 
+// معلومات (Lucide "info"): دائرة و خط و نقطة. نفس سمك باقي الأيقونات.
+private val InfoPaths = lucidePaths(
+    "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20",
+    "M12 16v-4",
+    "M12 8h.01",
+)
+
+@Composable
+private fun InfoGlyph(color: Color, modifier: Modifier = Modifier) {
+    LucideGlyph(InfoPaths, color, modifier, strokeDp = 1.8f)
+}
+
 internal fun westernNumber(number: Int): String = number.toString()
 
 // Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) for the reading-tracking sheet.
@@ -1704,6 +1717,11 @@ internal fun SettingsWindow(
     themeMode: String,
     onThemeMode: (String) -> Unit,
     onOpenLicences: () -> Unit,
+    reciterName: String,
+    downloadsCount: Int,
+    downloadsSize: String,
+    onOpenReciters: () -> Unit,
+    onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
@@ -1723,6 +1741,16 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
+            }
+            Spacer(Modifier.height(18.dp))
+            // الاستماع: القارئ و ما نُزّل من تلاوات. السورة كاملة، بلا اختيار مدى.
+            SettingsSection("الاستماع", pal) {
+                SettingsRow("القارئ", pal, reciterName,
+                    control = { SettingsAction("تغيير", pal) { onOpenReciters() } })
+                SettingsRow("التلاوات المنزلة", pal,
+                    if (downloadsCount == 0) "لا شيء محفوظ بعد. تشغيل سورة مرة واحدة كيحفظها."
+                    else "$downloadsCount سورة · $downloadsSize",
+                    control = { SettingsAction("عرض", pal) { onOpenDownloads() } })
             }
             Spacer(Modifier.height(18.dp))
             // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.

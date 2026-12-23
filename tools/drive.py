@@ -516,6 +516,59 @@ def s_old_pack():
     shot("26-old-pack-message")
 
 
+def s_listening():
+    """الاستماع: زر التشغيل في نافذة السور، شريط المشغل، قائمة القراء، قائمة التلاوات المنزلة."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    # زر التشغيل في صف السورة: يبدا التلاوة و يسد النافذة
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.2)
+    n = find(["استماع"], 10)
+    if n is None:
+        raise RuntimeError("play button not found in the surah window")
+    tap_node(n)
+    time.sleep(2.5)
+    # إذن الإشعارات (أندرويد 13+): الحوار كيوقف الشاشة، فكيتسمح ليه إلا بان
+    if tap_text(["السماح"], 4):
+        time.sleep(2)
+    shot("43-player-bar")
+    if find(["إيقاف"], 8) is None:
+        raise RuntimeError("the player bar did not appear after starting a surah")
+    # إيقاف مؤقت ثم متابعة من نفس الشريط
+    if tap_text(["إيقاف مؤقت"], 8):
+        time.sleep(1.5)
+        shot("44-player-paused")
+        tap_text(["متابعة"], 8)
+        time.sleep(1.5)
+        shot("45-player-resumed")
+    # قائمة القراء من الإعدادات
+    tap_text(["الإعدادات"], 15)
+    time.sleep(1.2)
+    shot("46-settings-listening")
+    if not tap_text(["تغيير"], 10):
+        raise RuntimeError("reciter control not found in settings")
+    time.sleep(1.2)
+    shot("47-reciters-window")
+    if not tap_text(["محمود خليل الحصري"], 10):
+        raise RuntimeError("reciter row not found")
+    time.sleep(1.2)
+    shot("48-reciter-picked")
+    # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت)
+    if not tap_text(["عرض"], 10):
+        raise RuntimeError("downloads control not found in settings")
+    time.sleep(1.2)
+    shot("49-downloads-window")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    # إيقاف التلاوة من الشريط
+    if tap_text(["إيقاف"], 8):
+        time.sleep(1.5)
+        shot("50-player-stopped")
+
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     for f in (GOOD, BAD, OLD):
@@ -529,6 +582,7 @@ def main():
     step("hizb-window", s_hizb)
     step("page-window", s_page)
     step("settings", s_settings)
+    step("listening", s_listening)
     step("new-items", s_new_items)
     step("search", s_search)
     step("old-pack-message", s_old_pack)

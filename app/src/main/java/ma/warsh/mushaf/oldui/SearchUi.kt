@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -172,7 +174,8 @@ private fun isMarkOrSpace(c: Char): Boolean {
  * longer than that, so the window is the smaller of "three ayat" and "half the screen".
  */
 @Composable
-internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, onDismiss: () -> Unit, onOpen: () -> Unit) {
+internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, onDismiss: () -> Unit, onOpen: () -> Unit,
+                            onWordTap: (Ayah, Int) -> Unit = { _, _ -> }) {
     val pal = LocalPalette.current
     val halfScreen = (LocalConfiguration.current.screenHeightDp / 2).dp
     val shown = remember(ayahs, target) {
@@ -204,11 +207,21 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
                             val current = a.number == target.number && a.surah == target.surah
                             Text("الآية ${westernNumber(a.number)}", color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
                                 modifier = Modifier.padding(top = 6.dp))
+                            // الكلمة كتتلمس هنا: الموضع في النص كيتحول لرقم الكلمة، و رقم الكلمة هو مفتاح شرح الغريب.
+                            var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
                             Text(a.text, color = if (current) pal.ink else pal.ink.copy(alpha = 0.7f), fontSize = 24.sp, lineHeight = 42.sp,
                                 fontFamily = AppType.quran(font),
+                                onTextLayout = { layout = it },
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                     .background(if (current) pal.accent.copy(alpha = .12f) else Color.Transparent)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .pointerInput(a) {
+                                        detectTapGestures { pos ->
+                                            val l = layout ?: return@detectTapGestures
+                                            val offset = l.getOffsetForPosition(pos)
+                                            onWordTap(a, offset)
+                                        }
+                                    })
                         }
                     }
                 }

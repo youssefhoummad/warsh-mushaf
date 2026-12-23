@@ -89,6 +89,7 @@ import ma.warsh.mushaf.oldui.AppType
 import ma.warsh.mushaf.oldui.Ayah
 import ma.warsh.mushaf.oldui.AyahPeekWindow
 import ma.warsh.mushaf.oldui.BarMetrics
+import android.media.AudioManager
 import ma.warsh.mushaf.oldui.QuranSearch
 import ma.warsh.mushaf.oldui.SearchGlyph
 import ma.warsh.mushaf.oldui.SearchSheet
@@ -148,6 +149,46 @@ fun ComposeMushaf(
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
     var barPx by remember { mutableFloatStateOf(0f) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
+    // الاستماع: مشغل واحد للشاشة، شريط فوق الشريط السفلي، و قارئ محفوظ في الإعدادات.
+    val player = remember { RecitationPlayer(context) }
+    var playing by remember { mutableStateOf(false) }
+    var playerTitle by remember { mutableStateOf("") }
+    var playerArtist by remember { mutableStateOf("") }
+    var reciter by remember { mutableStateOf(reciterByKey(prefs.getString("reciter", null))) }
+    var downloadsTick by remember { mutableIntStateOf(0) }
+    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    fun askNotifyOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    DisposableEffect(Unit) {
+        player.onState = { p, t, a ->
+            playing = p; playerTitle = t; playerArtist = a
+        }
+        // فصل السماعات كيوقف التلاوة (كما في التطبيق السابق).
+        val noisy = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: android.content.Intent?) {
+                if (i?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) player.stop()
+            }
+        }
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(context, noisy,
+                android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        PlayerBridge.onToggle = { player.toggle() }
+        PlayerBridge.onStop = { player.stop() }
+        onDispose {
+            runCatching { context.unregisterReceiver(noisy) }
+            PlayerBridge.onToggle = null
+            PlayerBridge.onStop = null
+            player.stop()
+        }
+    }
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
     // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
@@ -255,15 +296,21 @@ fun ComposeMushaf(
             containerColor = pal.bg,
             bottomBar = {
                 // الشريط السفلي يختفي مع لمسة على الصفحة، ويظهر بلمسة أخرى (كما في التطبيق السابق).
-                AnimatedVisibility(visible = chromeVisible,
-                    enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                // الشريط يُقاس هنا (BarMetrics) فتتوقف النافذة عند حده العلوي، ويُرسم فوق طبقة النوافذ (zIndex)
-                // فما يغطيه حتى شي نافذة و ما يظلمش: سطوعه المعتاد محفوظ.
+                // و فوقه شريط المشغل مادام كاين شي تلاوة مشغلة.
+                // الشريط يُقاس هنا (BarMetrics) فتتوقف النوافذ عند حده العلوي، ويُرسم فوق طبقة النوافذ (zIndex)
+                // فما كتغطيه حتى شي نافذة و ما كتظلمو: سطوعه المعتاد محفوظ.
                 Column(Modifier.zIndex(2f).onGloballyPositioned {
                     val h = it.size.height.toFloat()
                     BarMetrics.heightPx = h
                     if (h != barPx) barPx = h
                 }) {
+                    if (playerTitle.isNotEmpty()) {
+                        PlayerBar(playing = playing, title = playerTitle, artist = playerArtist, pal = pal,
+                            onToggle = { player.toggle() }, onStop = { player.stop() })
+                    }
+                AnimatedVisibility(visible = chromeVisible,
+                    enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
                     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
                         listOf("الحزب", "الصفحة", "السورة").forEach { name ->
@@ -288,6 +335,7 @@ fun ComposeMushaf(
                             )
                         }
                     }
+                }
                 }
                 }
             },
@@ -363,19 +411,42 @@ fun ComposeMushaf(
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
-                            WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص") null else 0.9f,
-                                wrapContent = window == "الإعدادات" || window == "التراخيص",
+                            WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات") null else 0.9f,
+                                wrapContent = window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات",
                                 // أين ينتهي الشريط بالضبط: ارتفاعه المقيس ناقص ما خصّصه الـ Scaffold أصلا للمحتوى،
                                 // فلا تنزل النافذة مرتين و لا تبقى فجوة تبان فيها الصفحة.
                                 bottomPad = windowBottomPad(inner, barPx, LocalDensity.current)) {
                                 when (window) {
-                                    "الإعدادات" -> SettingsWindow(
-                                        themeMode = themeMode,
-                                        onThemeMode = { mode ->
-                                            themeMode = mode
-                                            saveThemeMode(context, mode)
+                                    "الإعدادات" -> {
+                                        val saved = remember(downloadsTick) { player.downloads() }
+                                        SettingsWindow(
+                                            themeMode = themeMode,
+                                            onThemeMode = { mode ->
+                                                themeMode = mode
+                                                saveThemeMode(context, mode)
+                                            },
+                                            onOpenLicences = { window = "التراخيص" },
+                                            reciterName = reciter.name,
+                                            downloadsCount = saved.size,
+                                            downloadsSize = formatSize(saved.sumOf { it.third }),
+                                            onOpenReciters = { window = "القراء" },
+                                            onOpenDownloads = { window = "التلاوات" },
+                                            onClose = { window = "" },
+                                        )
+                                    }
+                                    "القراء" -> RecitersWindow(
+                                        current = reciter,
+                                        onPick = { picked ->
+                                            reciter = picked
+                                            saveReciter(context, picked)
+                                            window = ""
                                         },
-                                        onOpenLicences = { window = "التراخيص" },
+                                        onClose = { window = "" },
+                                    )
+                                    "التلاوات" -> DownloadsWindow(
+                                        items = remember(downloadsTick) { player.downloads() },
+                                        surahName = { n -> surahs.firstOrNull { it.number == n }?.name ?: n.toString() },
+                                        onDelete = { r, n -> player.delete(r, n); downloadsTick++ },
                                         onClose = { window = "" },
                                     )
                                     "التراخيص" -> LicencesWindow(onClose = { window = "" })
@@ -399,8 +470,13 @@ fun ComposeMushaf(
                                             favorites = if (number in favorites) favorites - number else favorites + number
                                             saveFavorites(context, favorites)
                                         },
-                                        // الاستماع ما زال غير موجود في هذا التطبيق، فالزر يبقى باهتا ولا يفعل شيئا.
-                                        onPlay = null,
+                                        // الاستماع: زر التشغيل في نافذة السور كيشغل السورة كاملة، و الشريط تحت كيبان.
+                                        onPlay = { number ->
+                                            val s = surahs.firstOrNull { it.number == number }
+                                            askNotifyOnce()
+                                            player.play(reciter, number, s?.name ?: "")
+                                            window = ""
+                                        },
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
