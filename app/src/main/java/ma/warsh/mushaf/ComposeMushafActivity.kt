@@ -2,17 +2,53 @@ package ma.warsh.mushaf
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
+import kotlin.math.abs
 
 /**
- * الشاشة الرئيسية الجديدة: نوافذ التطبيق السابق نفسها + شريطه، وصفحات هذا المشروع كما هي.
+ * الشاشة الرئيسية: نوافذ التطبيق السابق نفسها + شريطه، وصفحات هذا المشروع كما هي.
  * إن لم تكن الحزمة مثبتة تُحوِّل إلى شاشة التثبيت في MainActivity.
+ *
+ * اللمسة تُقرأ هنا قبل توزيعها على الواجهة، لأن الصفحة View مرسومة على Canvas داخل Compose:
+ * اللمسة التي تصل إلى ذلك الـ View قد لا تصل إلى معالج اللمس في Compose على بعض الأجهزة.
+ * هنا نقرأ الإصبع ولا نستهلكه (dispatchTouchEvent يمرّر الحدث كما هو)، فالسحب بين الصفحات يبقى كما هو.
+ * الشرط: ضغطة واحدة قصيرة بلا حركة، في وسط الشاشة، فلا تُحسب ضغطة على الشريطين.
  */
 class ComposeMushafActivity : ComponentActivity() {
+
+    private var onPageTap: (() -> Unit)? = null
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                downY = ev.y
+                downAt = ev.eventTime
+            }
+            MotionEvent.ACTION_UP -> {
+                val slop = ViewConfiguration.get(this).scaledTouchSlop
+                val height = resources.displayMetrics.heightPixels
+                val inMiddle = ev.y > height * 0.12f && ev.y < height * 0.88f
+                if (ev.pointerCount == 1 && inMiddle &&
+                    abs(ev.x - downX) <= slop && abs(ev.y - downY) <= slop &&
+                    ev.eventTime - downAt <= 400
+                ) {
+                    onPageTap?.invoke()
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!MushafPack.isInstalled(this)) {
@@ -39,6 +75,7 @@ class ComposeMushafActivity : ComponentActivity() {
                                 pageMeta = meta,
                                 initialPage = start,
                                 onPageSelected = { p -> getSharedPreferences("mushaf", MODE_PRIVATE).edit().putInt("last_page", p).apply() },
+                                onRegisterPageTap = { tap -> onPageTap = tap },
                             )
                         }
                     }

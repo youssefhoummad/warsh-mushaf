@@ -206,7 +206,13 @@ def s_installer():
     shell("pm uninstall %s" % PKG)
     adb("install", "-r", APK, timeout=300)
     launch()
-    if find(["ثبّت حزمة المصحف"], 30) is None:
+    # The emulator sometimes throws a launcher ANR dialog over the installer screen.
+    for _ in range(6):
+        if find(["ثبّت حزمة المصحف"], 6) is not None:
+            break
+        dismiss_anr()
+        time.sleep(1)
+    if find(["ثبّت حزمة المصحف"], 20) is None:
         raise RuntimeError("installer screen did not appear")
     shot("01-installer-no-pack")
 
@@ -361,7 +367,12 @@ def s_new_items():
         raise RuntimeError("the page bookmark did not survive reopening the picker")
     shot("34-page-bookmark-persisted")
     shell("input keyevent KEYCODE_BACK")
-    time.sleep(1)
+    time.sleep(1.5)
+    if find(["إزالة علامة الصفحة"], 3) is not None:
+        raise RuntimeError("back did not close the page picker")
+    if find(["الحزب"], 6) is None:
+        raise RuntimeError("back closed the app instead of the window")
+    shot("34b-back-closed-the-window")
 
     # hizb bookmark
     tap_text(["الحزب"], 15)
@@ -409,7 +420,13 @@ def s_new_items():
         raise RuntimeError("licences window did not open")
     shot("40-licences")
     shell("input keyevent KEYCODE_BACK")
-    time.sleep(1)
+    time.sleep(1.2)
+    if find(["مجمع الملك فهد"], 3) is not None:
+        raise RuntimeError("back did not close the licences window")
+    # the version is on screen, so a report about a build can be checked against the phone itself
+    if find(["1.42"], 8) is None:
+        raise RuntimeError("the version row is not shown in settings")
+    shot("40b-settings-version")
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
 

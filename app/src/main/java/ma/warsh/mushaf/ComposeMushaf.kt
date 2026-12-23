@@ -48,6 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -115,6 +118,8 @@ fun ComposeMushaf(
     pageMeta: List<PageMeta>,
     initialPage: Int,
     onPageSelected: (Int) -> Unit,
+    // لمسة حقيقية على الشاشة، تُقرأ في النشاط قبل توزيعها (انظر ComposeMushafActivity).
+    onRegisterPageTap: ((() -> Unit)?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val rootView = LocalView.current
@@ -134,6 +139,10 @@ fun ComposeMushaf(
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
+    // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
+    // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
+    // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
+    var lastToggleAt by remember { mutableLongStateOf(0L) }
     var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
@@ -155,6 +164,30 @@ fun ComposeMushaf(
     }
     val pagerState = rememberPagerState(initialPage = page - 1) { pages.size }
     val scope = rememberCoroutineScope()
+
+    // تبديل الشريطين: مسار واحد للحالة، يستدعيه مسار Compose ومسار النشاط.
+    // التبديل يقع مرة واحدة كل 250 مللي ثانية، فلمسة واحدة لا تقلب الحالة مرتين.
+    val toggleChrome: () -> Unit = {
+        if (!searchOpen && window.isEmpty()) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastToggleAt > 250) {
+                lastToggleAt = now
+                chromeVisible = !chromeVisible
+            }
+        }
+    }
+    DisposableEffect(Unit) {
+        onRegisterPageTap(toggleChrome)
+        onDispose { onRegisterPageTap(null) }
+    }
+    // زر الرجوع: يسدّ النافذة أو البحث المفتوح، ولا يخرج من التطبيق وفوقه نافذة.
+    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty()) {
+        when {
+            peekAyah != null -> peekAyah = null
+            searchOpen -> { searchOpen = false; query = ""; searchOutcome = null }
+            else -> window = ""
+        }
+    }
 
     // أيقونات شريطي الحالة والتنقل تتبع المظهر، وشريط التنقل يأخذ لون الشريط السفلي (كما في التطبيق السابق).
     SideEffect {
@@ -251,7 +284,7 @@ fun ComposeMushaf(
                     // السابق. اللمسة على الشريط نفسه لا تصل إلى هنا، والسحب يبقى للسحب بين الصفحات.
                     // المساحة تعود للصفحة عندما يختفي الشريطان، والرسم نفسه ما يمسش.
                     Box(Modifier.fillMaxSize()
-                        .pointerInput(Unit) { detectTapGestures { if (!searchOpen) chromeVisible = !chromeVisible } }
+                        .pointerInput(Unit) { detectTapGestures { toggleChrome() } }
                         .padding(top = if (chromeVisible) Dp(48f) else Dp(0f))) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
