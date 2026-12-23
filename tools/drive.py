@@ -601,10 +601,17 @@ def s_listening():
     # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة حتى يبان.
     w2, h2 = screen()
     found = False
-    for _ in range(4):
-        if find(["التلاوات المنزلة"], 2) is not None and tap_text(["عرض"], 3):
-            found = True
-            break
+    for _ in range(5):
+        rows = nodes(dump())
+        label = [n for n in rows if "التلاوات المنزلة" in n["text"] or "التلاوات المنزلة" in n["desc"]]
+        # «عرض» كاينة ف صف التراخيص و ف صف التلاوات: كندوسو على اللي قريبة من صف التلاوات.
+        actions = [n for n in rows if n["text"].strip() == "عرض" or n["desc"].strip() == "عرض"]
+        if label and actions:
+            target = min(actions, key=lambda a: abs(a["y"] - label[0]["y"]))
+            if abs(target["y"] - label[0]["y"]) < 90:
+                tap_node(target)
+                found = True
+                break
         swipe(w2 // 2, int(h2 * 0.66), w2 // 2, int(h2 * 0.30), 400)
         time.sleep(0.8)
     if not found:
