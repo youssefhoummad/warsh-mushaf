@@ -202,28 +202,52 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        shown.forEach { a ->
-                            val current = a.number == target.number && a.surah == target.surah
-                            Text("الآية ${westernNumber(a.number)}", color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
-                                modifier = Modifier.padding(top = 6.dp))
-                            // الكلمة كتتلمس هنا: الموضع في النص كيتحول لرقم الكلمة، و رقم الكلمة هو مفتاح شرح الغريب.
-                            var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-                            Text(a.text, color = if (current) pal.ink else pal.ink.copy(alpha = 0.7f), fontSize = 24.sp, lineHeight = 42.sp,
-                                fontFamily = AppType.quran(font),
-                                onTextLayout = { layout = it },
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(if (current) pal.accent.copy(alpha = .12f) else Color.Transparent)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    .pointerInput(a) {
-                                        detectTapGestures { pos ->
-                                            val l = layout ?: return@detectTapGestures
-                                            val offset = l.getOffsetForPosition(pos)
-                                            onWordTap(a, offset)
-                                        }
-                                    })
+                    // الآيات كيتدفقو متواصلين كيما الصفحة: نص واحد كيلف على السطور، و بيناتهم غير علامة صغيرة
+                    // فيها رقم الآية. الآية اللي جينا ليها كتظلل بخلفية خفيفة، و الكلمة كتبقى كتتلمس.
+                    val built = remember(shown, target, pal) {
+                        val spans = ArrayList<Pair<Ayah, Int>>()
+                        val text = androidx.compose.ui.text.buildAnnotatedString {
+                            shown.forEachIndexed { index, a ->
+                                if (index > 0) {
+                                    pushStyle(
+                                        androidx.compose.ui.text.SpanStyle(
+                                            fontSize = 13.sp, color = pal.accent, fontFamily = AppType.ui,
+                                        )
+                                    )
+                                    append("  \uFD3F${westernNumber(a.number)}\uFD3E  ")
+                                    pop()
+                                }
+                                val start = length
+                                pushStyle(
+                                    androidx.compose.ui.text.SpanStyle(
+                                        background = if (a.number == target.number && a.surah == target.surah)
+                                            pal.accent.copy(alpha = .12f) else Color.Transparent,
+                                    )
+                                )
+                                append(a.text)
+                                pop()
+                                spans.add(a to start)
+                            }
                         }
+                        text to spans
                     }
+                    var layout by remember(built) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+                    Text(built.first, color = pal.ink, fontSize = 24.sp, lineHeight = 42.sp,
+                        fontFamily = AppType.quran(font), textAlign = TextAlign.Right,
+                        onTextLayout = { layout = it },
+                        modifier = Modifier.weight(1f, fill = false).fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .pointerInput(built) {
+                                detectTapGestures { pos ->
+                                    val l = layout ?: return@detectTapGestures
+                                    val offset = l.getOffsetForPosition(pos)
+                                    // الكلمة الملموسة: أي آية فيها هاد الموضع، و الموضع داخلها.
+                                    val hit = built.second.lastOrNull { it.second <= offset } ?: return@detectTapGestures
+                                    val local = offset - hit.second
+                                    if (local >= 0 && local <= hit.first.text.length) onWordTap(hit.first, local)
+                                }
+                            })
                 }
             }
         }

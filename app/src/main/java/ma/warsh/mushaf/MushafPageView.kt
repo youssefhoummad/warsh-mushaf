@@ -32,6 +32,26 @@ class MushafPageView @JvmOverloads constructor(
         color = inkColor
         textAlign = Paint.Align.CENTER
     }
+    // تظليل آية: الأسطر و الـ glyph اللي كتحتلهم. كيترسم تحت الحروف، و الأسطر نفسها ما كتبدلش:
+    // نفس المواضع، نفس الحجم، نفس الخط. ملي ما كاينش تظليل ما كيترسم والو.
+    private var mark: IntArray? = null
+    private var markColor: Int = Color.argb(46, 140, 110, 40)
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    fun setMarkColor(color: Int) {
+        if (markColor != color) { markColor = color; invalidate() }
+    }
+
+    /** (السطر الأول، الـ glyph الأول، السطر الأخير، الـ glyph الأخير). */
+    fun setMark(line0: Int, glyph0: Int, line1: Int, glyph1: Int) {
+        mark = intArrayOf(line0, glyph0, line1, glyph1)
+        invalidate()
+    }
+
+    fun clearMark() {
+        if (mark != null) { mark = null; invalidate() }
+    }
+
     private var pageNumber: Int = 0
     private var lines: List<String> = emptyList()
     private var centeredLineIndices: Set<Int> = emptySet()
@@ -118,6 +138,27 @@ class MushafPageView @JvmOverloads constructor(
         var i = 0
         for (ln in lines) {
             val cy = blockTop + i * rowH + rowH / 2f
+            // التظليل: مستطيل خفيف على الأسطر اللي كتحتلهم الآية، قبل الحروف، بلا ما يتبدل أي شيء آخر.
+            val m = mark
+            if (m != null && i in m[0]..m[2] && ln != BASMALA) {
+                val k0 = if (i == m[0]) m[1] else 0
+                val k1 = if (i == m[2]) m[3] else ln.length
+                if (k1 > k0 && k0 >= 0 && k1 <= ln.length) {
+                    val centred = narrowPage || i in centeredLineIndices
+                    val p = if (centred) centerPaint else textPaint
+                    p.typeface = pageTypeface
+                    p.textSize = size
+                    val full = p.measureText(ln)
+                    val stretch = if (centred || full <= 0f) 1f else maxW / full
+                    val rightX = if (centred) w / 2f + full * 0.5f else w - mx
+                    val x1 = rightX - p.measureText(ln.substring(0, k1)) * stretch
+                    val x0 = rightX - p.measureText(ln.substring(0, k0)) * stretch
+                    markPaint.color = markColor
+                    val top = cy - rowH * 0.40f
+                    val bottom = top + rowH * 0.80f
+                    canvas.drawRoundRect(min(x0, x1), top, max(x0, x1), bottom, rowH * 0.16f, rowH * 0.16f, markPaint)
+                }
+            }
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
                 var bs = standardSize * BASMALA_RATIO

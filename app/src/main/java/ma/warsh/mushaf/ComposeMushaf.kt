@@ -278,17 +278,25 @@ fun ComposeMushaf(
         searchOutcome = withContext(Dispatchers.Default) { QuranSearch.search(ayahs, q) }
     }
 
+    // تظليل الآية اللي جينا ليها من البحث: صفحة، سطر أول، glyph أول، سطر آخر، glyph آخر.
+    // كيبقى حتى تبدل الصفحة أو تلمس، ماشي بمؤقت.
+    var mark by remember { mutableStateOf<IntArray?>(null) }
+
     // الصفحة الحالية تُقرأ في تأثير، لا أثناء التركيب، حتى لا تُعاد النوافذ كل إطار.
     LaunchedEffect(pagerState.currentPage) {
         val current = pages.getOrNull(pagerState.currentPage)?.number ?: return@LaunchedEffect
         if (current != page) {
             page = current
+            // تبديل الصفحة كيشيل التظليل: علامة آية ف صفحة أخرى ما كتبقاش معلقة.
+            if (mark != null && mark!![0] != current) mark = null
             onPageSelected(current)
         }
     }
 
     // فتح آية من نتيجة بحث: نروح لصفحتها و نسد البحث.
     val openAyah: (Ayah) -> Unit = { ayah ->
+        // التظليل كيتحسب من الخريطة اللي مع التطبيق: صفحة، سطر أول، glyph أول، سطر آخر، glyph آخر.
+        mark = AyahLines.forAyah(context, ayah.surah, ayah.number)
         scope.launch { pagerState.scrollToPage((ayah.page - 1).coerceIn(0, pages.size - 1)) }
         peekAyah = null
         searchOpen = false
@@ -352,7 +360,7 @@ fun ComposeMushaf(
                     // السابق. اللمسة على الشريط نفسه لا تصل إلى هنا، والسحب يبقى للسحب بين الصفحات.
                     // المساحة تعود للصفحة عندما يختفي الشريطان، والرسم نفسه ما يمسش.
                     Box(Modifier.fillMaxSize()
-                        .pointerInput(Unit) { detectTapGestures { toggleChrome() } }
+                        .pointerInput(Unit) { detectTapGestures { mark = null; toggleChrome() } }
                         .padding(top = if (chromeVisible) Dp(48f) else Dp(0f))) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
@@ -375,6 +383,9 @@ fun ComposeMushaf(
                             update = { view ->
                                 // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                view.setMarkColor(pal.accent.copy(alpha = 0.22f).toArgb())
+                                val m = mark
+                                if (m != null && m[0] == pd.number) view.setMark(m[1], m[2], m[3], m[4]) else view.clearMark()
                                 view.setPage(
                                     pd.number,
                                     pd.lines,
