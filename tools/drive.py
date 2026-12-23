@@ -279,8 +279,9 @@ def s_pack_direct():
 def s_reader():
     w, h = screen()
     shot("04-reader-page")
-    swipe(int(w * 0.8), h // 2, int(w * 0.2), h // 2, 400)   # next page
-    time.sleep(1.2)
+    # سحبة أطول و أبطأ: السحبة القصيرة كانت كترجع للصفحة نفسها
+    swipe(int(w * 0.92), h // 2, int(w * 0.08), h // 2, 220)   # next page
+    time.sleep(1.6)
     shot("05-reader-next-page")
     swipe(int(w * 0.2), h // 2, int(w * 0.8), h // 2, 400)   # back
     time.sleep(1.2)
