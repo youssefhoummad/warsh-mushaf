@@ -34,7 +34,10 @@ object MushafRepository {
             val pageLines = out[pageIndex].lines
             for (lineIndex in pageLines.indices) {
                 if (pageLines[lineIndex] == MushafPageView.BASMALA && lineIndex > 0) {
-                    centered[pageIndex].add(lineIndex - 1)
+                    // السطر اللي قبل البسملة كيتوسط؛ إلا كان سطر عنوان سورة، فالسطر اللي قبلو هو اللي كيتوسط.
+                    var before = lineIndex - 1
+                    if (pageLines[before].startsWith(MushafPageView.TITLE_MARK) && before > 0) before -= 1
+                    centered[pageIndex].add(before)
                 }
             }
             if (pageIndex > 0 && pageLines.firstOrNull() == MushafPageView.BASMALA) {

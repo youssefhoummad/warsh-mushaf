@@ -155,21 +155,21 @@ class MushafPageView @JvmOverloads constructor(
     private var rowLine: IntArray = IntArray(0)
     private var rowLabel: Array<String> = emptyArray()
 
+    /**
+     * سطور الصفحة كيفما هي ف الملف: التطبيق ما كيعرفش لا السور لا بداياتها. السطر اللي كيبدا
+     * بـ TITLE_MARK هو سطر عنوان سورة، و اللي بعدو الاسم كيفما هو مكتوب ف بيانات الصفحة.
+     */
     private fun rebuildRows() {
-        val nameOf = HashMap<Int, String>()
-        for (k in headerLines.indices) {
-            val li = headerLines[k]
-            if (li in lines.indices && k < headerNames.size) nameOf[li] = bannerName(headerNames[k])
-        }
         val kinds = ArrayList<Int>()
         val lineIdx = ArrayList<Int>()
         val labels = ArrayList<String>()
         for (i in lines.indices) {
-            val title = nameOf[i]
-            if (title != null) {
-                kinds.add(ROW_TITLE); lineIdx.add(-1); labels.add(title)
+            val ln = lines[i]
+            if (ln.startsWith(TITLE_MARK)) {
+                kinds.add(ROW_TITLE); lineIdx.add(-1); labels.add(ln.substring(TITLE_MARK.length))
+                continue
             }
-            kinds.add(if (lines[i] == BASMALA) ROW_BASMALA else ROW_TEXT)
+            kinds.add(if (ln == BASMALA) ROW_BASMALA else ROW_TEXT)
             lineIdx.add(i); labels.add("")
         }
         rowKind = kinds.toIntArray()
@@ -414,6 +414,8 @@ class MushafPageView @JvmOverloads constructor(
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
         const val NAME_START_RATIO = 0.78f
 
+        /** علامة سطر عنوان السورة ف بيانات الصفحة: U+0002 + الاسم. */
+        const val TITLE_MARK = "\u0002"
         const val ROW_TEXT = 0
         const val ROW_BASMALA = 1
         const val ROW_TITLE = 2
