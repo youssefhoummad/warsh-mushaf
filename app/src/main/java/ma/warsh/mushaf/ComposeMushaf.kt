@@ -304,6 +304,10 @@ fun ComposeMushaf(
         searchOutcome = null
     }
 
+    // القراءة هنا، ماشي داخل update ديال AndroidView: الحالة اللي كتقرا غير داخل update ما كتتبعش،
+    // فالتغيير ديالها ما كيعاودش التركيب و الـ View ما كيوصلوهش التظليل (هاداش علاش ما بان والو ف 1.48).
+    val markNow = mark
+
     CompositionLocalProvider(LocalPalette provides pal, LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             containerColor = pal.bg,
@@ -383,8 +387,8 @@ fun ComposeMushaf(
                             update = { view ->
                                 // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-                                view.setMarkColor(pal.accent.copy(alpha = 0.22f).toArgb())
-                                val m = mark
+                                view.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
+                                val m = markNow
                                 if (m != null && m[0] == pd.number) view.setMark(m[1], m[2], m[3], m[4]) else view.clearMark()
                                 view.setPage(
                                     pd.number,

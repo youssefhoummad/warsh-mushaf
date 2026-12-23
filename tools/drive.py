@@ -153,6 +153,32 @@ def step(name, fn):
         shot("fail-" + name.replace(" ", "-"))
 
 
+def tap_exact(texts, timeout=6):
+    """Tap the node whose own text or label is exactly one of texts.
+
+    «Allow» is also a substring of the dialog's message and of "Don't allow", so the substring match of
+    find() taps the wrong thing. System dialog buttons need an exact match.
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes(dump()):
+            if n["text"].strip() in texts or n["desc"].strip() in texts:
+                tap_node(n)
+                return True
+        time.sleep(0.7)
+    return False
+
+
+def clear_dialogs():
+    """Answer a system dialog that would otherwise block the walk (notification permission, ANR)."""
+    for label in ("Allow", "السماح", "OK", "حسناً", "Wait", "انتظار"):
+        if tap_exact([label], 1):
+            print("answered a system dialog:", label)
+            time.sleep(1.5)
+            return True
+    return False
+
+
 def dismiss_anr():
     """The launcher sometimes shows an ANR dialog over the app while the 60 MB pack is copied; send it away."""
     for label in ["Wait", "انتظار", "Close app", "إغلاق التطبيق"]:
@@ -169,6 +195,7 @@ def launch():
     shell("am start -n %s/.ComposeMushafActivity" % PKG)
     time.sleep(4)
     dismiss_anr()
+    clear_dialogs()
 
 
 def pick_pack(filename):
@@ -497,8 +524,12 @@ def s_search():
     if not rows:
         raise RuntimeError("no result rows")
     tap_node(rows[0])
-    time.sleep(2.5)
+    time.sleep(3)
     shot("24-search-opened-page")
+    w2, h2 = screen()
+    shell("input tap %d %d" % (w2 // 2, int(h2 * 0.45)))
+    time.sleep(1.2)
+    shot("24b-search-opened-page-bars-hidden")
     tap_text(["بحث"], 15)
     time.sleep(1.5)
     if not type_arabic("الحمد"):
@@ -541,12 +572,10 @@ def s_listening():
         raise RuntimeError("play button not found in the surah window")
     tap_node(n)
     time.sleep(2.5)
-    # إذن الإشعارات (أندرويد 13+): الحوار كيوقف الشاشة، فكيتسمح ليه إلا بان.
-    # المحاكي بالإنجليزية و الهاتف بالعربية، فكيتقلب على الجوج.
-    for label in ("السماح", "Allow"):
-        if tap_text([label], 3):
-            time.sleep(2.5)
-            break
+    # إذن الإشعارات (أندرويد 13+): الحوار كيوقف الشاشة، فكيتسمح ليه بمطابقة تامة
+    # (كلمة «Allow» كاينة حتى ف نص الحوار و ف "Don't allow"، فالمطابقة الجزئية كتغلط).
+    clear_dialogs()
+    time.sleep(1)
     shot("43-player-bar")
     if find(["إيقاف"], 8) is None:
         raise RuntimeError("the player bar did not appear after starting a surah")
