@@ -54,7 +54,8 @@ class MushafPageView @JvmOverloads constructor(
 
     // زخرفة عنوان السورة: صورة من عنده (كما هي، بلا إعادة رسم و بلا تبديل لون)، كتترسم غير فـ الهامش
     // الفوقاني ديال الصفحة اللي كتبدا فيها السورة. الأسطر و القياسات و الخط ما كيتحركش والو.
-    private var headerName: String? = null
+    private var headerLines: IntArray = IntArray(0)
+    private var headerNames: Array<String> = emptyArray()
     private var banner: android.graphics.Bitmap? = null
     private var bannerField: Int = 0
     private val bannerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -63,11 +64,15 @@ class MushafPageView @JvmOverloads constructor(
         typeface = android.graphics.Typeface.DEFAULT
     }
 
-    /** اسم السورة إذا كانت كتبدا ف هاد الصفحة، و إلا null. */
-    fun setSurahHeader(name: String?) {
-        if (headerName == name) return
-        headerName = name
-        if (name != null && banner == null) {
+    /**
+     * بدايات السور ف هاد الصفحة: رقم السطر (سطر البسملة) و اسم السورة، بالترتيب.
+     * كل بداية كتاخد زخرفتها ف الفراغ اللي كاين قبل سطرها، بلا ما تتحرك حتى شي سطر.
+     */
+    fun setSurahHeaders(lines: IntArray, names: Array<String>) {
+        if (headerLines.contentEquals(lines) && headerNames.contentEquals(names)) return
+        headerLines = lines
+        headerNames = names
+        if (names.isNotEmpty() && banner == null) {
             banner = runCatching {
                 context.assets.open(SURAH_BANNER).use { android.graphics.BitmapFactory.decodeStream(it) }
             }.getOrNull()
@@ -164,33 +169,33 @@ class MushafPageView @JvmOverloads constructor(
             guard++
         }
 
-        // عنوان السورة: كيتحط ف الهامش الفوقاني، على عرض النص، و الزخرفة ف اليمين (بداية القراءة).
-        val header = headerName
+        // زخرفة عنوان السورة عند كل بداية سورة ف الصفحة: كتاخد الفراغ اللي قبل سطر البسملة ديالها.
+        // إلا كان الفراغ أضيق من الحد الأدنى، ما كتترسمش (و ما كيتحركش شي سطر باش تتعمر).
         val bmp = banner
-        if (header != null && bmp != null) {
-            val gap = h * 0.008f
-            val available = blockTop - gap
-            if (available >= h * 0.022f) {
-                val bandH = min(max(available, h * 0.022f), h * 0.047f)
-                val bandTop = blockTop - gap - bandH
-                val bandPaint = Paint().apply { color = bannerField }
+        if (bmp != null && headerLines.isNotEmpty()) {
+            val bandPaint = Paint().apply { color = bannerField }
+            for (k in headerLines.indices) {
+                val li = headerLines[k]
+                if (li < 0 || li >= lines.size) continue
+                val cy = blockTop + li * rowH + rowH / 2f
+                val textTop = cy - size * 0.62f
+                val prevBottom = if (li == 0) 0f else (blockTop + (li - 1) * rowH + rowH / 2f) + size * 0.62f
+                val available = textTop - prevBottom - 2f
+                val bandH = min(available, h * 0.047f)
+                if (bandH < h * 0.016f) continue
+                val bandTop = textTop - bandH - 1f
                 canvas.drawRect(mx, bandTop, w - mx, bandTop + bandH, bandPaint)
                 val bw = bandH * bmp.width / bmp.height
-                // الزخرفة على الجوج جهات: اليمين كما هي، و اليسار نفسها معكوسة، و الاسم ف الوسط.
-                val dst = android.graphics.RectF(w - mx - bw, bandTop, w - mx, bandTop + bandH)
-                canvas.drawBitmap(bmp, null, dst, bannerPaint)
+                canvas.drawBitmap(bmp, null, android.graphics.RectF(w - mx - bw, bandTop, w - mx, bandTop + bandH), bannerPaint)
                 canvas.save()
                 canvas.translate(mx + bw, 0f)
                 canvas.scale(-1f, 1f)
-                val dstLeft = android.graphics.RectF(0f, bandTop, bw, bandTop + bandH)
-                canvas.drawBitmap(bmp, null, dstLeft, bannerPaint)
+                canvas.drawBitmap(bmp, null, android.graphics.RectF(0f, bandTop, bw, bandTop + bandH), bannerPaint)
                 canvas.restore()
                 namePaint.color = inkColor
-                namePaint.textSize = bandH * 0.44f
-                val fieldL = mx + bw - 6f
-                val fieldR = w - mx - bw + 10f
+                namePaint.textSize = bandH * 0.46f
                 val ty = bandTop + bandH / 2f - (namePaint.descent() + namePaint.ascent()) / 2f
-                canvas.drawText("سورة $header", (fieldL + fieldR) / 2f, ty, namePaint)
+                canvas.drawText("سورة " + headerNames[k], (mx + bw - 6f + w - mx - bw + 10f) / 2f, ty, namePaint)
             }
         }
 
