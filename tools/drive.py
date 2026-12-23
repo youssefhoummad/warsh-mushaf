@@ -598,11 +598,16 @@ def s_listening():
     time.sleep(1.2)
     shot("48-reciter-picked")
     # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت). قسم «الاستماع» زاد طول
-    # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة قبل اللمس.
+    # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة حتى يبان.
     w2, h2 = screen()
-    swipe(w2 // 2, int(h2 * 0.62), w2 // 2, int(h2 * 0.32), 400)
-    time.sleep(0.8)
-    if not tap_text(["عرض"], 10):
+    found = False
+    for _ in range(4):
+        if find(["التلاوات المنزلة"], 2) is not None and tap_text(["عرض"], 3):
+            found = True
+            break
+        swipe(w2 // 2, int(h2 * 0.66), w2 // 2, int(h2 * 0.30), 400)
+        time.sleep(0.8)
+    if not found:
         raise RuntimeError("downloads control not found in settings")
     time.sleep(1.2)
     shot("49-downloads-window")
