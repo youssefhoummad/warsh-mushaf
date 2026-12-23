@@ -194,8 +194,20 @@ class MushafPageView @JvmOverloads constructor(
         // التباعد بين الأسطر: صفحات المصحف الممتلئة كتقسم مساحة الصفحة على عدد أسطرها.
         // الصفحتان 1 و 2 كياخدو تباعد الكتاب (15 سطر) والكتلة ديالهم كتوسط ف الصفحة،
         // فما بقاتش الفراغات الكبار بين السطور.
-        val rowH = if (narrowPage) (bottom - top) / REF_ROWS else (bottom - top) / n
-        val blockTop = if (narrowPage) top + ((bottom - top) - n * rowH) / 2f else top
+        // تجربة: كل زخرفة سورة كتاخد سطر براسها قبل البسملة، باش تجي فاسحة كما ف المرجعية.
+        // عدد الأسطر و النص ما كيتبدلوش؛ اللي كيتبدل هو التباعد ف الصفحات اللي فيها بداية سورة.
+        val bannerAt = if (BANNER_OWN_ROW) headerLines.filter { it in lines.indices }.toSet() else emptySet<Int>()
+        val totalRows = n + bannerAt.size
+        val rowOf = IntArray(lines.size)
+        run {
+            var r = 0
+            for (i in lines.indices) {
+                if (i in bannerAt) { rowOf[i] = r; r++ }   // سطر الزخرفة
+                rowOf[i] = r; r++                          // سطر البسملة/الآية
+            }
+        }
+        val rowH = if (narrowPage) (bottom - top) / REF_ROWS else (bottom - top) / totalRows
+        val blockTop = if (narrowPage) top + ((bottom - top) - totalRows * rowH) / 2f else top
 
         // سقف الحجم: الخط المعياري ديال الكتاب، هو الحجم اللي كيعمر فيه أطول سطر ف الصفحات
         // الممتلئة العرض كامل (BOOK_LINE_EM). بلا هاد السقف كل صفحة كتصغر الخط حتى يدخل
@@ -232,13 +244,11 @@ class MushafPageView @JvmOverloads constructor(
             for (k in headerLines.indices) {
                 val li = headerLines[k]
                 if (li < 0 || li >= lines.size) continue
-                val cy = blockTop + li * rowH + rowH / 2f
-                val textTop = cy - size * 0.62f
-                val prevBottom = if (li == 0) 0f else (blockTop + (li - 1) * rowH + rowH / 2f) + size * 0.62f
-                val available = textTop - prevBottom - 2f
-                val bandH = min(available, h * BAND_H_FRAC)
+                // سطر الزخرفة هو اللي قبل سطر البسملة
+                val bandCy = blockTop + (rowOf[li] - 1) * rowH + rowH / 2f
+                val bandH = rowH * BAND_ROW_RATIO
                 if (bandH < h * 0.016f) continue
-                val bandTop = textTop - bandH - 1f
+                val bandTop = bandCy - bandH / 2f
                 // الهندسة من الصورة المرجعية: الشريط كيعمر عرض النص كامل، الزخرفتين ف الطرفين
                 // كل واحدة 25% من العرض، و الحقل الفاتح ف الوسط 50%، و الاسم كيتوسط فيه.
                 val bandLeft = w * BAND_INSET_FRAC
@@ -288,7 +298,7 @@ class MushafPageView @JvmOverloads constructor(
 
         var i = 0
         for (ln in lines) {
-            val cy = blockTop + i * rowH + rowH / 2f
+            val cy = blockTop + rowOf[i] * rowH + rowH / 2f
             // التظليل: مستطيل خفيف على الأسطر اللي كتحتلهم الآية، قبل الحروف، بلا ما يتبدل أي شيء آخر.
             val m = mark
             if (m != null && i in m[0]..m[2] && ln != BASMALA) {
@@ -355,6 +365,9 @@ class MushafPageView @JvmOverloads constructor(
         const val BAND_H_FRAC = 0.052f
         // نسبة الجزء الأملس (الحقل) ف صورة الزخرفة: من 0 حتى 29.5%، و الباقي زخرفة.
         const val BANNER_PANEL_SRC = 0.295f
+        // تجربة (قابلة للرجوع): الزخرفة كتاخد سطر براسها، و علوها 90% من السطر كما ف المرجعية.
+        const val BANNER_OWN_ROW = true
+        const val BAND_ROW_RATIO = 0.90f
 
         const val BASMALA = "b"
 
