@@ -1733,7 +1733,7 @@ internal fun SettingsWindow(
             SettingsSection("البسملة (مؤقت)", pal) {
                 SettingsSliderRow(
                     title = "حجم البسملة",
-                    description = "تحكم مؤقت ف حجم البسملة ف المصحف كله. غادي يتحيد من هنا فاش يتحدد الحجم.",
+                    description = "تحكم مؤقت في حجم البسملة في المصحف كله، وسيُزال من هنا عند تحديد الحجم.",
                     valueText = "${(basmalaScale * 100f).roundToInt()}%",
                     pal = pal,
                     value = basmalaScale,
