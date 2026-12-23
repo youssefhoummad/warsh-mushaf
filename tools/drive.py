@@ -418,6 +418,10 @@ def s_new_items():
         raise RuntimeError("gear not found")
     time.sleep(1.2)
     shot("39-settings-with-licences")
+    # الإعدادات ولات فيها قسم «الاستماع»، فصف التراخيص و صف الإصدار واقعين تحت الشاشة: التمرير داخل النافذة قبل اللمس.
+    w, h = screen()
+    swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.30), 400)
+    time.sleep(0.8)
     # the licences row opens through its own action button, not by tapping the title
     if not tap_text(["التراخيص"], 10):
         raise RuntimeError("licences row not found in settings")
@@ -432,6 +436,13 @@ def s_new_items():
     time.sleep(1.2)
     if find(["مجمع الملك فهد"], 3) is not None:
         raise RuntimeError("back did not close the licences window")
+    # الرجوع من نافذة التراخيص كيرجع للقارئ (النافذة بدلات الإعدادات، ماشي فوقها): كنعاود نحل الإعدادات
+    # و كنمرر لتحت حتى يبان صف الإصدار.
+    if not tap_text(["الإعدادات"], 15):
+        raise RuntimeError("gear not found after the licences window")
+    time.sleep(1.2)
+    swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.30), 400)
+    time.sleep(0.8)
     # the version is on screen, so a report about a build can be checked against the phone itself
     texts = [n["text"] for n in nodes(dump())]
     if not any(re.fullmatch(r"\d+\.\d+", t or "") for t in texts):
