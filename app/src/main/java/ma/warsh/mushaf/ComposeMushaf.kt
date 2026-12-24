@@ -745,14 +745,20 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
     val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
     val frac = pagerState.currentPageOffsetFraction
     val cur = pagerState.currentPage
+    var lastDir by remember { mutableStateOf(-1) }
+    var prevCur by remember { mutableStateOf(cur) }
+    LaunchedEffect(cur) {
+        if (cur != prevCur) { lastDir = if (cur < prevCur) -1 else 1; prevCur = cur }
+    }
 
     LaunchedEffect(cur, area, pal, pages.size) {
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
-        // خمس صفحات: الجارين، و زيد جوج، حيت الـpager كيبدل currentPage ف وسط السحبة،
-        // فملي كيبدل كيبقى الجار الجديد واجد بلا ما يستنى رسم جديد.
-        for (i in intArrayOf(cur - 2, cur - 1, cur + 1, cur + 2)) {
+        // تلات صفحات، و الرسم بالترتيب: الجار اللي ف اتجاه آخر حركة أولا (هو اللي غالبا غادي
+        // يطلب من بعد)، من بعد الآخر. باش ما يكونش الجار ناقص فاش كتبدا السحبة.
+        val order = if (lastDir < 0) intArrayOf(cur - 1, cur + 1) else intArrayOf(cur + 1, cur - 1)
+        for (i in order) {
             if (i !in pages.indices) continue
             if (cache.containsKey(i)) continue
             val pd = pages[i]
@@ -760,8 +766,10 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
                 renderPageBitmap(context, pd, w, h, pal, surahs, titleNumbers)
             }
             cache[i] = bmp.asImageBitmap()
+            android.util.Log.d("MushafMotion", "render idx=$i page=${pd.number} " +
+                "size=${bmp.width}x${bmp.height} ink=${inkCount(bmp, pal.bg.toArgb())}")
         }
-        val keep = setOf(cur - 2, cur - 1, cur, cur + 1, cur + 2)
+        val keep = setOf(cur - 1, cur, cur + 1)
         cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
     }
 
@@ -772,12 +780,14 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
         val shift = frac * w
         if (shift < -1f) {
             val bandLeft = w + shift
+            logMotion("right", cur, frac, cache[cur - 1] != null)
             cache[cur - 1]?.let { bmp ->
                 clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
                 }
             }
         } else if (shift > 1f) {
+            logMotion("left", cur, frac, cache[cur + 1] != null)
             cache[cur + 1]?.let { bmp ->
                 clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
@@ -864,3 +874,28 @@ private fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
 
 private fun headerNamesFor(pd: PageData, surahs: List<SurahInfo>): Array<String> =
     headersOnPage(pd, surahs).map { it.second }.toTypedArray()
+
+/** عدد البكسلات اللي ماشي بلون الورق، ف عينة: باش نعرفو واش الصورة المحفوظة فيها نص و لا خاوية. */
+private fun inkCount(bmp: Bitmap, bg: Int): Int {
+    var n = 0
+    var y = 0
+    while (y < bmp.height) {
+        var x = 0
+        while (x < bmp.width) {
+            if (bmp.getPixel(x, y) != bg) n++
+            x += 8
+        }
+        y += 8
+    }
+    return n
+}
+
+/** سطر لوغ واحد كل 200 مللي ثانية: واش الصورة ديال الجار كانت ف الكاش فاش الطبقة بغات ترسمها. */
+private var lastMotionLog = 0L
+private fun logMotion(side: String, cur: Int, frac: Float, hit: Boolean) {
+    val now = android.os.SystemClock.uptimeMillis()
+    if (now - lastMotionLog < 200) return
+    lastMotionLog = now
+    android.util.Log.d("MushafMotion", "%s cur=%d frac=%.3f key=%d %s".format(
+        side, cur, frac, if (side == "right") cur - 1 else cur + 1, if (hit) "hit" else "miss"))
+}

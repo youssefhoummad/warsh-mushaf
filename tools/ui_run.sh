@@ -37,5 +37,6 @@ STATUS=${PIPESTATUS[0]}
 if [ "${REGRESS:-1}" != "0" ]; then
   python3 tools/regress.py 2>&1 | tee shots/regress.log || true
 fi
+adb logcat -d -s MushafMotion:D > shots/motion.txt 2>/dev/null || true
 adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
 exit "$STATUS"
