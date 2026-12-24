@@ -844,7 +844,10 @@ internal fun SurahPickerWindow(
                                                 Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                                     // الاسم بخط أسماء السور نفسه (نفس خط الزخرفة ف الصفحة). هاد الخط
                                                     // كيرسم «سُورَةُ» براسو، فكنمرر غير الاسم بلا «سورة».
-                                                    Text(MushafPageView.surahNumberGlyph(number), color = pal.gold, fontSize = 21.sp, lineHeight = 26.sp,
+                                                    // نفس قاعدة الصفحة: حجم الاسم نسبة من عرض الشاشة (6.46%).
+                                                    val namePx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * (37.2f / 576f)
+                                                    val nameSp = with(LocalDensity.current) { namePx.toSp() }
+                                                    Text(MushafPageView.surahNumberGlyph(number), color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
                                                         fontFamily = surahNameFamily(), textAlign = TextAlign.Center,
                                                         // الكلمة «سورة» كترسمها الخط، فالنص ما فيهاش؛ الوصف كيبقى كامل
                                                         // باش قارئ الشاشة و أدوات الفحص يلقاو «سورة كذا».

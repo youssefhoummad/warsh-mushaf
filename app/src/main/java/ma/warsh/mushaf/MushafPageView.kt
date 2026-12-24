@@ -315,7 +315,9 @@ class MushafPageView @JvmOverloads constructor(
                 val pad = w * PAD_RATIO
                 val maxNameW = panelW - 2f * pad
                 val maxNameH = bandH - 2f * pad
-                var nameSize = bandH * NAME_START_RATIO
+                // حجم الاسم نسبة من عرض الصفحة، ماشي من علو السطر: 37.2 بكسل ف عرض 576
+                // = 6.46% من العرض. الشريط وحدو كيبقى نسبة من السطر.
+                var nameSize = w * NAME_WIDTH_RATIO
                 val tb = android.graphics.Rect()
                 namePaint.textSize = nameSize
                 namePaint.getTextBounds(label, 0, label.length, tb)
@@ -408,6 +410,8 @@ class MushafPageView @JvmOverloads constructor(
         const val ROW_RATIO = 72f / 576f
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
         const val NAME_START_RATIO = 0.55f
+        // حجم الاسم = 6.46% من عرض الصفحة (37.2 ف 576).
+        const val NAME_WIDTH_RATIO = 37.2f / 576f
         // هامش الاسم داخل الحقل: 2 بكسل ف صفحة عرضها 576، نسبة من العرض.
         const val PAD_RATIO = 2f / 576f
 
