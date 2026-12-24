@@ -757,7 +757,9 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
         if (w <= 0 || h <= 0) return@LaunchedEffect
         // تلات صفحات، و الرسم بالترتيب: الجار اللي ف اتجاه آخر حركة أولا (هو اللي غالبا غادي
         // يطلب من بعد)، من بعد الآخر. باش ما يكونش الجار ناقص فاش كتبدا السحبة.
-        val order = if (lastDir < 0) intArrayOf(cur - 1, cur + 1) else intArrayOf(cur + 1, cur - 1)
+        // الصفحة الحالية حتى هي كتترسم: ملي الـpager كيقلب currentPage ف وسط السحبة،
+        // الصفحة اللي كنا فيها كتولي هي الجار المطلوب — و إلا كانت ف الكاش، ما كايناش miss.
+        val order = if (lastDir < 0) intArrayOf(cur, cur - 1, cur + 1) else intArrayOf(cur, cur + 1, cur - 1)
         for (i in order) {
             if (i !in pages.indices) continue
             if (cache.containsKey(i)) continue
@@ -767,7 +769,7 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
             }
             cache[i] = bmp.asImageBitmap()
             android.util.Log.d("MushafMotion", "render idx=$i page=${pd.number} " +
-                "size=${bmp.width}x${bmp.height} ink=${inkCount(bmp, pal.bg.toArgb())}")
+                "size=${bmp.width}x${bmp.height} ink=${inkCount(bmp)}")
         }
         val keep = setOf(cur - 1, cur, cur + 1)
         cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
@@ -876,7 +878,9 @@ private fun headerNamesFor(pd: PageData, surahs: List<SurahInfo>): Array<String>
     headersOnPage(pd, surahs).map { it.second }.toTypedArray()
 
 /** عدد البكسلات اللي ماشي بلون الورق، ف عينة: باش نعرفو واش الصورة المحفوظة فيها نص و لا خاوية. */
-private fun inkCount(bmp: Bitmap, bg: Int): Int {
+private fun inkCount(bmp: Bitmap): Int {
+    // لون الورق كيتقرا من الركن (دائما خلفية)، حيت الصورة RGB_565 فما كيتقارنش مع ARGB.
+    val bg = bmp.getPixel(0, 0)
     var n = 0
     var y = 0
     while (y < bmp.height) {
