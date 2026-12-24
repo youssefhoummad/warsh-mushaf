@@ -42,6 +42,11 @@ def build_pages(pages, surahs):
         inserted[pg] = idxs[:count]
         for k in range(count - 1, -1, -1):
             lines.insert(idxs[k], TITLE_MARK + names[k])
+        # سورة كتبدا ف الصفحة بلا بسملة (التوبة): ما كاينش سطر بسملة نمطابقو بيه،
+        # و كتكون أول حاجة ف الصفحة، فالعنوان كيتزاد ف أولها.
+        if len(names) > count:
+            lines.insert(0, TITLE_MARK + names[count])
+            inserted[pg] = [0] + inserted[pg]
         out.append({'p': pg, 'l': lines})
     return out, inserted
 

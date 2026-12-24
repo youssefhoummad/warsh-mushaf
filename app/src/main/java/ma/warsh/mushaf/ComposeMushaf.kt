@@ -815,7 +815,7 @@ private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Flo
     val lineOf = ArrayList<Int>(pd.lines.size)
     for ((i, ln) in pd.lines.withIndex()) {
         if (ln.startsWith(MushafPageView.TITLE_MARK)) {
-            kind.add(MushafPageView.ROW_TITLE); lineOf.add(-1)
+            kind.add(MushafPageView.ROW_TITLE); lineOf.add(i)
         } else {
             kind.add(if (ln == MushafPageView.BASMALA) MushafPageView.ROW_BASMALA else MushafPageView.ROW_TEXT)
             lineOf.add(i)
@@ -827,17 +827,15 @@ private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Flo
     val bandLeft = w * MushafPageView.BAND_INSET_FRAC
     val bandRight = w - w * MushafPageView.BAND_INSET_FRAC
     if (x < bandLeft || x > bandRight) return 0
-    val entries = headerEntries(pd, surahs)
+    val onPage = surahs.filter { it.page == pd.number }
     for (r in kind.indices) {
         if (kind[r] != MushafPageView.ROW_TITLE) continue
         val cy = blockTop + r * rowH + rowH / 2f
         if (y < cy - bandH / 2f || y > cy + bandH / 2f) continue
-        // السورة هي اللي بعد سطر العنوان: أول سطر بسملة من بعدو.
-        var k = r + 1
-        while (k < kind.size && kind[k] != MushafPageView.ROW_BASMALA) k++
-        if (k >= kind.size) return 0
-        val line = lineOf[k]
-        return entries.firstOrNull { it.first == line }?.second?.number ?: 0
+        // الاسم مكتوب ف سطر العنوان نفسه، فكنطابقو بيه. هكذا كيخدم حتى ف التوبة
+        // اللي ما عندهاش سطر بسملة تحت العنوان.
+        val label = pd.lines.getOrNull(lineOf[r])?.removePrefix(MushafPageView.TITLE_MARK) ?: return 0
+        return onPage.firstOrNull { MushafPageView.nameFontText(it.name) == label }?.number ?: 0
     }
     return 0
 }
