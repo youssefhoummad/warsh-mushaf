@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Bitmap
 import android.view.View
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -45,7 +44,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,10 +60,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -409,7 +404,11 @@ fun ComposeMushaf(
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                    // صفحة الجار كتبنى و كتترسم قبل السحبة: الـpager كيركب اللي حداها و كيقيسها
+                    // و كيرسمها، فملي كتبدا السحبة كتكون صفحة حقيقية مرسومة بنفس الرسم ديال الصفحة
+                    // الحية — بلا صور محفوظة و بلا تركيب.
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(),
+                        beyondViewportPageCount = 1) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -448,12 +447,6 @@ fun ComposeMushaf(
                         )
                     }
                     }
-                    // صفحة الجار فوق الصفحة الحية، مقصوصة على البلاصة اللي خلاها الحي:
-                    // هي اللي كتبان فالسحبة، ماشي الـView ديال الصفحة اللي كتدخل. هكذا الصفحة
-                    // اللي كتدخل ما كتبانش خاوية، و الصفحة اللي كتخرج ما كتتغطاش (البلاصة اللي
-                    // كتغطي هي غير اللي خلاها هو).
-                    PageMotionLayer(pagerState, pages, pal, surahs)
-
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
                     if (searchOpen) {
                         SearchSheet(
@@ -734,98 +727,6 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * صفحة تانية مركبة حداها، والبلاصة الخاوية كتلقى فيها صفحة الجار من أول إطار.
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
-@Composable
-private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
-    val context = LocalContext.current
-    var area by remember { mutableStateOf(IntSize.Zero) }
-    // كاش بمفتاح **فهرس** الصفحة ف اللائحة (0-based) — نفس المفتاح اللي كيتقرا بيه ف الرسم.
-    // قبل كان كيتخزن برقم الصفحة (1-based) و كيتقرا بالفهرس، فكان الجار كيتلقى صفحة أخرى
-    // و ف اتجاه واحد ما كانش يلقى حتى حاجة → البلاصة كتبان خاوية.
-    val cache = remember(area, pal) { mutableStateMapOf<Int, ImageBitmap>() }
-    val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
-    val frac = pagerState.currentPageOffsetFraction
-    val cur = pagerState.currentPage
-    var lastDir by remember { mutableStateOf(-1) }
-    var prevCur by remember { mutableStateOf(cur) }
-    LaunchedEffect(cur) {
-        if (cur != prevCur) { lastDir = if (cur < prevCur) -1 else 1; prevCur = cur }
-    }
-
-    LaunchedEffect(cur, area, pal, pages.size) {
-        val w = area.width
-        val h = area.height
-        if (w <= 0 || h <= 0) return@LaunchedEffect
-        // تلات صفحات، و الرسم بالترتيب: الجار اللي ف اتجاه آخر حركة أولا (هو اللي غالبا غادي
-        // يطلب من بعد)، من بعد الآخر. باش ما يكونش الجار ناقص فاش كتبدا السحبة.
-        // الصفحة الحالية حتى هي كتترسم: ملي الـpager كيقلب currentPage ف وسط السحبة،
-        // الصفحة اللي كنا فيها كتولي هي الجار المطلوب — و إلا كانت ف الكاش، ما كايناش miss.
-        val order = if (lastDir < 0) intArrayOf(cur, cur - 1, cur + 1) else intArrayOf(cur, cur + 1, cur - 1)
-        for (i in order) {
-            if (i !in pages.indices) continue
-            if (cache.containsKey(i)) continue
-            val pd = pages[i]
-            val bmp = withContext(Dispatchers.IO) {
-                renderPageBitmap(context, pd, w, h, pal, surahs, titleNumbers)
-            }
-            cache[i] = bmp.asImageBitmap()
-            android.util.Log.d("MushafMotion", "render idx=$i page=${pd.number} " +
-                "size=${bmp.width}x${bmp.height} ink=${inkCount(bmp)}")
-        }
-        val keep = setOf(cur - 1, cur, cur + 1)
-        cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
-    }
-
-    Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
-        val w = size.width
-        val h = size.height
-        // فـ RTL: اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
-        val shift = frac * w
-        if (shift < -1f) {
-            val bandLeft = w + shift
-            logMotion("right", cur, frac, cache[cur - 1] != null)
-            cache[cur - 1]?.let { bmp ->
-                clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
-                }
-            }
-        } else if (shift > 1f) {
-            // ف RTL الصفحة اللي كتدخل كتجي من اليمين ف الجوج اتجاهات: بداية الشريط هي shift
-            // (ماشي shift - w، و ماشي [0..shift] — هادوك كانو كيرسمو فوق الصفحة الحية).
-            logMotion("left", cur, frac, cache[cur + 1] != null)
-            cache[cur + 1]?.let { bmp ->
-                clipRect(left = shift, top = 0f, right = w, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
-                }
-            }
-        }
-    }
-}
-
-/** نفس مسار الرسم ديال الصفحة الظاهرة، ولكن فـ bitmap بالقياس اللي غادي ياخدو بلاصتها. */
-private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette,
-                             surahs: List<SurahInfo>, titleNumbers: Map<String, Int>): Bitmap {
-    val v = MushafPageView(context)
-    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-    // نفس الزخرفة ديال الصفحة الحقيقية: بلاها الصفحة اللي كتدخل فالسحبة كتبان بلا عنوان.
-    v.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
-    v.setTitleNumbers(titleNumbers)
-    v.setPage(
-        pd.number,
-        pd.lines,
-        pd.centeredLineIndices,
-        MushafRepository.pageTypeface(context, pd.number),
-        MushafRepository.basmalaTypeface(context, pd.number),
-    )
-    v.measure(
-        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
-    )
-    v.layout(0, 0, w, h)
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
-    v.draw(android.graphics.Canvas(bmp))
-    return bmp
-}
-
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
 private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
     val starts = surahs.filter { it.page == pd.number }
@@ -878,30 +779,3 @@ private fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
 
 private fun headerNamesFor(pd: PageData, surahs: List<SurahInfo>): Array<String> =
     headersOnPage(pd, surahs).map { it.second }.toTypedArray()
-
-/** عدد البكسلات اللي ماشي بلون الورق، ف عينة: باش نعرفو واش الصورة المحفوظة فيها نص و لا خاوية. */
-private fun inkCount(bmp: Bitmap): Int {
-    // لون الورق كيتقرا من الركن (دائما خلفية)، حيت الصورة RGB_565 فما كيتقارنش مع ARGB.
-    val bg = bmp.getPixel(0, 0)
-    var n = 0
-    var y = 0
-    while (y < bmp.height) {
-        var x = 0
-        while (x < bmp.width) {
-            if (bmp.getPixel(x, y) != bg) n++
-            x += 8
-        }
-        y += 8
-    }
-    return n
-}
-
-/** سطر لوغ واحد كل 200 مللي ثانية: واش الصورة ديال الجار كانت ف الكاش فاش الطبقة بغات ترسمها. */
-private var lastMotionLog = 0L
-private fun logMotion(side: String, cur: Int, frac: Float, hit: Boolean) {
-    val now = android.os.SystemClock.uptimeMillis()
-    if (now - lastMotionLog < 200) return
-    lastMotionLog = now
-    android.util.Log.d("MushafMotion", "%s cur=%d frac=%.3f key=%d %s".format(
-        side, cur, frac, if (side == "right") cur - 1 else cur + 1, if (hit) "hit" else "miss"))
-}
