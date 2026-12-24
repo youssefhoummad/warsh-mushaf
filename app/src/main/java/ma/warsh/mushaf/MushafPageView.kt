@@ -56,6 +56,8 @@ class MushafPageView @JvmOverloads constructor(
     // الفوقاني ديال الصفحة اللي كتبدا فيها السورة. الأسطر و القياسات و الخط ما كيتحركش والو.
     private var headerLines: IntArray = IntArray(0)
     private var headerNames: Array<String> = emptyArray()
+    // اسم السورة (كما كيرسمه الخط) → رقمها، باش نرسمو الرقم اللي الخط كيطلبُ.
+    private var titleNumbers: Map<String, Int> = emptyMap()
     private var banner: android.graphics.Bitmap? = null
     private var bannerField: Int = 0
     private var bannerInk: Int = 0xFF2A2118.toInt()
@@ -123,6 +125,12 @@ class MushafPageView @JvmOverloads constructor(
     /**
      * بدايات السور ف هاد الصفحة: رقم السطر (سطر البسملة) و اسم السورة، بالترتيب.
      */
+    fun setTitleNumbers(map: Map<String, Int>) {
+        if (titleNumbers == map) return
+        titleNumbers = map
+        invalidate()
+    }
+
     fun setSurahHeaders(lines: IntArray, names: Array<String>) {
         if (headerLines.contentEquals(lines) && headerNames.contentEquals(names)) return
         headerLines = lines
@@ -297,7 +305,10 @@ class MushafPageView @JvmOverloads constructor(
                 namePaint.color = bannerInk
                 namePaint.typeface = surahNameTypeface()
                 // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم.
-                val label = rowLabel[r]
+                // الخط كيطلب رقم السورة (ثلاثة أرقام هندية) ماشي إملاء الاسم؛ هكذا كل
+                // الـ114 كيطلعو مزخرفين، و منها آل عمران اللي كانت كترجع للخط العادي.
+                val name = rowLabel[r]
+                val label = titleNumbers[name]?.let { surahNumberGlyph(it) } ?: name
                 // الاسم كيتصغّر حتى يدخل ف الحقل الفاتح كامل، بهامش 2dp من كل جهة.
                 // الهامش 2 بكسل ف صفحة عرضها 576، نسبة من عرض الصفحة: كيكبر مع الشاشة
                 // بحال باقي الهندسة، ماشي 2dp ثابتة.
@@ -456,6 +467,18 @@ class MushafPageView @JvmOverloads constructor(
                 if (c in 0x064B..0x065F || c == 0x0670 || c == 0x0653 || c == 0x0654 || c == 0x0655) continue
                 sb.append(ch)
             }
+            return sb.toString()
+        }
+
+        /**
+         * الاسم كما كيرسمه خط أسماء السور: الخط كيطلب رقم السورة بثلاثة أرقام هندية
+         * (٠٠١ … ١١٤) و كيبدلهم كاملين برسمة الاسم المزخرفة، «سُورَةُ» داخلة فيها.
+         * هكذا كل الـ114 كيطلعو مزخرفين، بلا ما نعوّل على إملاء الاسم.
+         */
+        fun surahNumberGlyph(n: Int): String {
+            val d = n.coerceIn(0, 999).toString().padStart(3, '0')
+            val sb = StringBuilder(3)
+            for (c in d) sb.append(if (c in '0'..'9') (0x0660 + (c - '0')).toChar() else c)
             return sb.toString()
         }
 

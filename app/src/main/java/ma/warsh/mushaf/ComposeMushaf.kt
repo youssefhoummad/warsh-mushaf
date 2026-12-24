@@ -191,6 +191,10 @@ fun ComposeMushaf(
     }
     // موضوعات السورة، و شرح كلمة من نافذة النظرة.
     var themesFor by remember { mutableIntStateOf(0) }
+    // اسم السورة كما كيرسمه الخط → رقمها (خط الأسماء كيرسم بالرقم).
+    val surahTitleNumbers = remember(surahs) {
+        surahs.associate { MushafPageView.nameFontText(it.name) to it.number }
+    }
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
     val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
@@ -411,6 +415,8 @@ fun ComposeMushaf(
                                 view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
                                 // كل بداية سورة ف الصفحة كتاخد زخرفتها (سطر البسملة هو موضع البداية).
                                 view.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
+                                // خط الأسماء كيرسم بالرقم: كنعطيوه اسم السورة → رقمها.
+                                view.setTitleNumbers(surahTitleNumbers)
                                 view.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
                                 val m = markNow
                                 if (m != null && m[0] == pd.number) view.setMark(m[1], m[2], m[3], m[4]) else view.clearMark()
