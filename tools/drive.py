@@ -695,6 +695,9 @@ def s_banner_pages():
     if not open_surah("سورة البَقَرَة"):
         raise RuntimeError("al-Baqara row not found")
     shot("53-banner-page2")
+    # التوبة: صفحة فيها اسم السورة بلا سطر بسملة (187).
+    if open_surah("سورة التَّوْبَة"):
+        shot("53b-banner-page187")
     if not open_surah("سورة النَّاس"):
         raise RuntimeError("an-Nas row not found")
     shot("54-banner-page604")

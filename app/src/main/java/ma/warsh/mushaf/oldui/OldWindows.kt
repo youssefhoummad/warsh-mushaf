@@ -845,7 +845,10 @@ internal fun SurahPickerWindow(
                                                     // الاسم بخط أسماء السور نفسه (نفس خط الزخرفة ف الصفحة). هاد الخط
                                                     // كيرسم «سُورَةُ» براسو، فكنمرر غير الاسم بلا «سورة».
                                                     Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = 21.sp, lineHeight = 26.sp,
-                                                        fontFamily = surahNameFamily(), textAlign = TextAlign.Center)
+                                                        fontFamily = surahNameFamily(), textAlign = TextAlign.Center,
+                                                        // الكلمة «سورة» كترسمها الخط، فالنص ما فيهاش؛ الوصف كيبقى كامل
+                                                        // باش قارئ الشاشة و أدوات الفحص يلقاو «سورة كذا».
+                                                        modifier = Modifier.semantics { contentDescription = "سورة $name" })
                                                 }
                                                 Surface(shape = RoundedCornerShape(10.dp), color = pal.surahBadge) {
                                                     Text(if (number in MadaniSurahs) "مدنية" else "مكية", color = pal.onSurahBadge, fontSize = 13.sp,
