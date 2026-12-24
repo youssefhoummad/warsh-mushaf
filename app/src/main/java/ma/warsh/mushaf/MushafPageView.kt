@@ -204,35 +204,42 @@ class MushafPageView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** الزخرفة نفسها، و لكن كل بكسل فاتح ولّى شفاف (بلا تبديل لون الذهب). */
-    private fun keyedBanner(src: Bitmap): Bitmap {
-        bannerKeyed?.let { if (it.width == src.width && it.height == src.height) return it }
+    /**
+     * الزخرفة للوضع الداكن: الحقل المسطح (الكريمي 200,190,155 و الفاتح 239,239,239) كيتبدل
+     * بلون خلفية الصفحة، و الذهب و الوردات و الدوائر الفاتحة كيبقاو بألوانهم. ما كنقلبوش
+     * و ما كنبدلوش لون الذهب؛ كنبدلو غير الحقل.
+     */
+    private var artBg: Int = 0
+    private var bannerDark: Bitmap? = null
+
+    private fun darkArt(src: Bitmap, bg: Int): Bitmap {
+        bannerDark?.let { if (artBg == bg && it.width == src.width && it.height == src.height) return it }
         val wpx = src.width
         val hpx = src.height
         val px = IntArray(wpx * hpx)
         src.getPixels(px, 0, wpx, 0, 0, wpx, hpx)
-        // الحقل المسطح ديال الصورة هو اللي كيتشال، ماشي كل لون فاتح: الدوائر و الوردات
-        // الفاتحة داخل الزخرفة كتبقى، و الذهب ما كيتبدلش لونو.
-        val fr = android.graphics.Color.red(bannerField)
-        val fg = android.graphics.Color.green(bannerField)
-        val fb = android.graphics.Color.blue(bannerField)
-        for (i in px.indices) {
-            val c = px[i]
-            val d = maxOf(
-                kotlin.math.abs(android.graphics.Color.red(c) - fr),
-                kotlin.math.abs(android.graphics.Color.green(c) - fg),
-                kotlin.math.abs(android.graphics.Color.blue(c) - fb),
-            )
-            val a = when {
-                d <= 10 -> 0
-                d >= 26 -> 255
-                else -> (((d - 10) / 16f) * 255f).toInt().coerceIn(0, 255)
+        val br = android.graphics.Color.red(bg)
+        val bgc = android.graphics.Color.green(bg)
+        val bb = android.graphics.Color.blue(bg)
+        val split = (wpx * BANNER_PANEL_SRC).toInt()
+        for (y in 0 until hpx) {
+            for (x in split until wpx) {
+                val i = y * wpx + x
+                val c = px[i]
+                val r = android.graphics.Color.red(c)
+                val g = android.graphics.Color.green(c)
+                val b = android.graphics.Color.blue(c)
+                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                // الحقل: فاتح و فيه صفرة (الكريمي)، أو الرمادي الفاتح الموحد.
+                val cream = lum >= 150f && (r - b) >= 25
+                val pale = kotlin.math.abs(r - 239) <= 6 && kotlin.math.abs(g - 239) <= 6 && kotlin.math.abs(b - 239) <= 6
+                if (cream || pale) px[i] = (0xFF shl 24) or (br shl 16) or (bgc shl 8) or bb
             }
-            px[i] = (a shl 24) or (c and 0x00FFFFFF)
         }
         val out = Bitmap.createBitmap(wpx, hpx, Bitmap.Config.ARGB_8888)
         out.setPixels(px, 0, wpx, 0, 0, wpx, hpx)
-        bannerKeyed = out
+        bannerDark = out
+        artBg = bg
         return out
     }
 
@@ -336,7 +343,7 @@ class MushafPageView @JvmOverloads constructor(
                 val panelRight = bandRight - endW
                 canvas.drawRect(bandLeft, bandTop, bandRight, bandTop + bandH, bandPaint)
                 // الحقل الفاتح: الجزء الأملس من الزخرفة، ممدود على 50% من العرض.
-                val art = if (darkPage) keyedBanner(bmp) else bmp
+                val art = if (darkPage) darkArt(bmp, bgColor) else bmp
                 val split = (bmp.width * BANNER_PANEL_SRC).toInt()
                 val panelSrc = android.graphics.Rect(0, 0, split, bmp.height)
                 val ornSrc = android.graphics.Rect(split, 0, bmp.width, bmp.height)

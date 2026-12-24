@@ -847,7 +847,11 @@ internal fun SurahPickerWindow(
                                                     // نفس قاعدة الصفحة: حجم الاسم نسبة من عرض الشاشة (6.46%).
                                                     val namePx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * (37.2f / 576f)
                                                     val nameSp = with(LocalDensity.current) { namePx.toSp() }
-                                                    Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
+                                                    // تجربة مؤقتة: أشكال مختلفة لآل عمران ف السطور 1..8، باش نشوفو
+                                                    // واش الخط كيرسمها ف الجهاز. كتتحيد من بعد التجربة.
+                                                    val probe = listOf("٠٣", "03", "3", "003", "آلعمران", "ال عمران", "آلـعمران", "آل\u200Cعمران")
+                                                    val rowText = if (number in 1..probe.size) probe[number - 1] else MushafPageView.nameFontText(name)
+                                                    Text(rowText, color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
                                                         fontFamily = surahNameFamily(), textAlign = TextAlign.Center,
                                                         // الكلمة «سورة» كترسمها الخط، فالنص ما فيهاش؛ الوصف كيبقى كامل
                                                         // باش قارئ الشاشة و أدوات الفحص يلقاو «سورة كذا».
