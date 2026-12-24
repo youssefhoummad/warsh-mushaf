@@ -750,7 +750,9 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
-        for (i in intArrayOf(cur - 1, cur + 1)) {
+        // خمس صفحات: الجارين، و زيد جوج، حيت الـpager كيبدل currentPage ف وسط السحبة،
+        // فملي كيبدل كيبقى الجار الجديد واجد بلا ما يستنى رسم جديد.
+        for (i in intArrayOf(cur - 2, cur - 1, cur + 1, cur + 2)) {
             if (i !in pages.indices) continue
             if (cache.containsKey(i)) continue
             val pd = pages[i]
@@ -759,7 +761,7 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
             }
             cache[i] = bmp.asImageBitmap()
         }
-        val keep = setOf(cur - 1, cur, cur + 1)
+        val keep = setOf(cur - 2, cur - 1, cur, cur + 1, cur + 2)
         cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
     }
 
