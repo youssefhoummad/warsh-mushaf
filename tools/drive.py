@@ -681,6 +681,10 @@ def open_surah(label, max_swipes=45):
         raise RuntimeError("surah tab not found")
     time.sleep(1.2)
     w, h = screen()
+    # القائمة كتحل على الصفحة الحالية، و غالبا على اللخر: نطلعو للأول بسرعة قبل ما نقلبو.
+    for _ in range(6):
+        swipe(w // 2, int(h * 0.35), w // 2, int(h * 0.85), 120)
+        time.sleep(0.25)
     # القائمة كتحل على الصفحة الحالية: مرة خاصنا نهبطو و مرة نطلعو.
     for step in (1, -1):
         for _ in range(max_swipes):
