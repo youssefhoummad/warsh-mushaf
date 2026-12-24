@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -201,6 +202,11 @@ fun ComposeMushaf(
     }
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
+    // صفحة كاملة مرسومة فـ bitmap (نص + شريط السورة + بسملة)، كتبنى ملي كتستقر الصفحة،
+    // و كتترسم هي وحدها فاش كتتحرك الصفحة. هكذا ما كايناش صفحة خاوية و لا وميض:
+    // الطبقة الحية ما كتكونش ف الرسم أصلا و الصفحة كتتحرك.
+    var motionArea by remember { mutableStateOf(IntSize.Zero) }
+    val pageBitmaps = remember(motionArea, pal) { mutableStateMapOf<Int, ImageBitmap>() }
     val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
     var glossFor by remember { mutableStateOf<Triple<Ayah, Int, String>?>(null) }
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
@@ -407,11 +413,24 @@ fun ComposeMushaf(
                         }
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
-                        .padding(top = Dp(48f))) {
-                    // صفحة الجار مرسومة فـ bitmap تحت الـ pager: كتسد البلاصة الخاوية اللي كتخلاها
-                    // الصفحة الظاهرة فالسحبة، و الصفحة الحية فوقها فما كتتغطاش حتى هي.
-                    NeighbourBackdrop(pagerState, pages, pal, surahs)
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                        .padding(top = Dp(48f))
+                        .onSizeChanged { motionArea = it }) {
+                    // فاش كتتحرك الصفحة (سحب أو حركة الاستقرار)، الرسم كيولي غير من الصور المحفوظة:
+                    // الصفحة الحالية و اللي كتدخل. الصفحة الحية كتتخبى ف ديك اللحظة، فما كايناش
+                    // فرصة باش تبان خاوية، و ملي كتوقف الحركة كترجع الصفحة الحية بلا ما يبان التبديل.
+                    val curPage = pagerState.currentPage
+                    val pageFrac = pagerState.currentPageOffsetFraction
+                    val moving = pagerState.isScrollInProgress || kotlin.math.abs(pageFrac) > 0.001f
+                    val incomingPage = if (pageFrac < 0f) curPage - 1 else if (pageFrac > 0f) curPage + 1 else curPage
+                    val incomingReady = incomingPage < 1 || incomingPage > pages.size ||
+                        pageBitmaps.containsKey(incomingPage)
+                    val drawBitmaps = moving && pageBitmaps.containsKey(curPage) && incomingReady
+                    PageMotionLayer(pagerState, pages, pal, surahs, pageBitmaps, drawBitmaps)
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer { alpha = if (drawBitmaps) 0f else 1f },
+                    ) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -732,12 +751,11 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
 @Composable
-private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
+private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: Palette,
+                            surahs: List<SurahInfo>, cache: MutableMap<Int, ImageBitmap>,
+                            drawBitmaps: Boolean) {
     val context = LocalContext.current
     var area by remember { mutableStateOf(IntSize.Zero) }
-    // كاش بمفتاح رقم الصفحة: صفحة الجار كتبنى مرة واحدة و كتبقى، فالرجوع ليها ما كيستناش شي حاجة.
-    // و المفتاح برقم الصفحة كيمنع بلي الصورة القديمة (صفحة أخرى) تبان فبلاصة الصفحة الجديدة.
-    val cache = remember(area, pal) { mutableStateMapOf<Int, ImageBitmap>() }
     val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
     val frac = pagerState.currentPageOffsetFraction
     val cur = pagerState.currentPage
@@ -746,7 +764,8 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
-        for (p in intArrayOf(cur - 1, cur + 1)) {
+        // الصفحة اللي على الشاشة أولا، من بعد اللي حداها: هي اللي كتحتاجها السحبة الجاية.
+        for (p in intArrayOf(cur, cur - 1, cur + 1)) {
             if (p < 1 || p > pages.size) continue
             if (cache.containsKey(p)) continue
             val pd = pages[p - 1]
@@ -765,17 +784,25 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         val h = size.height
         // فـ RTL: اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
         val shift = frac * w
-        if (shift < -1f) {
-            val bandLeft = w + shift
-            cache[cur - 1]?.let { bmp ->
-                clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
+        if (drawBitmaps) {
+            // الصفحة الحالية، و الصفحتين اللي حداها، كلهم من الصور المحفوظة.
+            cache[cur]?.let { bmp -> drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0)) }
+            cache[cur - 1]?.let { bmp -> drawImage(bmp, dstOffset = IntOffset((w + shift).roundToInt(), 0)) }
+            cache[cur + 1]?.let { bmp -> drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0)) }
+        } else {
+            // الصفحة الحية مرسومة، و كنغطيو غير البلاصة الخاوية.
+            if (shift < -1f) {
+                val bandLeft = w + shift
+                cache[cur - 1]?.let { bmp ->
+                    clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
+                        drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
+                    }
                 }
-            }
-        } else if (shift > 1f) {
-            cache[cur + 1]?.let { bmp ->
-                clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
+            } else if (shift > 1f) {
+                cache[cur + 1]?.let { bmp ->
+                    clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
+                        drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
+                    }
                 }
             }
         }
