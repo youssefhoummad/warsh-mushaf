@@ -789,10 +789,12 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
                 }
             }
         } else if (shift > 1f) {
+            // ف RTL الصفحة اللي كتدخل كتجي من اليمين ف الجوج اتجاهات: بداية الشريط هي shift
+            // (ماشي shift - w، و ماشي [0..shift] — هادوك كانو كيرسمو فوق الصفحة الحية).
             logMotion("left", cur, frac, cache[cur + 1] != null)
             cache[cur + 1]?.let { bmp ->
-                clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
+                clipRect(left = shift, top = 0f, right = w, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
                 }
             }
         }
