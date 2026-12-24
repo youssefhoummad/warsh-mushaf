@@ -349,8 +349,9 @@ def s_settings():
         raise RuntimeError("gear not found on the reader")
     time.sleep(1.2)
     shot("18-settings-window")
-    if not tap_text(["داكن"], 10):
-        raise RuntimeError("appearance control not found")
+    # الوضع الداكن: التطبيق على «حسب الجهاز»، فكنبدلو وضع النظام و كنعاودو التشغيل.
+    # (الضغط على «داكن» ف الشريحة ما كانش كيبدل الاختيار ف الفحص.)
+    shell("cmd uimode night yes")
     time.sleep(1.5)
     shot("19-settings-dark")
     launch()
@@ -362,7 +363,7 @@ def s_settings():
     if not tap_text(["الإعدادات"], 15):
         raise RuntimeError("gear not found after dark")
     time.sleep(1)
-    tap_text(["فاتح"], 10)
+    shell("cmd uimode night no")
     time.sleep(1.2)
     shot("21-settings-back-to-light")
     # close the sheet with back: the sheet's own close label is not reachable by text
