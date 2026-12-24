@@ -52,9 +52,13 @@ android {
         }
         // نسخة تجربة مستقلة: applicationId مختلف باش تتركب حدا النسخة العادية بلا ما تمسها،
         // و موقعة بمفتاح الـ debug ديال أندرويد.
+        // اللاحقة كتتطبق غير ملي كنبنيها بيدينا بـ -PseparateDebug؛ بلاها (و هادا اللي كيديرو
+        // الـ CI) الـ applicationId كيبقى ma.warsh.mushaf باش المحاكي يلقى التطبيق.
         debug {
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            if (project.hasProperty("separateDebug")) {
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-debug"
+            }
         }
     }
     compileOptions {
