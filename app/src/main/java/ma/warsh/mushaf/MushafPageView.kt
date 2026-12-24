@@ -512,7 +512,14 @@ class MushafPageView @JvmOverloads constructor(
          * الاسم كيفما كيرسمه خط أسماء السور: بلا حركات، و خمسة أسماء مصححين باش يطلعو
          * مزخرفين. هاد الخط كيرسم «سُورَةُ» براسو، فكتمرر غير الاسم.
          */
-        fun nameFontText(n: String): String = when (val b = stripMarks(n)) {
+        /**
+         * أسماء ما كتخدمش بالحروف ف الخط، و عندها مفتاح خاص كيرسمها مزخرفة.
+         * آل عمران: قاعدتها بالحروف مبنية على أشكال موضعية ما كيطابقهاش تشكيل أندرويد،
+         * و لكن الرقم باللاتينية («3») كيشعل نفس الرسمة المزخرفة — مجرّب على الجهاز.
+         */
+        private val NAME_GLYPH_OVERRIDE = mapOf("آل عمران" to "3")
+
+        fun nameFontText(n: String): String = NAME_GLYPH_OVERRIDE[stripMarks(n)] ?: when (val b = stripMarks(n)) {
             "سبإ" -> "سبأ"
             "الشوري" -> "الشورى"
             "النبإ" -> "النبأ"
