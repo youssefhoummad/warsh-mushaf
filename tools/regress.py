@@ -16,6 +16,44 @@ import drive as D  # noqa: E402  (the walk's own adb helpers)
 
 LOG = os.path.join(D.SHOTS, "regress.txt")
 lines = []
+# بوابة: كل اتجاه ف السحب خاصو يبين الصفحة اللي كتدخل مرسومة. إلا خابت، الفحص كيفشل.
+GATE_FAIL = []
+
+
+def ink_bounds(path):
+    """حدود الحبر ف صورة: (العرض, أول عمود فيه حبر, آخر عمود)."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
+    y0, y1 = int(h * 0.12), int(h * 0.84)
+    samples = sorted(px[x, y] for y in range(y0, y1, 9) for x in range(0, w, 9))
+    bg = samples[len(samples) // 2]
+    cols = [x for x in range(w) if sum(1 for y in range(y0, y1, 4) if abs(px[x, y] - bg) > 35) > 2]
+    if not cols:
+        return w, None, None
+    return w, cols[0], cols[-1]
+
+
+def mid_drag_gate(tag, mid_path, before_path):
+    """البلاصة اللي كتدخل خاصها تكون فيها حبر، و الصفحة خاصها تكون تحركات فعلا."""
+    name = tag or "forward"
+    same = open(mid_path, "rb").read() == open(before_path, "rb").read()
+    w, lo, hi = ink_bounds(mid_path)
+    blank_left = w if lo is None else lo
+    blank_right = w if hi is None else (w - 1 - hi)
+    limit = int(w * 0.10)
+    ok_ink = blank_left <= limit and blank_right <= limit
+    note("mid-drag gate %s: frame %d px, ink %s..%s, blank left %d, right %d, limit %d"
+         % (name, w, lo, hi, blank_left, blank_right, limit))
+    if same:
+        note("mid-drag gate %s: FAILED - the swipe did not move the page in this frame, so nothing was measured" % name)
+        GATE_FAIL.append(name)
+    elif not ok_ink:
+        note("mid-drag gate %s: FAILED - the entering slot is empty (blank strip wider than %d px)" % (name, limit))
+        GATE_FAIL.append(name)
+    else:
+        note("mid-drag gate %s: ok - the entering page carries ink mid-swipe" % name)
 
 
 def note(text):
@@ -124,10 +162,18 @@ def main():
         # سحبة حقيقية بطيئة (2.5 ثانية) ف الخلفية: الإصبع كيمشي بالتدريج، و حنا كنصورو
         # ف وسطها. هكذا الإطار كيبين الصفحة اللي كتدخل و هي كبيرة فالشاشة.
         # كتسحب حتال اللخر (باش الصفحة تقلب)، و التصوير كيوقع ف 1.2 ثانية = تقريبا 40% من الطريق.
-        D.shell("input swipe %d %d %d %d 2500 >/dev/null 2>&1 &" % (int(w * mid[0]), y, int(w * end), y))
-        time.sleep(1.2)
-        D.shot("r24%s-mid-drag-45" % tag)
-        note("mid-drag %s: screenshot taken in the middle of a real 2.5 s swipe" % (tag or "forward"))
+        D.shot("r23%s-before-drag" % tag)
+        D.shell("input swipe %d %d %d %d 3000 >/dev/null 2>&1 &" % (int(w * mid[0]), y, int(w * end), y))
+        time.sleep(1.5)
+        mid_name = "r24%s-mid-drag-45" % tag
+        D.shot(mid_name)
+        note("mid-drag %s: screenshot taken in the middle of a real 3 s swipe" % (tag or "forward"))
+        try:
+            mid_drag_gate(tag, os.path.join(D.SHOTS, mid_name + ".png"),
+                          os.path.join(D.SHOTS, "r23%s-before-drag.png" % tag))
+        except Exception as e:  # noqa: BLE001
+            note("mid-drag gate %s: FAILED - could not measure (%s)" % (tag or "forward", e))
+            GATE_FAIL.append(tag or "forward")
         time.sleep(0.4)
         D.shot("r09%s-mid-drag" % tag)
         time.sleep(2.2)
@@ -227,9 +273,11 @@ def main():
         time.sleep(1.5)
         D.shot("r19-page-1-after-settings")
 
+    if GATE_FAIL:
+        note("MID-DRAG GATE FAILED for: %s" % ", ".join(GATE_FAIL))
     with open(LOG, "w") as f:
         f.write("\n".join(lines) + "\n")
-    return 0
+    return 1 if GATE_FAIL else 0
 
 
 if __name__ == "__main__":
