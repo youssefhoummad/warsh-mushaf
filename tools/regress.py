@@ -124,8 +124,8 @@ def main():
         # سحبة حقيقية بطيئة (2.5 ثانية) ف الخلفية: الإصبع كيمشي بالتدريج، و حنا كنصورو
         # ف وسطها. هكذا الإطار كيبين الصفحة اللي كتدخل و هي كبيرة فالشاشة.
         # كتسحب حتال اللخر (باش الصفحة تقلب)، و التصوير كيوقع ف 1.2 ثانية = تقريبا 40% من الطريق.
-        D.shell("input swipe %d %d %d %d 3000 >/dev/null 2>&1 &" % (int(w * mid[0]), y, int(w * end), y))
-        time.sleep(1.5)
+        D.shell("input swipe %d %d %d %d 2500 >/dev/null 2>&1 &" % (int(w * mid[0]), y, int(w * end), y))
+        time.sleep(1.2)
         D.shot("r24%s-mid-drag-45" % tag)
         note("mid-drag %s: screenshot taken in the middle of a real 2.5 s swipe" % (tag or "forward"))
         time.sleep(0.4)

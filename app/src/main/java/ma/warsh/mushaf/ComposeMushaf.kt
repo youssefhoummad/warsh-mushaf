@@ -45,7 +45,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -410,11 +409,48 @@ fun ComposeMushaf(
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
-                    // الصفحات كتبنى ف ثلاث Views دائمين (اللي قبل، اللي كاينة، اللي من بعد) ف نفس
-                    // التركيب، مقاسين و مرسومين قبل ما تبدا السحبة. الـ pager كيبقى غير للحس و
-                    // للسحب — ما كيرسمش هو الصفحات، فما كايناش صفحة كتتركب ف أول السحبة و لا إطار خاوي.
-                    PageStrip(pagerState, pages, pal, surahs, markNow, surahTitleNumbers)
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { }
+                    // الصفحة الحالية كتبقى هي الصفحة الحية المرسومة (بالعلامات ديال البحث حتى هي)،
+                    // و كتبقى ظاهرة حتال كتخرج. الصورة المحفوظة كتستعمل غير للصفحة اللي كتدخل،
+                    // فكتلقى البلاصة ديالها مرسومة من أول إطار ديال السحبة.
+                    PageMotionLayer(pagerState, pages, pal, surahs)
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                        val pd = pages[index]
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            // الصفحة كتتعطى للـ View فاش كيتخلق، ماشي غير فـ update: هكذا أول إطار ديال
+                            // الصفحة اللي كتجي مع السحبة كيكون فيه النص، ماشي سطح خاوي.
+                            factory = { ctx ->
+                                MushafPageView(ctx).also { v ->
+                                    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                    v.setPage(
+                                        pd.number,
+                                        pd.lines,
+                                        pd.centeredLineIndices,
+                                        MushafRepository.pageTypeface(context, pd.number),
+                                        MushafRepository.basmalaTypeface(context, pd.number),
+                                    )
+                                }
+                            },
+                            update = { view ->
+                                // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
+                                view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+                                // كل بداية سورة ف الصفحة كتاخد زخرفتها (سطر البسملة هو موضع البداية).
+                                view.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
+                                // خط الأسماء كيرسم بالرقم: كنعطيوه اسم السورة → رقمها.
+                                view.setTitleNumbers(surahTitleNumbers)
+                                view.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
+                                val m = markNow
+                                if (m != null && m[0] == pd.number) view.setMark(m[1], m[2], m[3], m[4]) else view.clearMark()
+                                view.setPage(
+                                    pd.number,
+                                    pd.lines,
+                                    pd.centeredLineIndices,
+                                    MushafRepository.pageTypeface(context, pd.number),
+                                    MushafRepository.basmalaTypeface(context, pd.number),
+                                )
+                            },
+                        )
+                    }
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -698,51 +734,78 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
 @Composable
-private fun PageStrip(pagerState: PagerState, pages: List<PageData>, pal: Palette,
-                      surahs: List<SurahInfo>, mark: IntArray?,
-                      surahTitleNumbers: Map<String, Int>) {
+private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
     val context = LocalContext.current
-    var areaW by remember { mutableStateOf(0) }
-    val cur = pagerState.currentPage
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    // كاش بمفتاح رقم الصفحة: صفحة الجار كتبنى مرة و كتبقى، فالرجوع ليها ما كيستناش شي حاجة،
+    // و المفتاح برقم الصفحة كيمنع بلي صورة صفحة أخرى تبان فبلاصتها.
+    val cache = remember(area, pal) { mutableStateMapOf<Int, ImageBitmap>() }
+    val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
     val frac = pagerState.currentPageOffsetFraction
-    Box(Modifier.fillMaxSize().onSizeChanged { areaW = it.width }) {
-        if (areaW <= 0) return@Box
-        // فـ RTL: اللي قبل (index - 1) كيدخل من اليمين، و اللي من بعد (index + 1) من اليسار.
-        for (idx in intArrayOf(cur - 1, cur, cur + 1)) {
-            if (idx !in pages.indices) continue
-            val pd = pages[idx]
-            key(idx) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        translationX = (cur - idx) * areaW + frac * areaW
-                    },
-                    factory = { ctx ->
-                        MushafPageView(ctx).also { v ->
-                            v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-                            v.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
-                            v.setTitleNumbers(surahTitleNumbers)
-                            v.setPage(
-                                pd.number,
-                                pd.lines,
-                                pd.centeredLineIndices,
-                                MushafRepository.pageTypeface(context, pd.number),
-                                MushafRepository.basmalaTypeface(context, pd.number),
-                            )
-                        }
-                    },
-                    update = { view ->
-                        // اللونان فقط يتبعان المظهر؛ الرسم نفسه (الأسطر، القياسات، الخط) ما تبدلش.
-                        view.setColors(pal.bg.toArgb(), pal.ink.toArgb())
-                        view.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
-                        view.setTitleNumbers(surahTitleNumbers)
-                        view.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
-                        if (mark != null && mark[0] == pd.number) view.setMark(mark[1], mark[2], mark[3], mark[4])
-                        else view.clearMark()
-                    },
-                )
+    val cur = pagerState.currentPage
+
+    LaunchedEffect(cur, area, pal, pages.size) {
+        val w = area.width
+        val h = area.height
+        if (w <= 0 || h <= 0) return@LaunchedEffect
+        for (p in intArrayOf(cur - 1, cur + 1)) {
+            if (p < 1 || p > pages.size) continue
+            if (cache.containsKey(p)) continue
+            val pd = pages[p - 1]
+            val bmp = withContext(Dispatchers.IO) {
+                renderPageBitmap(context, pd, w, h, pal, surahs, titleNumbers)
+            }
+            cache[p] = bmp.asImageBitmap()
+        }
+        val keep = setOf(cur - 1, cur, cur + 1)
+        cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
+    }
+
+    Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
+        val w = size.width
+        val h = size.height
+        // فـ RTL: اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
+        val shift = frac * w
+        if (shift < -1f) {
+            val bandLeft = w + shift
+            cache[cur - 1]?.let { bmp ->
+                clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
+                }
+            }
+        } else if (shift > 1f) {
+            cache[cur + 1]?.let { bmp ->
+                clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
+                    drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
+                }
             }
         }
     }
+}
+
+/** نفس مسار الرسم ديال الصفحة الظاهرة، ولكن فـ bitmap بالقياس اللي غادي ياخدو بلاصتها. */
+private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette,
+                             surahs: List<SurahInfo>, titleNumbers: Map<String, Int>): Bitmap {
+    val v = MushafPageView(context)
+    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+    // نفس الزخرفة ديال الصفحة الحقيقية: بلاها الصفحة اللي كتدخل فالسحبة كتبان بلا عنوان.
+    v.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
+    v.setTitleNumbers(titleNumbers)
+    v.setPage(
+        pd.number,
+        pd.lines,
+        pd.centeredLineIndices,
+        MushafRepository.pageTypeface(context, pd.number),
+        MushafRepository.basmalaTypeface(context, pd.number),
+    )
+    v.measure(
+        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+    )
+    v.layout(0, 0, w, h)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+    v.draw(android.graphics.Canvas(bmp))
+    return bmp
 }
 
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
