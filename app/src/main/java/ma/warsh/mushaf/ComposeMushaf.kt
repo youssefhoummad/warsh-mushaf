@@ -391,7 +391,9 @@ fun ComposeMushaf(
                                 },
                             )
                         }
-                        .padding(top = if (chromeVisible) Dp(48f) else Dp(0f))) {
+                        // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
+                        // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
+                        .padding(top = Dp(48f))) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
