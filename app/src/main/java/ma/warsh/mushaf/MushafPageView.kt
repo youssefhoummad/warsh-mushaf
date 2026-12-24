@@ -173,7 +173,14 @@ class MushafPageView @JvmOverloads constructor(
     private var pageTypeface: Typeface? = null
     private var basmalaTypeface: Typeface? = null
 
+    /** صفحة داكنة: خلفية غامقة، فالشريط كياخد لون الصفحة ماشي الحقل الفاتح ديال الصورة. */
+    private var darkPage = false
+
     fun setColors(background: Int, ink: Int) {
+        val lum = 0.299f * android.graphics.Color.red(background) +
+            0.587f * android.graphics.Color.green(background) +
+            0.114f * android.graphics.Color.blue(background)
+        darkPage = lum < 128f
         if (bgColor != background) bgColor = background
         if (inkColor != ink) {
             inkColor = ink
@@ -270,7 +277,9 @@ class MushafPageView @JvmOverloads constructor(
         // و الدورة وحدة كترسم كلشي ف نفس المرور. عنوان السورة ماشي حاجة كتزاد فوق المتن من بعد:
         // هو سطر من سطور الصفحة، بحال أي سطر آخر.
         val bmp = banner
-        val bandPaint = Paint().apply { color = bannerField }
+        // فالوضع الداكن الحقل الأوسط كياخد لون الصفحة (ماشي الفاتح ديال الصورة)، و الاسم
+        // كياخد حبر الصفحة. الزخرفة الذهبية ف الطرفين كتبقى كما هي، بلا قلب و بلا تبديل لون.
+        val bandPaint = Paint().apply { color = if (darkPage) bgColor else bannerField }
         for (r in rowKind.indices) {
             val cy = blockTop + r * rowH + rowH / 2f
             if (rowKind[r] == ROW_TITLE) {
@@ -294,7 +303,10 @@ class MushafPageView @JvmOverloads constructor(
                 val split = (bmp.width * BANNER_PANEL_SRC).toInt()
                 val panelSrc = android.graphics.Rect(0, 0, split, bmp.height)
                 val ornSrc = android.graphics.Rect(split, 0, bmp.width, bmp.height)
-                canvas.drawBitmap(bmp, panelSrc, android.graphics.RectF(panelLeft, bandTop, panelRight, bandTop + bandH), bannerPaint)
+                // فالنور: الحقل الفاتح من الصورة. فالداكن: ما كنرسمهش، باش يبقى لون الصفحة.
+                if (!darkPage) {
+                    canvas.drawBitmap(bmp, panelSrc, android.graphics.RectF(panelLeft, bandTop, panelRight, bandTop + bandH), bannerPaint)
+                }
                 // الطرف الأيمن: الزخرفة كما هي. الطرف الأيسر: نفسها معكوسة (مرآة).
                 canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(bandRight - endW, bandTop, bandRight, bandTop + bandH), bannerPaint)
                 canvas.save()
@@ -302,7 +314,7 @@ class MushafPageView @JvmOverloads constructor(
                 canvas.scale(-1f, 1f)
                 canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(0f, bandTop, endW, bandTop + bandH), bannerPaint)
                 canvas.restore()
-                namePaint.color = bannerInk
+                namePaint.color = if (darkPage) inkColor else bannerInk
                 namePaint.typeface = surahNameTypeface()
                 // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم.
                 // الخط كيطلب رقم السورة (ثلاثة أرقام هندية) ماشي إملاء الاسم؛ هكذا كل

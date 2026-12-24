@@ -356,7 +356,11 @@ def s_settings():
     launch()
     time.sleep(3)
     shot("20-reader-dark-after-restart")
-    tap_text(["الإعدادات"], 15)
+    # الوضع الداكن على صفحة فيها زخرفة عنوان سورة (الناس).
+    if open_surah("سورة النَّاس"):
+        shot("20b-banner-dark")
+    if not tap_text(["الإعدادات"], 15):
+        raise RuntimeError("gear not found after dark")
     time.sleep(1)
     tap_text(["فاتح"], 10)
     time.sleep(1.2)
