@@ -412,7 +412,7 @@ class MushafPageView @JvmOverloads constructor(
         // 72 بكسل سطر ف صفحة عرضها 576: نفس النسبة ف كل الشاشات.
         const val ROW_RATIO = 72f / 576f
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
-        const val NAME_START_RATIO = 0.78f
+        const val NAME_START_RATIO = 0.55f
 
         /** علامة سطر عنوان السورة ف بيانات الصفحة: U+0002 + الاسم. */
         const val TITLE_MARK = "\u0002"
