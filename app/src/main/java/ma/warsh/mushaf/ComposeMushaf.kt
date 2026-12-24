@@ -50,6 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -372,24 +375,30 @@ fun ComposeMushaf(
                     // المساحة تعود للصفحة عندما يختفي الشريطان، والرسم نفسه ما يمسش.
                     Box(Modifier.fillMaxSize()
                         .onSizeChanged { pageBox = it }
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = { mark = null; toggleChrome() },
-                                // ضغط مطوّل على سطر عنوان سورة كيفتح نبذة عنها و موضوعاتها.
-                                // ف أي بلاصة أخرى ف الصفحة ما كيديرش والو، فما كيتعارضش مع
-                                // لا مع اللمسة (الشريطين) لا مع السحب بين الصفحات.
-                                onLongPress = { off ->
-                                    val pd = pages.getOrNull(pagerState.currentPage) ?: return@detectTapGestures
-                                    val padTop = if (chromeVisible) topPadPx else 0f
-                                    val n = surahAtPoint(
-                                        pd, surahs,
-                                        w = pageBox.width.toFloat(),
-                                        h = pageBox.height - padTop,
-                                        x = off.x, y = off.y - padTop,
-                                    )
-                                    if (n > 0) themesFor = n
-                                },
-                            )
+                        // لمسة واحدة: الشريطين. ما كتستهلكش السحب، فالسحب بين الصفحات كيبقى
+                        // للـpager كما كان.
+                        .pointerInput(Unit) { detectTapGestures { mark = null; toggleChrome() } }
+                        // الضغط المطوّل: كيتفعّل غير إلا كان الضغط على سطر عنوان سورة، و ما
+                        // كيستهلكش الحدث (awaitLongPressOrCancellation بلا consume)، فالسحب
+                        // بين الصفحات ما كيتأثرش بيه — هادا اللي كان كيكسّر التمرير.
+                        .pointerInput(pages, surahs, chromeVisible) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val pd = pages.getOrNull(pagerState.currentPage) ?: return@awaitEachGesture
+                                val padTop = if (chromeVisible) topPadPx else 0f
+                                val n = surahAtPoint(
+                                    pd, surahs,
+                                    w = pageBox.width.toFloat(),
+                                    h = pageBox.height - padTop,
+                                    x = down.position.x, y = down.position.y - padTop,
+                                )
+                                if (n <= 0) return@awaitEachGesture
+                                val longPress = awaitLongPressOrCancellation(down.id)
+                                if (longPress != null) {
+                                    longPress.consume()
+                                    themesFor = n
+                                }
+                            }
                         }
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
