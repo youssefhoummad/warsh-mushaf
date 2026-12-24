@@ -123,6 +123,12 @@ def main():
         y = int(h * 0.5)
         D.shell("input motionevent DOWN %d %d" % (int(w * mid[0]), y))
         time.sleep(0.4)
+        # أول خطوة صغيرة فقط: الإطار هنا كيبين الصفحة اللي كتدخل ف أول السحبة.
+        # إلا كانت خاوية، هادا هو الإطار اللي كيشوفو المستعمل قبل ما يبان النص.
+        D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * 0.08)), y))
+        time.sleep(0.35)
+        D.shot("r24%s-early-drag" % tag)
+        note("early %s drag (8%% of the way): screenshot taken before the page has moved far" % (tag or "forward"))
         for k in range(1, 7):
             D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * k / 6)), y))
             time.sleep(0.12)
@@ -196,6 +202,18 @@ def main():
     open_page(305, "r16-page-305-surah")
     open_page(300, "r14-page-300")
     open_page(604, "r15-page-604")
+
+    # 7b. ميل السطور: صفحة فيها شريط السورة (2 = البقرة) و صفحة بلا شريط (3)، من نفس التشغيل،
+    # بنفس الوضع الفاتح، باش يتقاس الميل ف الصورتين و يبان واش هو نفسه.
+    open_page(2, "r20-pitch-banner-page")
+    open_page(3, "r21-pitch-plain-page")
+    # نفس الصفحة مرتين: الشريطان ظاهرين (r22) و مخفيين (r23). الميل لازم يكون هو هو.
+    open_page(3, "r22-pitch-bars-shown")
+    tap_frac(0.5, 0.45)   # لمسة على الصفحة: الشريطان كيتخباو
+    time.sleep(1.5)
+    D.shot("r23-pitch-bars-hidden")
+    note("pitch frames: page 3 with the bars shown (r22) and hidden (r23)")
+    note("screen for the pitch frames: %dx%d" % D.screen())
 
     # 8. الإعدادات ف 1.40: سلايدر البسملة تحيد، ما بقى غير المظهر.
     open_page(1, "r17-page-1-basmala-116")

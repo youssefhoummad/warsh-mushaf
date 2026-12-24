@@ -1786,7 +1786,9 @@ internal fun SettingsWindow(
             // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.
             SettingsSection("عن التطبيق", pal) {
                 // الإصدار ظاهر هنا حتى يُعرف أي بناء مثبّت على الهاتف من الشاشة نفسها.
-                SettingsRow("الإصدار", pal, ma.warsh.mushaf.BuildConfig.VERSION_NAME, control = {})
+                SettingsRow("الإصدار", pal,
+                    ma.warsh.mushaf.BuildConfig.VERSION_NAME + " (" + ma.warsh.mushaf.BuildConfig.VERSION_CODE + ")",
+                    control = {})
                 SettingsRow("التراخيص", pal, "خطوط المصحف واتفاقية استخدامها.",
                     control = { SettingsAction("عرض", pal) { onOpenLicences() } })
             }

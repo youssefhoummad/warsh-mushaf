@@ -45,6 +45,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -335,8 +336,11 @@ fun ComposeMushaf(
                         PlayerBar(playing = playing, title = playerTitle, artist = playerArtist, pal = pal,
                             onToggle = { player.toggle() }, onStop = { player.stop() })
                     }
-                AnimatedVisibility(visible = chromeVisible,
-                    enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                // بلاصة الشريط السفلي كتبقى محفوظة حتى فاش كيتخبى: الارتفاع ما كيتبدلش،
+                // فالتباعد بين السطور كيبقى هو هو، ظاهر الشريط أو مخفي.
+                Box(Modifier.fillMaxWidth().height(Dp(81f))) {
+                androidx.compose.animation.AnimatedVisibility(visible = chromeVisible,
+                    enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                 Column {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
                     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
@@ -362,6 +366,7 @@ fun ComposeMushaf(
                             )
                         }
                     }
+                }
                 }
                 }
                 }
@@ -403,6 +408,9 @@ fun ComposeMushaf(
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
+                    // صفحة الجار مرسومة فـ bitmap تحت الـ pager: كتسد البلاصة الخاوية اللي كتخلاها
+                    // الصفحة الظاهرة فالسحبة، و الصفحة الحية فوقها فما كتتغطاش حتى هي.
+                    NeighbourBackdrop(pagerState, pages, pal, surahs)
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
@@ -441,9 +449,6 @@ fun ComposeMushaf(
                             },
                         )
                     }
-                    // صفحة الجار مرسومة فـ bitmap فوق الـ pager، مقصوصة على البلاصة اللي خلاها،
-                    // فكتبان من أول إطار ديال السحبة، وما كتحتاجش صفحة تانية مركبة حداها.
-                    NeighbourBackdrop(pagerState, pages, pal, surahs)
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -730,29 +735,29 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
 private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
     val context = LocalContext.current
     var area by remember { mutableStateOf(IntSize.Zero) }
-    var right by remember { mutableStateOf<ImageBitmap?>(null) }
-    var left by remember { mutableStateOf<ImageBitmap?>(null) }
-    // الصفحة الظاهرة ما كتترسمش هنا: هي مرسومة ف الـ View ديالها. قبل كانت كتترسم
-    // فوقها كـ bitmap، و هاد الـ bitmap كان بلا سطر الزخرفة، فملي كتبدا السحبة كان
-    // العنوان كيغيب و كيرجع: هادا هو الوميض.
+    // كاش بمفتاح رقم الصفحة: صفحة الجار كتبنى مرة واحدة و كتبقى، فالرجوع ليها ما كيستناش شي حاجة.
+    // و المفتاح برقم الصفحة كيمنع بلي الصورة القديمة (صفحة أخرى) تبان فبلاصة الصفحة الجديدة.
+    val cache = remember(area, pal) { mutableStateMapOf<Int, ImageBitmap>() }
     val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
-
-    // كتقرا هنا ماشي داخل الرسم، باش القيمة تتبدل مع كل إطار والسحب كيمشي.
     val frac = pagerState.currentPageOffsetFraction
+    val cur = pagerState.currentPage
 
-    LaunchedEffect(pagerState.currentPage, area, pal) {
-        val cur = pagerState.currentPage
+    LaunchedEffect(cur, area, pal, pages.size) {
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal, surahs, titleNumbers) }
-            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal, surahs, titleNumbers) }
-            withContext(Dispatchers.Main) {
-                right = r?.asImageBitmap()
-                left = l?.asImageBitmap()
+        for (p in intArrayOf(cur - 1, cur + 1)) {
+            if (p < 1 || p > pages.size) continue
+            if (cache.containsKey(p)) continue
+            val pd = pages[p - 1]
+            val bmp = withContext(Dispatchers.IO) {
+                renderPageBitmap(context, pd, w, h, pal, surahs, titleNumbers)
             }
+            cache[p] = bmp.asImageBitmap()
         }
+        // ما كنخليوش إلا الصفحات اللي حداها.
+        val keep = setOf(cur - 1, cur, cur + 1)
+        cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
     }
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }) {
@@ -761,16 +766,14 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         // فـ RTL: اللي من بعد (index + 1) على اليسار، واللي قبل (index - 1) على اليمين.
         val shift = frac * w
         if (shift < -1f) {
-            // الصفحة تحركات لليسر، فالبلاصة الخاوية على اليمين، وصفحة (index - 1) هي اللي كتدخل.
             val bandLeft = w + shift
-            right?.let { bmp ->
+            cache[cur - 1]?.let { bmp ->
                 clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
                 }
             }
         } else if (shift > 1f) {
-            // الصفحة تحركات لليمن، فالبلاصة الخاوية على اليسار، وصفحة (index + 1) هي اللي كتدخل.
-            left?.let { bmp ->
+            cache[cur + 1]?.let { bmp ->
                 clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
                 }
