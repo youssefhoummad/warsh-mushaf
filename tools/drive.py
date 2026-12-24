@@ -358,7 +358,7 @@ def s_settings():
     time.sleep(3)
     shot("20-reader-dark-after-restart")
     # الوضع الداكن على صفحة فيها زخرفة عنوان سورة (الناس).
-    if open_surah("النَّاس"):
+    if open_surah("الناس"):
         shot("20b-banner-dark")
     if not tap_text(["الإعدادات"], 15):
         raise RuntimeError("gear not found after dark")
@@ -697,13 +697,13 @@ def s_banner_pages():
     launch()
     if find(["الحزب"], 40) is None:
         raise RuntimeError("reader did not open")
-    if not open_surah("البَقَرَة"):
+    if not open_surah("البقرة"):
         raise RuntimeError("al-Baqara row not found")
     shot("53-banner-page2")
     # التوبة: صفحة فيها اسم السورة بلا سطر بسملة (187).
-    if open_surah("التَّوْبَة"):
+    if open_surah("التوبة"):
         shot("53b-banner-page187")
-    if not open_surah("النَّاس"):
+    if not open_surah("الناس"):
         raise RuntimeError("an-Nas row not found")
     shot("54-banner-page604")
 
