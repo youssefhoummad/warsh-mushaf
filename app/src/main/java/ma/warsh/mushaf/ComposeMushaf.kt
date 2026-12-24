@@ -821,7 +821,7 @@ private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Flo
             lineOf.add(i)
         }
     }
-    val rowH = minOf(w * MushafPageView.ROW_RATIO, h / 15f)
+    val rowH = h / 15f
     val blockTop = (h - 15f * rowH) / 2f
     val bandH = rowH * MushafPageView.BAND_ROW_RATIO
     val bandLeft = w * MushafPageView.BAND_INSET_FRAC

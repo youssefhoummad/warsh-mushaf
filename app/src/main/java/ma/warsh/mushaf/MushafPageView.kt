@@ -243,10 +243,9 @@ class MushafPageView @JvmOverloads constructor(
                 rowOf[i] = r; r++                          // سطر البسملة/الآية
             }
         }
-        // التباعد ثابت ف كل الصفحات: 72 بكسل ف عرض 576 (نسبة من العرض باش يبقى هو هو ف كل شاشة)،
-        // ماشي محسوب من كتلة النص. الصفحة اللي فيها أسطر أقل كتسالي فوق، بلا ما نوزع الفراغ.
-        // إلا كانت مساحة الصفحة أقصر من 15 سطر، كناخدو h/15 باش ما يخرجش النص.
-        val rowH = min(w * ROW_RATIO, h / REF_ROWS)
+        // التباعد: علو مساحة الصفحة مقسوم على 15، فكل صفحة نفس السطر. كيتبع علو الشاشة
+        // (ماشي العرض)، و الكتلة كتعمر مساحة الصفحة كاملة من فوق لتحت.
+        val rowH = h / REF_ROWS
         val blockH = REF_ROWS * rowH
         val blockTop = (h - blockH) / 2f
 
@@ -365,7 +364,8 @@ class MushafPageView @JvmOverloads constructor(
             }
             if (ln == BASMALA) {
                 centerPaint.typeface = basmalaTypeface
-                var bs = standardSize * BASMALA_RATIO
+                // حبر البسملة 0.70 من السطر: الحجم = 0.70 × السطر ÷ معامل الحبر (1.39).
+                var bs = rowH * BASMALA_INK_RATIO / BASMALA_INK_FACTOR
                 centerPaint.textSize = bs
                 var g2 = 0
                 while (centerPaint.measureText(BASMALA_GLYPH) > maxW * 0.92f && g2 < 200) {
@@ -411,7 +411,7 @@ class MushafPageView @JvmOverloads constructor(
         const val BANNER_OWN_ROW = true
         // القياسات من المرجعية: الشريط 0.94 من السطر، البسملة 0.70 من السطر.
         const val BAND_ROW_RATIO = 0.94f
-        // 72 بكسل سطر ف صفحة عرضها 576: نفس النسبة ف كل الشاشات.
+        // (مهجورة) كان السطر 72/576 من عرض الصفحة؛ دابا السطر = علو مساحة الصفحة ÷ 15.
         const val ROW_RATIO = 72f / 576f
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
         const val NAME_START_RATIO = 0.55f
@@ -437,7 +437,10 @@ class MushafPageView @JvmOverloads constructor(
          * كان 0.618 ف 1.36، و 0.68 ف 1.37-1.39، و السلايدر المؤقت تحيد ف 1.40 بعد ما
          * اختار هاد الحجم.
          */
-        // البسملة: حبرها 0.70 من السطر. حبر الحرف ≈ 1.31 × الحجم، فالحجم = 0.70/1.31 = 0.534 من السطر.
+        // البسملة: حبرها 0.70 من السطر. معامل الحبر (علو الحبر ÷ الحجم) مقيس على إطار
+        // الجهاز: 82 بكسل حبر ف سطر 123 = 0.667، و الحجم كان 56.9 → المعامل 1.39.
+        const val BASMALA_INK_RATIO = 0.70f
+        const val BASMALA_INK_FACTOR = 1.39f
         const val BASMALA_RATIO = 0.965f
 
         /**
