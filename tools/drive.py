@@ -300,12 +300,22 @@ def s_surah():
         time.sleep(1)
         shot("09-surah-favourites")
         tap_text(["المفضلة"], 5)
-    # open a surah from the list: the first row that is a number
-    rows = [n for n in nodes(dump()) if n["text"].isdigit() or n["text"] in ("١", "٢", "٣")]
-    if rows:
-        tap_node(rows[0])
-        time.sleep(2)
+    # open a surah from the list: the first row, by its spoken label «سورة …»
+    row = None
+    for n in nodes(dump()):
+        t = n["text"]
+        if t.startswith("سورة ") and len(t) > 6:
+            row = n
+            break
+    if row is not None:
+        print("surah row opened from the list: %s" % row["text"])
+        tap_node(row)
+        time.sleep(2.5)
         shot("10-surah-opened")
+        print("reader after the list jump: %s" % " | ".join(
+            n["text"] for n in nodes(dump()) if n["text"] and n["y"] > screen()[1] * 0.86))
+    else:
+        print("no surah row found by its spoken label")
     # close with a drag down
     swipe(w // 2, int(h * 0.2), w // 2, int(h * 0.9), 350)
     time.sleep(1)
