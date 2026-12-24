@@ -318,7 +318,9 @@ class MushafPageView @JvmOverloads constructor(
                 // الخط ديال أسماء السور كيرسم «سُورَةُ» براسو قبل الاسم، فكنمررو غير الاسم.
                 val label = rowLabel[r]
                 // الاسم كيتصغّر حتى يدخل ف الحقل الفاتح كامل، بهامش 2dp من كل جهة.
-                val pad = 2f * resources.displayMetrics.density
+                // الهامش 2 بكسل ف صفحة عرضها 576، نسبة من عرض الصفحة: كيكبر مع الشاشة
+                // بحال باقي الهندسة، ماشي 2dp ثابتة.
+                val pad = w * PAD_RATIO
                 val maxNameW = panelW - 2f * pad
                 val maxNameH = bandH - 2f * pad
                 var nameSize = bandH * NAME_START_RATIO
@@ -413,6 +415,8 @@ class MushafPageView @JvmOverloads constructor(
         const val ROW_RATIO = 72f / 576f
         // الاسم شوية أصغر من الحقل (كان 0.95 من علو الشريط).
         const val NAME_START_RATIO = 0.55f
+        // هامش الاسم داخل الحقل: 2 بكسل ف صفحة عرضها 576، نسبة من العرض.
+        const val PAD_RATIO = 2f / 576f
 
         /** علامة سطر عنوان السورة ف بيانات الصفحة: U+0002 + الاسم. */
         const val TITLE_MARK = "\u0002"

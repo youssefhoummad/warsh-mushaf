@@ -191,6 +191,9 @@ fun ComposeMushaf(
     }
     // موضوعات السورة، و شرح كلمة من نافذة النظرة.
     var themesFor by remember { mutableIntStateOf(0) }
+    // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
+    var pageBox by remember { mutableStateOf(IntSize.Zero) }
+    val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
     var glossFor by remember { mutableStateOf<Triple<Ayah, Int, String>?>(null) }
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
@@ -364,7 +367,26 @@ fun ComposeMushaf(
                     // السابق. اللمسة على الشريط نفسه لا تصل إلى هنا، والسحب يبقى للسحب بين الصفحات.
                     // المساحة تعود للصفحة عندما يختفي الشريطان، والرسم نفسه ما يمسش.
                     Box(Modifier.fillMaxSize()
-                        .pointerInput(Unit) { detectTapGestures { mark = null; toggleChrome() } }
+                        .onSizeChanged { pageBox = it }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { mark = null; toggleChrome() },
+                                // ضغط مطوّل على سطر عنوان سورة كيفتح نبذة عنها و موضوعاتها.
+                                // ف أي بلاصة أخرى ف الصفحة ما كيديرش والو، فما كيتعارضش مع
+                                // لا مع اللمسة (الشريطين) لا مع السحب بين الصفحات.
+                                onLongPress = { off ->
+                                    val pd = pages.getOrNull(pagerState.currentPage) ?: return@detectTapGestures
+                                    val padTop = if (chromeVisible) topPadPx else 0f
+                                    val n = surahAtPoint(
+                                        pd, surahs,
+                                        w = pageBox.width.toFloat(),
+                                        h = pageBox.height - padTop,
+                                        x = off.x, y = off.y - padTop,
+                                    )
+                                    if (n > 0) themesFor = n
+                                },
+                            )
+                        }
                         .padding(top = if (chromeVisible) Dp(48f) else Dp(0f))) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
@@ -772,12 +794,52 @@ private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal
 }
 
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
-private fun headersOnPage(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, String>> {
+private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
     val starts = surahs.filter { it.page == pd.number }
     if (starts.isEmpty()) return emptyList()
     val basmalas = pd.lines.indices.filter { pd.lines[it] == MushafPageView.BASMALA }
     // سورة بلا بسملة (التوبة) ما كتاخدش شريط، فكنطابقو بالترتيب غير قد ما كاين.
-    return starts.zip(basmalas).map { (s, line) -> line to s.name }
+    return starts.zip(basmalas).map { (s, line) -> line to s }
+}
+
+private fun headersOnPage(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, String>> =
+    headerEntries(pd, surahs).map { (line, s) -> line to s.name }
+
+/**
+ * رقم السورة إلا كان الضغط المطوّل واقع على سطر عنوان سورة ف الصفحة، و 0 إلا لا.
+ * الحساب هو نفس حساب الرسم: نفس الصفوف، نفس علو السطر، نفس موضع الكتلة ف الوسط.
+ */
+private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Float, x: Float, y: Float): Int {
+    if (w <= 0f || h <= 0f) return 0
+    val kind = ArrayList<Int>(pd.lines.size)
+    val lineOf = ArrayList<Int>(pd.lines.size)
+    for ((i, ln) in pd.lines.withIndex()) {
+        if (ln.startsWith(MushafPageView.TITLE_MARK)) {
+            kind.add(MushafPageView.ROW_TITLE); lineOf.add(-1)
+        } else {
+            kind.add(if (ln == MushafPageView.BASMALA) MushafPageView.ROW_BASMALA else MushafPageView.ROW_TEXT)
+            lineOf.add(i)
+        }
+    }
+    val rowH = minOf(w * MushafPageView.ROW_RATIO, h / 15f)
+    val blockTop = (h - 15f * rowH) / 2f
+    val bandH = rowH * MushafPageView.BAND_ROW_RATIO
+    val bandLeft = w * MushafPageView.BAND_INSET_FRAC
+    val bandRight = w - w * MushafPageView.BAND_INSET_FRAC
+    if (x < bandLeft || x > bandRight) return 0
+    val entries = headerEntries(pd, surahs)
+    for (r in kind.indices) {
+        if (kind[r] != MushafPageView.ROW_TITLE) continue
+        val cy = blockTop + r * rowH + rowH / 2f
+        if (y < cy - bandH / 2f || y > cy + bandH / 2f) continue
+        // السورة هي اللي بعد سطر العنوان: أول سطر بسملة من بعدو.
+        var k = r + 1
+        while (k < kind.size && kind[k] != MushafPageView.ROW_BASMALA) k++
+        if (k >= kind.size) return 0
+        val line = lineOf[k]
+        return entries.firstOrNull { it.first == line }?.second?.number ?: 0
+    }
+    return 0
 }
 
 private fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
