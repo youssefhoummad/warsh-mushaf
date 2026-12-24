@@ -121,24 +121,16 @@ def main():
 
     def held_drag(mid, end, tag):
         y = int(h * 0.5)
-        D.shell("input motionevent DOWN %d %d" % (int(w * mid[0]), y))
-        time.sleep(0.4)
-        # خطوة وحدة كبيرة: الإصبع كيمشي نيشان لـ45% من الطريق و كيتسنّى، فالإطار كيبين
-        # الصفحة اللي كتدخل و هي كبيرة فالشاشة — هادا اللي كيبين واش خاوية و لا مرسومة.
-        D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * 0.45)), y))
-        time.sleep(0.9)
+        # سحبة حقيقية بطيئة (2.5 ثانية) ف الخلفية: الإصبع كيمشي بالتدريج، و حنا كنصورو
+        # ف وسطها. هكذا الإطار كيبين الصفحة اللي كتدخل و هي كبيرة فالشاشة.
+        # كتسحب حتال اللخر (باش الصفحة تقلب)، و التصوير كيوقع ف 1.2 ثانية = تقريبا 40% من الطريق.
+        D.shell("input swipe %d %d %d %d 2500 >/dev/null 2>&1 &" % (int(w * mid[0]), y, int(w * end), y))
+        time.sleep(1.2)
         D.shot("r24%s-mid-drag-45" % tag)
-        note("mid-drag %s at 45%%: the entering page fills nearly half the screen" % (tag or "forward"))
-        for k in range(2, 7):
-            D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * k / 6)), y))
-            time.sleep(0.12)
-        time.sleep(0.5)
+        note("mid-drag %s: screenshot taken in the middle of a real 2.5 s swipe" % (tag or "forward"))
+        time.sleep(0.4)
         D.shot("r09%s-mid-drag" % tag)
-        note("mid-drag %s: screenshot taken with the finger still down" % (tag or "forward"))
-        for k in range(1, 5):
-            D.shell("input motionevent MOVE %d %d" % (int(w * (mid[1] + (end - mid[1]) * k / 4)), y))
-            time.sleep(0.1)
-        D.shell("input motionevent UP %d %d" % (int(w * end), y))
+        time.sleep(2.2)
         time.sleep(2.0)
         D.shot("r10%s-after-drag" % tag)
         note("after the %s drag the reader shows: %s" % (tag or "forward", bottom_value("page")))
