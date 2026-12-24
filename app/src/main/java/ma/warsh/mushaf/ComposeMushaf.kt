@@ -404,9 +404,10 @@ fun ComposeMushaf(
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
-                    // بلا رسم مسبق للجار: الـpager كيرسم الصفحة الحية و اللي كتدخل كتتركب فاش كتبدا
-                    // السحبة. (beyondViewportPageCount = 1 خرب الرسم كليا ف هاد النسخة، فتحيد.)
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                    // فرع تجربة (أ): نطلع Compose و نرجع beyondViewportPageCount = 1 باش الصفحة
+                    // اللي حداها تتركب و تترسم قبل السحبة.
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(),
+                        beyondViewportPageCount = 1) { index ->
                         val pd = pages[index]
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),

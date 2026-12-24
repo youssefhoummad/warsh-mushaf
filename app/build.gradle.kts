@@ -26,8 +26,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // كل بناء كيفوت بيه رقم جديد، باش يبان من شاشة «الإصدار» أشمن نسخة مثبّتة على الهاتف.
-        versionCode = 72
-        versionName = "1.52.22"
+        versionCode = 73
+        versionName = "1.52.23-beyond"
     }
 
     signingConfigs {
@@ -73,7 +73,7 @@ android {
 
 dependencies {
     // Compose: نفس مكتبات التطبيق السابق، بنسخة متوافقة مع Kotlin 2.0.21 المستعملة هنا.
-    implementation(platform("androidx.compose:compose-bom:2025.11.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.02.00"))
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.compose.ui:ui")
