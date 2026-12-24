@@ -738,8 +738,9 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
 private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
     val context = LocalContext.current
     var area by remember { mutableStateOf(IntSize.Zero) }
-    // كاش بمفتاح رقم الصفحة: صفحة الجار كتبنى مرة و كتبقى، فالرجوع ليها ما كيستناش شي حاجة،
-    // و المفتاح برقم الصفحة كيمنع بلي صورة صفحة أخرى تبان فبلاصتها.
+    // كاش بمفتاح **فهرس** الصفحة ف اللائحة (0-based) — نفس المفتاح اللي كيتقرا بيه ف الرسم.
+    // قبل كان كيتخزن برقم الصفحة (1-based) و كيتقرا بالفهرس، فكان الجار كيتلقى صفحة أخرى
+    // و ف اتجاه واحد ما كانش يلقى حتى حاجة → البلاصة كتبان خاوية.
     val cache = remember(area, pal) { mutableStateMapOf<Int, ImageBitmap>() }
     val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
     val frac = pagerState.currentPageOffsetFraction
@@ -749,14 +750,14 @@ private fun PageMotionLayer(pagerState: PagerState, pages: List<PageData>, pal: 
         val w = area.width
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
-        for (p in intArrayOf(cur - 1, cur + 1)) {
-            if (p < 1 || p > pages.size) continue
-            if (cache.containsKey(p)) continue
-            val pd = pages[p - 1]
+        for (i in intArrayOf(cur - 1, cur + 1)) {
+            if (i !in pages.indices) continue
+            if (cache.containsKey(i)) continue
+            val pd = pages[i]
             val bmp = withContext(Dispatchers.IO) {
                 renderPageBitmap(context, pd, w, h, pal, surahs, titleNumbers)
             }
-            cache[p] = bmp.asImageBitmap()
+            cache[i] = bmp.asImageBitmap()
         }
         val keep = setOf(cur - 1, cur, cur + 1)
         cache.keys.filter { it !in keep }.forEach { cache.remove(it) }
