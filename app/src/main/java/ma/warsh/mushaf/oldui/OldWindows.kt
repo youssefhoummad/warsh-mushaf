@@ -847,7 +847,7 @@ internal fun SurahPickerWindow(
                                                     // نفس قاعدة الصفحة: حجم الاسم نسبة من عرض الشاشة (6.46%).
                                                     val namePx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * (37.2f / 576f)
                                                     val nameSp = with(LocalDensity.current) { namePx.toSp() }
-                                                    Text(MushafPageView.surahNumberGlyph(number), color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
+                                                    Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
                                                         fontFamily = surahNameFamily(), textAlign = TextAlign.Center,
                                                         // الكلمة «سورة» كترسمها الخط، فالنص ما فيهاش؛ الوصف كيبقى كامل
                                                         // باش قارئ الشاشة و أدوات الفحص يلقاو «سورة كذا».
