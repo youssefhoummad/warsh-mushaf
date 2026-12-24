@@ -1,6 +1,7 @@
 package ma.warsh.mushaf
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -60,6 +61,9 @@ class MushafPageView @JvmOverloads constructor(
     private var titleNumbers: Map<String, Int> = emptyMap()
     private var banner: android.graphics.Bitmap? = null
     private var bannerField: Int = 0
+    // نسخة من الزخرفة بلا الحقل الفاتح (شفاف)، للوضع الداكن: الذهب كيبقى كما هو و كيتحط
+    // مباشرة على خلفية الصفحة، بلا ما يبقى مستطيل فاتح حدا صفحة غامقة.
+    private var bannerKeyed: Bitmap? = null
     private var bannerInk: Int = 0xFF2A2118.toInt()
     private val bannerPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -200,6 +204,38 @@ class MushafPageView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** الزخرفة نفسها، و لكن كل بكسل فاتح ولّى شفاف (بلا تبديل لون الذهب). */
+    private fun keyedBanner(src: Bitmap): Bitmap {
+        bannerKeyed?.let { if (it.width == src.width && it.height == src.height) return it }
+        val wpx = src.width
+        val hpx = src.height
+        val px = IntArray(wpx * hpx)
+        src.getPixels(px, 0, wpx, 0, 0, wpx, hpx)
+        // الحقل المسطح ديال الصورة هو اللي كيتشال، ماشي كل لون فاتح: الدوائر و الوردات
+        // الفاتحة داخل الزخرفة كتبقى، و الذهب ما كيتبدلش لونو.
+        val fr = android.graphics.Color.red(bannerField)
+        val fg = android.graphics.Color.green(bannerField)
+        val fb = android.graphics.Color.blue(bannerField)
+        for (i in px.indices) {
+            val c = px[i]
+            val d = maxOf(
+                kotlin.math.abs(android.graphics.Color.red(c) - fr),
+                kotlin.math.abs(android.graphics.Color.green(c) - fg),
+                kotlin.math.abs(android.graphics.Color.blue(c) - fb),
+            )
+            val a = when {
+                d <= 10 -> 0
+                d >= 26 -> 255
+                else -> (((d - 10) / 16f) * 255f).toInt().coerceIn(0, 255)
+            }
+            px[i] = (a shl 24) or (c and 0x00FFFFFF)
+        }
+        val out = Bitmap.createBitmap(wpx, hpx, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, wpx, 0, 0, wpx, hpx)
+        bannerKeyed = out
+        return out
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -300,6 +336,7 @@ class MushafPageView @JvmOverloads constructor(
                 val panelRight = bandRight - endW
                 canvas.drawRect(bandLeft, bandTop, bandRight, bandTop + bandH, bandPaint)
                 // الحقل الفاتح: الجزء الأملس من الزخرفة، ممدود على 50% من العرض.
+                val art = if (darkPage) keyedBanner(bmp) else bmp
                 val split = (bmp.width * BANNER_PANEL_SRC).toInt()
                 val panelSrc = android.graphics.Rect(0, 0, split, bmp.height)
                 val ornSrc = android.graphics.Rect(split, 0, bmp.width, bmp.height)
@@ -308,11 +345,11 @@ class MushafPageView @JvmOverloads constructor(
                     canvas.drawBitmap(bmp, panelSrc, android.graphics.RectF(panelLeft, bandTop, panelRight, bandTop + bandH), bannerPaint)
                 }
                 // الطرف الأيمن: الزخرفة كما هي. الطرف الأيسر: نفسها معكوسة (مرآة).
-                canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(bandRight - endW, bandTop, bandRight, bandTop + bandH), bannerPaint)
+                canvas.drawBitmap(art, ornSrc, android.graphics.RectF(bandRight - endW, bandTop, bandRight, bandTop + bandH), bannerPaint)
                 canvas.save()
                 canvas.translate(bandLeft + endW, 0f)
                 canvas.scale(-1f, 1f)
-                canvas.drawBitmap(bmp, ornSrc, android.graphics.RectF(0f, bandTop, endW, bandTop + bandH), bannerPaint)
+                canvas.drawBitmap(art, ornSrc, android.graphics.RectF(0f, bandTop, endW, bandTop + bandH), bannerPaint)
                 canvas.restore()
                 namePaint.color = if (darkPage) inkColor else bannerInk
                 namePaint.typeface = surahNameTypeface()
