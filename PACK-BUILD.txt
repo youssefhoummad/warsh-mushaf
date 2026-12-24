@@ -94,3 +94,22 @@ fonts == 50; every file named in manifest.json exists with a matching sha256; fo
 50 .ttf; pages.json parses to 604 pages. install() unpacks to a temp dir, verifies, then swaps, so a
 bad pack leaves the previous one untouched. A truncated zip, a renamed file, or a single altered
 byte fails the check and the installer shows why.
+
+
+SURAH TITLE ROWS (pack 1.52)
+---------------------------
+Since 1.52 every surah start carries its title row inside pages.json, on the page's own 15-row
+grid, immediately before the basmala row. The row is a string that begins with U+0002 followed by
+the surah name as it should be drawn (no harakat; the surah-name font draws its own marks).
+
+    [ "\u0002الإخلاص", "b", "<glyph line>", ... ]
+
+The app does not look at surahs.json while drawing: it walks the page's rows and draws each one by
+its kind (title / basmala / text). An app build older than 1.52 shows the pages without the titles.
+
+To rebuild the pack from source (pages.json + surahs.json + warsh-quran.json + fonts/):
+
+    python3 tools/make_pack.py --src <source dir> --app-assets app/src/main/assets --out <out dir>
+
+It writes the pack layout above plus manifest.json, and shifts the verse->line map
+(assets/ayah-lines.json) by the rows it inserts. Run it on the un-shifted map only.
