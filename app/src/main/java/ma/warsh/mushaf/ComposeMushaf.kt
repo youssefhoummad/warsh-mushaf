@@ -432,7 +432,7 @@ fun ComposeMushaf(
                     }
                     // صفحة الجار مرسومة فـ bitmap فوق الـ pager، مقصوصة على البلاصة اللي خلاها،
                     // فكتبان من أول إطار ديال السحبة، وما كتحتاجش صفحة تانية مركبة حداها.
-                    NeighbourBackdrop(pagerState, pages, pal)
+                    NeighbourBackdrop(pagerState, pages, pal, surahs)
                     }
 
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
@@ -716,12 +716,15 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
 @Composable
-private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette) {
+private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal: Palette, surahs: List<SurahInfo>) {
     val context = LocalContext.current
     var area by remember { mutableStateOf(IntSize.Zero) }
     var right by remember { mutableStateOf<ImageBitmap?>(null) }
     var left by remember { mutableStateOf<ImageBitmap?>(null) }
-    var current by remember { mutableStateOf<ImageBitmap?>(null) }
+    // الصفحة الظاهرة ما كتترسمش هنا: هي مرسومة ف الـ View ديالها. قبل كانت كتترسم
+    // فوقها كـ bitmap، و هاد الـ bitmap كان بلا سطر الزخرفة، فملي كتبدا السحبة كان
+    // العنوان كيغيب و كيرجع: هادا هو الوميض.
+    val titleNumbers = remember(surahs) { surahs.associate { MushafPageView.nameFontText(it.name) to it.number } }
 
     // كتقرا هنا ماشي داخل الرسم، باش القيمة تتبدل مع كل إطار والسحب كيمشي.
     val frac = pagerState.currentPageOffsetFraction
@@ -732,11 +735,9 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         val h = area.height
         if (w <= 0 || h <= 0) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            val c = pages.getOrNull(cur)?.let { renderPageBitmap(context, it, w, h, pal) }
-            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal) }
-            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal) }
+            val r = pages.getOrNull(cur - 1)?.let { renderPageBitmap(context, it, w, h, pal, surahs, titleNumbers) }
+            val l = pages.getOrNull(cur + 1)?.let { renderPageBitmap(context, it, w, h, pal, surahs, titleNumbers) }
             withContext(Dispatchers.Main) {
-                current = c?.asImageBitmap()
                 right = r?.asImageBitmap()
                 left = l?.asImageBitmap()
             }
@@ -751,12 +752,6 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
         if (shift < -1f) {
             // الصفحة تحركات لليسر، فالبلاصة الخاوية على اليمين، وصفحة (index - 1) هي اللي كتدخل.
             val bandLeft = w + shift
-            // الصفحة اللي كيتقرا: نفس الصورة مرسومة فبلاصتها، كتبان غير فاش الـ View يبقى خاوي.
-            current?.let { bmp ->
-                clipRect(left = 0f, top = 0f, right = bandLeft, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
-                }
-            }
             right?.let { bmp ->
                 clipRect(left = bandLeft, top = 0f, right = w, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset(bandLeft.roundToInt(), 0))
@@ -764,11 +759,6 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
             }
         } else if (shift > 1f) {
             // الصفحة تحركات لليمن، فالبلاصة الخاوية على اليسار، وصفحة (index + 1) هي اللي كتدخل.
-            current?.let { bmp ->
-                clipRect(left = shift, top = 0f, right = w, bottom = h) {
-                    drawImage(bmp, dstOffset = IntOffset(shift.roundToInt(), 0))
-                }
-            }
             left?.let { bmp ->
                 clipRect(left = 0f, top = 0f, right = shift, bottom = h) {
                     drawImage(bmp, dstOffset = IntOffset((shift - w).roundToInt(), 0))
@@ -779,9 +769,13 @@ private fun NeighbourBackdrop(pagerState: PagerState, pages: List<PageData>, pal
 }
 
 /** نفس مسار الرسم ديال الصفحة الظاهرة، ولكن فـ bitmap بالقياس اللي غادي ياخدو بلاصتها. */
-private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette): Bitmap {
+private fun renderPageBitmap(context: Context, pd: PageData, w: Int, h: Int, pal: Palette,
+                             surahs: List<SurahInfo>, titleNumbers: Map<String, Int>): Bitmap {
     val v = MushafPageView(context)
     v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+    // نفس الزخرفة ديال الصفحة الحقيقية: بلاها الصفحة اللي كتدخل فالسحبة كتبان بلا عنوان.
+    v.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
+    v.setTitleNumbers(titleNumbers)
     v.setPage(
         pd.number,
         pd.lines,
