@@ -115,28 +115,10 @@ class MushafPageView @JvmOverloads constructor(
      * الإملاء القياسي (أ / ى / إنْـ). خمسة أسماء ف بيانات المصحف مكتوبين بشكل آخر،
      * فبلا هاد التصحيح كيطلعو عاديين بلا زخرفة: سبإ، الشوري، النبإ، الانفطار، الانشقاق.
      */
-    private fun bannerName(n: String): String {
-        val b = bareName(n)
-        return when (b) {
-            "سبإ" -> "سبأ"
-            "الشوري" -> "الشورى"
-            "النبإ" -> "النبأ"
-            "الانفطار" -> "الإنفطار"
-            "الانشقاق" -> "الإنشقاق"
-            else -> b
-        }
-    }
+    private fun bannerName(n: String): String = nameFontText(n)
 
     /** الاسم بلا حركات: الخط اللي عطانا المستعمل ما فيهش الحركات، و هو كيرسمها ف تصميمو. */
-    private fun bareName(n: String): String {
-        val sb = StringBuilder(n.length)
-        for (ch in n) {
-            val c = ch.code
-            if (c in 0x064B..0x065F || c == 0x0670 || c == 0x0653 || c == 0x0654 || c == 0x0655) continue
-            sb.append(ch)
-        }
-        return sb.toString()
-    }
+    private fun bareName(n: String): String = stripMarks(n)
 
     /**
      * بدايات السور ف هاد الصفحة: رقم السطر (سطر البسملة) و اسم السورة، بالترتيب.
@@ -452,6 +434,30 @@ class MushafPageView @JvmOverloads constructor(
 
         /** الصفحتان 1 و 2: حجم خط أصغر من المعياري، بلا تمديد أفقي (0.85 ف 1.35-1.37، 0.90 ف 1.38). */
         private const val NARROW_SCALE = 0.90f
+
+        /**
+         * الاسم كيفما كيرسمه خط أسماء السور: بلا حركات، و خمسة أسماء مصححين باش يطلعو
+         * مزخرفين. هاد الخط كيرسم «سُورَةُ» براسو، فكتمرر غير الاسم.
+         */
+        fun nameFontText(n: String): String = when (val b = stripMarks(n)) {
+            "سبإ" -> "سبأ"
+            "الشوري" -> "الشورى"
+            "النبإ" -> "النبأ"
+            "الانفطار" -> "الإنفطار"
+            "الانشقاق" -> "الإنشقاق"
+            else -> b
+        }
+
+        /** الاسم بلا حركات و لا علامات: الخط ما فيهمش، و كيرسمهم هو ف تصميمو. */
+        fun stripMarks(n: String): String {
+            val sb = StringBuilder(n.length)
+            for (ch in n) {
+                val c = ch.code
+                if (c in 0x064B..0x065F || c == 0x0670 || c == 0x0653 || c == 0x0654 || c == 0x0655) continue
+                sb.append(ch)
+            }
+            return sb.toString()
+        }
 
         fun arabicDigits(n: Int): String {
             // Western Arabic numerals are the convention used in the Moroccan reference UI.

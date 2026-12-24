@@ -95,6 +95,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberUpdatedState
+import ma.warsh.mushaf.MushafPageView
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -260,6 +261,19 @@ internal val LocalDark = compositionLocalOf { false }
 
 // One destination of the bar: the number (or the surah's name) over its caption. Shared by the bottom bar and the rail,
 // so both read the same.
+/** خط أسماء السور من assets، كيتحمل مرة وحدة و يبقى. */
+@Composable
+internal fun surahNameFamily(): androidx.compose.ui.text.font.FontFamily {
+    val ctx = LocalContext.current
+    return remember(ctx) {
+        val tf = runCatching {
+            android.graphics.Typeface.createFromAsset(ctx.assets, MushafPageView.SURAH_NAME_FONT)
+        }.getOrNull()
+        if (tf != null) androidx.compose.ui.text.font.FontFamily(tf)
+        else androidx.compose.ui.text.font.FontFamily.Default
+    }
+}
+
 @Composable
 internal fun TabValue(value: String, selected: Boolean, pal: Palette) {
     Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
@@ -828,8 +842,10 @@ internal fun SurahPickerWindow(
                                                 .padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 SurahNumberBadge(number, number in favorites) { onToggleFavorite(number) }
                                                 Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("سورة $name", color = pal.gold, fontSize = 21.sp, lineHeight = 26.sp,
-                                                        fontFamily = AppType.quran(font), textAlign = TextAlign.Center)
+                                                    // الاسم بخط أسماء السور نفسه (نفس خط الزخرفة ف الصفحة). هاد الخط
+                                                    // كيرسم «سُورَةُ» براسو، فكنمرر غير الاسم بلا «سورة».
+                                                    Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = 21.sp, lineHeight = 26.sp,
+                                                        fontFamily = surahNameFamily(), textAlign = TextAlign.Center)
                                                 }
                                                 Surface(shape = RoundedCornerShape(10.dp), color = pal.surahBadge) {
                                                     Text(if (number in MadaniSurahs) "مدنية" else "مكية", color = pal.onSurahBadge, fontSize = 13.sp,
