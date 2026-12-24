@@ -123,18 +123,18 @@ def main():
         y = int(h * 0.5)
         D.shell("input motionevent DOWN %d %d" % (int(w * mid[0]), y))
         time.sleep(0.4)
-        # أول خطوة صغيرة فقط: الإطار هنا كيبين الصفحة اللي كتدخل ف أول السحبة.
-        # إلا كانت خاوية، هادا هو الإطار اللي كيشوفو المستعمل قبل ما يبان النص.
-        D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * 0.08)), y))
-        time.sleep(0.35)
-        D.shot("r24%s-early-drag" % tag)
-        note("early %s drag (8%% of the way): screenshot taken before the page has moved far" % (tag or "forward"))
-        for k in range(1, 7):
+        # خطوة وحدة كبيرة: الإصبع كيمشي نيشان لـ45% من الطريق و كيتسنّى، فالإطار كيبين
+        # الصفحة اللي كتدخل و هي كبيرة فالشاشة — هادا اللي كيبين واش خاوية و لا مرسومة.
+        D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * 0.45)), y))
+        time.sleep(0.9)
+        D.shot("r24%s-mid-drag-45" % tag)
+        note("mid-drag %s at 45%%: the entering page fills nearly half the screen" % (tag or "forward"))
+        for k in range(2, 7):
             D.shell("input motionevent MOVE %d %d" % (int(w * (mid[0] + (mid[1] - mid[0]) * k / 6)), y))
             time.sleep(0.12)
         time.sleep(0.5)
         D.shot("r09%s-mid-drag" % tag)
-        note("mid-drag %s: screenshot taken with the finger still down at %d%% of the way" % (tag or "forward", 40))
+        note("mid-drag %s: screenshot taken with the finger still down" % (tag or "forward"))
         for k in range(1, 5):
             D.shell("input motionevent MOVE %d %d" % (int(w * (mid[1] + (end - mid[1]) * k / 4)), y))
             time.sleep(0.1)
@@ -213,6 +213,9 @@ def main():
     time.sleep(1.5)
     D.shot("r23-pitch-bars-hidden")
     note("pitch frames: page 3 with the bars shown (r22) and hidden (r23)")
+    # صفحة فيها شريط سورة ف الوضع الفاتح، و آخر صفحة: الزخرفة بلا بسملة (التوبة) و التقسيم القديم.
+    open_page(187, "r25-page-187-tawbah")
+    open_page(604, "r26-page-604-last")
     note("screen for the pitch frames: %dx%d" % D.screen())
 
     # 8. الإعدادات ف 1.40: سلايدر البسملة تحيد، ما بقى غير المظهر.
