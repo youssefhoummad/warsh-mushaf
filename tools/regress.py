@@ -392,7 +392,9 @@ def main():
     D.shell("settings put system user_rotation 0")
     time.sleep(3)
     D.shot("l05-back-to-portrait")
-    note("landscape: rotated back to portrait")
+    # الموضع خاصو يرجع: الصفحة ف العمودي مور الدوران هي نفسها اللي كانت ف الأفقي.
+    note("landscape: rotated back to portrait, page: %s" % bottom_value("page"))
+    note("portrait page before rotation was 305")
 
     # 10. بوابة الوضع العمودي: كل إطار من المرجع خاصو يبقى هو هو، حتى بيكسل.
     try:
