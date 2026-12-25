@@ -1,6 +1,7 @@
 package ma.warsh.mushaf
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Handler
@@ -135,8 +136,13 @@ internal class AyahPlayer(private val context: Context) {
     private var files: MutableList<IntArray> = mutableListOf()
     private var folder = ""
     private var generation = 0
+    private var title = ""
+    private var artist = "التلاوة"
+    private var savedToggle: (() -> Unit)? = null
+    private var savedStop: (() -> Unit)? = null
 
     fun stop() {
+        val wasActive = state != AyahAudioState.IDLE || player != null
         generation++
         files = mutableListOf()
         thread?.interrupt()
@@ -145,13 +151,51 @@ internal class AyahPlayer(private val context: Context) {
         runCatching { player?.release() }
         player = null
         state = AyahAudioState.IDLE
+        if (wasActive) {
+            runCatching { context.stopService(Intent(context, RecitationService::class.java)) }
+            releaseBridge()
+        }
     }
 
-    /** كيقرا المدى: لائحة (سورة، رقم الآية ف نص التطبيق). */
-    fun play(reciterKey: String, tracks: List<Pair<Int, Int>>) {
+    /**
+     * ميديا ديال النظام: نفس الـMediaSession و نفس الإشعار ديال التلاوة ف التطبيق، فكيبان ف شريط
+     * الإشعارات و ف شاشة القفل، و منو كيتسد الصوت بنفس زر النافذة.
+     */
+    private fun publishSystem(playing: Boolean) {
+        runCatching {
+            context.startService(
+                Intent(context, RecitationService::class.java)
+                    .putExtra(RecitationService.EXTRA_TITLE, title)
+                    .putExtra(RecitationService.EXTRA_ARTIST, artist)
+                    .putExtra(RecitationService.EXTRA_PLAYING, playing)
+            )
+        }
+    }
+
+    /** زر النظام كيدير نفس اللي كيدير زر النافذة: كيوقف التلاوة. */
+    private fun claimBridge() {
+        savedToggle = PlayerBridge.onToggle
+        savedStop = PlayerBridge.onStop
+        PlayerBridge.onToggle = { stop() }
+        PlayerBridge.onStop = { stop() }
+    }
+
+    private fun releaseBridge() {
+        PlayerBridge.onToggle = savedToggle
+        PlayerBridge.onStop = savedStop
+        savedToggle = null
+        savedStop = null
+    }
+
+    /** كيقرا المدى: لائحة (سورة، رقم الآية ف نص التطبيق)، و عنوان كيبان ف ميديا ديال النظام. */
+    fun play(reciterKey: String, tracks: List<Pair<Int, Int>>, title: String) {
         stop()
         if (tracks.isEmpty()) return
         val gen = generation
+        this.title = title
+        this.artist = runCatching { reciterByKey(reciterKey)?.name }.getOrNull() ?: "التلاوة"
+        claimBridge()
+        publishSystem(playing = true)
         folder = AyahAudio.folder(reciterKey)
         val list = mutableListOf<IntArray>()
         for ((s, a) in tracks) for (f in AyahAudio.filesFor(context, s, a)) list.add(intArrayOf(s, f))
@@ -162,7 +206,13 @@ internal class AyahPlayer(private val context: Context) {
         startNext(gen)
     }
 
-    private fun download(target: File, url: String): Boolean {
+    private val ioLock = Any()
+
+    /**
+     * تنزيل واحد ف كل مرة. بلا هاد القفل، الجلب المسبق و التنزيل اللي كيبدا ف نفس الوقت
+     * كانو كيكتبو نفس الملف .part، فالملف كيتشوه و اللاعب كيسالي الملف ف الحين.
+     */
+    private fun download(target: File, url: String): Boolean = synchronized(ioLock) {
         if (target.isFile && target.length() > 0) return true
         val part = File(target.parentFile, target.name + ".part")
         return runCatching {
@@ -221,7 +271,9 @@ internal class AyahPlayer(private val context: Context) {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
+        val t0 = android.os.SystemClock.elapsedRealtime()
         mp.setOnCompletionListener {
+            android.util.Log.i("AYAH", "completed $surah/$kufi after ${android.os.SystemClock.elapsedRealtime() - t0}ms")
             runCatching { mp.release() }
             if (player === mp) player = null
             startNext(gen)
@@ -238,6 +290,7 @@ internal class AyahPlayer(private val context: Context) {
             mp.start()
             player = mp
             state = AyahAudioState.PLAYING
+            publishSystem(playing = true)
             android.util.Log.i("AYAH", "playing $surah/$kufi dur=${mp.duration} left=${files.size}")
         }.onFailure {
             android.util.Log.i("AYAH", "prepare failed $surah/$kufi: $it")

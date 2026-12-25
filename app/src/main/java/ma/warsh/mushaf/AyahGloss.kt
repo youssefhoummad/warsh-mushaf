@@ -226,9 +226,15 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                     Box(Modifier.align(androidx.compose.ui.Alignment.CenterStart)) {
                         AyahPlayToggle(audio.state) {
                             if (audio.state == AyahAudioState.IDLE) {
-                                val tracks = state.rangeFor?.invoke(a, rangeMode, customEnd)
-                                    ?.map { it.surah to it.number } ?: listOf(a.surah to a.number)
-                                audio.play(reciterKey, tracks)
+                                val ayat = state.rangeFor?.invoke(a, rangeMode, customEnd) ?: listOf(a)
+                                val tracks = ayat.map { it.surah to it.number }
+                                val label = when (rangeMode) {
+                                    AyahRangeMode.AYAH -> "سورة ${a.surahName}، الآية ${a.number}"
+                                    AyahRangeMode.PAGE -> "سورة ${a.surahName}، من الآية ${a.number} لآخر الصفحة"
+                                    AyahRangeMode.SURAH -> "سورة ${a.surahName}، من الآية ${a.number}"
+                                    AyahRangeMode.CUSTOM -> "سورة ${a.surahName}، من الآية ${a.number} إلى ${customEnd}"
+                                }
+                                audio.play(reciterKey, tracks, label)
                             } else {
                                 audio.stop()
                             }

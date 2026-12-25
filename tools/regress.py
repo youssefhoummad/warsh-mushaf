@@ -442,7 +442,7 @@ def main():
             note("gloss forced: stop tapped on the same toggle")
         else:
             note("gloss forced: stop state of the toggle not found")
-        for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x][:12]:
+        for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x][:40]:
             note("gloss forced audio: %s" % ln.split("AYAH", 1)[1].strip())
         # السحب بين الآيتين: داخل مساحة نص الآية
         title_y = None
