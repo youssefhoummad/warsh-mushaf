@@ -367,8 +367,11 @@ def main():
     if w < h:
         w, h = h, w          # الدوران كيقلب المقاس، و wm size كيبقى كيعطي المقاس الأصلي
     note("landscape frame: %dx%d" % (w, h))
-    D.shell("input swipe %d %d %d %d 600 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.78), int(w * 0.5), int(h * 0.22)))
-    time.sleep(2)
+    # 3 سحبات باش نعبرو حدود صفحة (لائحة مستمرة: 4 سطور ف الشاشة، فالسحبة كتنقل شي 2-3 سطور)
+    for _ in range(3):
+        D.shell("input swipe %d %d %d %d 500 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.78), int(w * 0.5), int(h * 0.22)))
+        time.sleep(1.2)
+    time.sleep(1.0)
     D.shot("l02-landscape-scrolled")
     D.shell("input tap %d %d" % (int(w * 0.5), int(h * 0.5)))
     time.sleep(1.2)

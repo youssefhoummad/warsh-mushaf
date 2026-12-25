@@ -142,12 +142,6 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
-    // الوضع الأفقي: شاشة مستقلة ف LandscapeReader.kt. القرار كيتاخد هنا قبل أي سطر من
-    // القارئ العمودي؛ إلا كانت الشاشة عمودية كيدوز نفس المسار كيما كان بلا شي تبديل.
-    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-        LandscapeReader(pal = pal, startPage = initialPage, onPageSelected = onPageSelected)
-        return
-    }
     // خط الأسماء ف نافذتي السور و الصفحة: نفس خط نص التطبيق السابق (UthmanicWarsh) من الحزمة.
     val listFont = remember {
         val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
@@ -207,6 +201,21 @@ fun ComposeMushaf(
     // اسم السورة كما كيرسمه الخط → رقمها (خط الأسماء كيرسم بالرقم).
     val surahTitleNumbers = remember(surahs) {
         surahs.associate { MushafPageView.nameFontText(it.name) to it.number }
+    }
+    // الوضع الأفقي: شاشة مستقلة ف LandscapeReader.kt، بنفس الصفحة و نفس الرسم. القرار
+    // كيتاخد هنا قبل أي سطر من القارئ العمودي؛ إلا كانت الشاشة عمودية كيدوز نفس المسار
+    // كيما كان، بلا شي تبديل.
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        LandscapeReader(
+            pages = pages,
+            surahs = surahs,
+            pageMeta = pageMeta,
+            pal = pal,
+            startPage = initialPage,
+            surahTitleNumbers = surahTitleNumbers,
+            onPageSelected = onPageSelected,
+        )
+        return
     }
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
