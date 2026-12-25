@@ -399,6 +399,42 @@ def main():
         D.shell("input keyevent 4")
         time.sleep(0.8)
     gloss_probe(601, "105-1")
+    # 8d. نافذة الشرح مفتوحة من نقطة التشخيص (debug only): زر التشغيل و التعليق ف أعلى النافذة،
+    # و السحب بين الآيتين بإطار ف وسط السحب كتبان فيه الآيتين.
+    def forced_gloss(spec, tag):
+        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '%s'" % (D.PKG, spec))
+        time.sleep(3.5)
+        D.shot("gf-%s-open" % tag)
+        titles = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+        note("gloss forced %s: window title: %s" % (tag, titles[:1] or "none"))
+        return bool(titles)
+
+    if forced_gloss("2:44", "2-44"):
+        w, h = D.screen()
+        if D.tap_text(["تشغيل التلاوة"], 8):
+            time.sleep(1.0)
+            D.shot("gf-2-44-loading")
+            time.sleep(7.0)
+            D.shot("gf-2-44-playing")
+            note("gloss forced: play tapped, frames loading/playing taken")
+        else:
+            note("gloss forced: play button not found")
+        if D.tap_text(["تعليق التلاوة"], 8):
+            time.sleep(1.2)
+            D.shot("gf-2-44-paused")
+            note("gloss forced: pause tapped")
+        else:
+            note("gloss forced: pause button not found")
+        D.shot("gf-2-44-before-swipe")
+        D.shell("input swipe %d %d %d %d 3000 >/dev/null 2>&1 &" % (int(w * 0.85), int(h * 0.45), int(w * 0.12), int(h * 0.45)))
+        time.sleep(1.4)
+        D.shot("gf-2-44-mid-swipe")
+        note("gloss forced: mid-swipe frame taken (both ayat on screen)")
+        time.sleep(2.4)
+        D.shot("gf-2-44-after-swipe")
+        after = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+        note("gloss forced: after the swipe the window shows: %s" % (after[:1] or "none"))
+
     # الهامش: نقرة على الفراغ ما كتفتحش شي نافذة، و الشريطين كيتبدلو
     open_page(2, "g4-margin-page")
     w, h = D.screen()

@@ -86,6 +86,8 @@ internal class AyahGlossState {
     internal var ayat: List<Ayah> = emptyList()
     /** كيتعطى ف rememberAyahGlossState: الآية اللي استقرت عليها النافذة. */
     internal var settleOn: ((Ayah) -> Unit)? = null
+    /** تشخيص: حل النافذة على (سورة، آية) بلا نقرة. */
+    internal var forceOpen: ((Int, Int) -> Unit)? = null
 
     fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
@@ -100,6 +102,21 @@ internal class AyahGlossState {
         ayah = null
         words = emptyList()
         initialWord = -1
+    }
+}
+
+/**
+ * نقطة تشخيص للـdebug فقط: الفحص كيقدر يحل نافذة الشرح على آية معينة (سورة:آية) بلا ما يضرب
+ * على الصفحة. ف البناء العادي ما كاينش لا هاد الاسم لا اللي كيكتب فيه.
+ */
+internal object AyahGlossProbe {
+    var spec by mutableStateOf<String?>(null)
+    var token by mutableIntStateOf(0)
+
+    fun push(value: String?) {
+        if (value == null) return
+        spec = value
+        token++
     }
 }
 
@@ -119,6 +136,10 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
         }
     }
     state.ayat = resolver.allAyahs() ?: emptyList()
+    state.forceOpen = { s, a ->
+        val ay = resolver.ayahOf(s, a)
+        if (ay != null) state.show(ay, resolver.wordsOf(context, ay), resolver.tokenOf(ay, 0))
+    }
     state.settleOn = { next ->
         // آية أخرى: أول كلمة فيها هي اللي كتتحل مشروحة و مظللة، بحال النقرة على الكلمة.
         state.show(next, resolver.wordsOf(context, next), resolver.tokenOf(next, 0))
@@ -461,6 +482,12 @@ internal class AyahResolver(private val context: Context) {
         val word = s[5] + (glyph - s[1]).coerceIn(0, s[6] - 1)
         val a = list.firstOrNull { it.surah == s[3] && it.number == s[4] } ?: return null
         return a to word
+    }
+
+    /** آية برقمها (سورة، آية) من نص الحزمة. */
+    fun ayahOf(surah: Int, ayah: Int): Ayah? {
+        load()
+        return ayahs?.firstOrNull { it.surah == surah && it.number == ayah }
     }
 
     /**

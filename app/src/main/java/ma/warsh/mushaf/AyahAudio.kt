@@ -23,6 +23,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -233,7 +235,10 @@ internal fun AyahPlayButton(state: AyahAudioState, onClick: () -> Unit) {
                 )
             }
         } else {
-            Canvas(Modifier.size(22.dp).clickable(onClick = onClick)) {
+            Canvas(
+                Modifier.size(22.dp).clickable(onClick = onClick)
+                    .semantics { contentDescription = "تشغيل التلاوة" }
+            ) {
                 val p = Path().apply {
                     moveTo(size.width * 0.22f, size.height * 0.10f)
                     lineTo(size.width * 0.22f, size.height * 0.90f)
@@ -252,7 +257,10 @@ internal fun AyahPauseButton(active: Boolean, onClick: () -> Unit) {
     val pal = LocalPalette.current
     val tint = if (active) pal.accent else pal.muted
     Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(20.dp).clickable(onClick = onClick)) {
+        Canvas(
+            Modifier.size(20.dp).clickable(onClick = onClick)
+                .semantics { contentDescription = "تعليق التلاوة" }
+        ) {
             val w = size.width * 0.26f
             drawRect(tint, Offset(size.width * 0.16f, 0f), Size(w, size.height))
             drawRect(tint, Offset(size.width * 0.58f, 0f), Size(w, size.height))

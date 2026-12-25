@@ -230,6 +230,15 @@ fun ComposeMushaf(
     val ayahGloss = rememberAyahGlossState(context)
     // نافذة الشرح كتحل فوق الشريط السفلي: الشريط كيبان معاها دايما، حتى إلا كان مخفي قبل.
     LaunchedEffect(ayahGloss.open) { if (ayahGloss.open) chromeVisible = true }
+    // تشخيص للـdebug: نافذة الشرح على آية معينة من الـintent (الفحص ف CI).
+    LaunchedEffect(AyahGlossProbe.token) {
+        if (!ma.warsh.mushaf.BuildConfig.DEBUG) return@LaunchedEffect
+        val spec = AyahGlossProbe.spec ?: return@LaunchedEffect
+        val parts = spec.split(":")
+        val su = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: return@LaunchedEffect
+        val ay = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: return@LaunchedEffect
+        ayahGloss.forceOpen?.invoke(su, ay)
+    }
     val portrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
     val search = rememberSearchState(context)
     val gloss = rememberGlossState()

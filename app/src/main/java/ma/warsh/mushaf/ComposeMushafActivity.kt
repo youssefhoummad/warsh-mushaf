@@ -52,6 +52,19 @@ class ComposeMushafActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readGlossProbe(intent)
+    }
+
+    /** تشخيص للـdebug: `am start ... --es gloss "2:44"` كيحل نافذة الشرح على ديك الآية. */
+    private fun readGlossProbe(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
+        val v = intent?.getStringExtra("gloss")
+        if (!v.isNullOrBlank()) AyahGlossProbe.push(v)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // خلفية النافذة بلون الورق: ف الوضع الأفقي كيبقى شريط ديال النظام (قصّة الكاميرا ولا
@@ -65,6 +78,7 @@ class ComposeMushafActivity : ComponentActivity() {
                     android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        readGlossProbe(intent)
         if (!MushafPack.isInstalled(this)) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
