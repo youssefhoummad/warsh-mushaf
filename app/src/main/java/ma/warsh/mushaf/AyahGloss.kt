@@ -88,6 +88,8 @@ internal class AyahGlossState {
     internal var settleOn: ((Ayah) -> Unit)? = null
     /** تشخيص: حل النافذة على (سورة، آية) بلا نقرة. */
     internal var forceOpen: ((Int, Int) -> Unit)? = null
+    /** الآيات اللي كتتشغل حسب المدى المختار: من الآية اللي ف النافذة. */
+    internal var rangeFor: ((Ayah, AyahRangeMode, Int) -> List<Ayah>)? = null
 
     fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
@@ -140,6 +142,18 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
         val ay = resolver.ayahOf(s, a)
         if (ay != null) state.show(ay, resolver.wordsOf(context, ay), resolver.tokenOf(ay, 0))
     }
+    state.rangeFor = { cur, mode, customEnd ->
+        when (mode) {
+            AyahRangeMode.AYAH -> listOf(cur)
+            AyahRangeMode.PAGE -> {
+                val p = resolver.pageOf(cur.surah, cur.number)
+                if (p == null) listOf(cur)
+                else resolver.ayahsOnPage(p).filter { it.surah != cur.surah || it.number >= cur.number }
+            }
+            AyahRangeMode.SURAH -> state.ayat.filter { it.surah == cur.surah && it.number >= cur.number }
+            AyahRangeMode.CUSTOM -> state.ayat.filter { it.surah == cur.surah && it.number in cur.number..customEnd }
+        }
+    }
     state.settleOn = { next ->
         // آية أخرى: أول كلمة فيها هي اللي كتتحل مشروحة و مظللة، بحال النقرة على الكلمة.
         state.show(next, resolver.wordsOf(context, next), resolver.tokenOf(next, 0))
@@ -176,6 +190,13 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
     LaunchedEffect(state.generation) { audio.stop() }
     var tappedIndex by remember(state.generation) { mutableIntStateOf(state.initialWord) }
     var pageHeightPx by remember { mutableIntStateOf(0) }
+    // مدى التلاوة: الآية وحدها افتراضيا، و الترس كيبدلو.
+    var rangeOpen by remember { mutableStateOf(false) }
+    var rangeMode by remember { mutableStateOf(AyahRangeMode.AYAH) }
+    var customEnd by remember(state.generation) { mutableIntStateOf(a.number) }
+    val lastAyah = remember(a.surah, state.ayat) {
+        state.ayat.filter { it.surah == a.surah }.maxOfOrNull { it.number } ?: a.number
+    }
     val density = LocalDensity.current
     val startIndex = remember(a.surah, a.number, list) {
         list.indexOfFirst { it.surah == a.surah && it.number == a.number }.coerceAtLeast(0)
@@ -197,17 +218,37 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
-                // سطر علوي: التشغيل ف واحد الجانب، التعليق ف الجانب المقابل، و العنوان ف الوسط.
+                // سطر علوي: زر واحد (تشغيل/إيقاف) ف اليمين، ترس المدى ف اليسار، و العنوان ف الوسط.
                 Box(Modifier.fillMaxWidth()) {
                     Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 44.dp))
                     Box(Modifier.align(androidx.compose.ui.Alignment.CenterStart)) {
-                        AyahPlayButton(audio.state) { audio.play(reciterKey, a.surah, a.number) }
+                        AyahPlayToggle(audio.state) {
+                            if (audio.state == AyahAudioState.IDLE) {
+                                val tracks = state.rangeFor?.invoke(a, rangeMode, customEnd)
+                                    ?.map { it.surah to it.number } ?: listOf(a.surah to a.number)
+                                audio.play(reciterKey, tracks)
+                            } else {
+                                audio.stop()
+                            }
+                        }
                     }
                     Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) {
-                        AyahPauseButton(audio.state == AyahAudioState.PLAYING) { audio.stop() }
+                        AyahRangeGear(rangeOpen || rangeMode != AyahRangeMode.AYAH) {
+                            rangeOpen = !rangeOpen
+                        }
                     }
+                }
+                if (rangeOpen) {
+                    AyahRangePanel(
+                        mode = rangeMode,
+                        onMode = { m -> rangeMode = m; audio.stop() },
+                        currentAyah = a.number,
+                        customEnd = customEnd,
+                        lastAyah = lastAyah,
+                        onCustomEnd = { v -> customEnd = v; audio.stop() },
+                    )
                 }
                 AyahAudioNote(audio.state, audio.failed)
                 Spacer(Modifier.height(10.dp))
@@ -482,6 +523,27 @@ internal class AyahResolver(private val context: Context) {
         val word = s[5] + (glyph - s[1]).coerceIn(0, s[6] - 1)
         val a = list.firstOrNull { it.surah == s[3] && it.number == s[4] } ?: return null
         return a to word
+    }
+
+    /** الصفحة اللي فيها الآية. */
+    fun pageOf(surah: Int, ayah: Int): Int? {
+        load()
+        val m = segments ?: return null
+        for ((page, rows) in m) for (s in rows) if (s[3] == surah && s[4] == ayah) return page
+        return null
+    }
+
+    /** آيات الصفحة بالترتيب (من أول آية كتبدا فيها لآخر واحدة). */
+    fun ayahsOnPage(page: Int): List<Ayah> {
+        load()
+        val list = ayahs ?: return emptyList()
+        val rows = segments?.get(page) ?: return emptyList()
+        val out = ArrayList<Ayah>()
+        for (s in rows) {
+            val a = list.firstOrNull { it.surah == s[3] && it.number == s[4] } ?: continue
+            if (out.none { it.surah == a.surah && it.number == a.number }) out.add(a)
+        }
+        return out
     }
 
     /** آية برقمها (سورة، آية) من نص الحزمة. */

@@ -6,11 +6,19 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,9 +31,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +55,9 @@ import java.net.URL
  * الترقيم: ملفات everyayah بالعدد الكوفي (6236) و نص التطبيق بالعدد المدني الأخير (6214)،
  * فـ 59 سورة فيها فرق. ayah-audio-map.json كيعطي لكل آية ف التطبيق مدى ملفاتها الكوفية،
  * و الآية اللي كتفرق على جوج ملفات كتتشغل بجوج على التتابع.
+ *
+ * المدى: الآية اللي ف النافذة وحدها (الافتراضي)، الصفحة من ديك الآية لآخرها، السورة من ديك
+ * الآية لآخرها، ولا مدى مخصص (من الآية اللي ف النافذة حتى آية كيختارها بالزيادة و النقصان).
  */
 internal object AyahAudio {
 
@@ -96,12 +107,20 @@ internal object AyahAudio {
     }
 }
 
+/** مدى التلاوة اللي كيختارو المستخدم من الترس. */
+internal enum class AyahRangeMode(val label: String) {
+    AYAH("هذه الآية فقط"),
+    PAGE("هذه الصفحة"),
+    SURAH("هذه السورة"),
+    CUSTOM("مخصص"),
+}
+
 /** حالة التشغيل: واقف، كيتنزّل، كيقرا. */
 internal enum class AyahAudioState { IDLE, LOADING, PLAYING }
 
 /**
- * مشغل الآية: كينزّل ملفات الآية مرة وحدة و كيحفظهم، و من بعد كيقرا بالتتابع.
- * stop() كيسد اللاعب و كيلغي أي تنزيل جاري.
+ * مشغل المدى: كياخد لائحة (سورة، آية) و كيقرا ملفاتها بالتتابع، و كينزّل كل ملف قبل ما
+ * يبدا فيه و كيجهّز اللي من بعدو. stop() كيسد اللاعب و كيلغي التنزيل الجاري.
  */
 internal class AyahPlayer(private val context: Context) {
 
@@ -113,14 +132,13 @@ internal class AyahPlayer(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var thread: Thread? = null
-    private var queue: MutableList<Int> = mutableListOf()
+    private var files: MutableList<IntArray> = mutableListOf()
     private var folder = ""
-    private var surah = 0
     private var generation = 0
 
     fun stop() {
         generation++
-        queue = mutableListOf()
+        files = mutableListOf()
         thread?.interrupt()
         thread = null
         runCatching { player?.stop() }
@@ -129,37 +147,19 @@ internal class AyahPlayer(private val context: Context) {
         state = AyahAudioState.IDLE
     }
 
-    /** كيقرا الآية (سورة، رقم ف نص التطبيق) بالقارئ المختار. */
-    fun play(reciterKey: String, surah: Int, ayah: Int) {
+    /** كيقرا المدى: لائحة (سورة، رقم الآية ف نص التطبيق). */
+    fun play(reciterKey: String, tracks: List<Pair<Int, Int>>) {
         stop()
+        if (tracks.isEmpty()) return
         val gen = generation
-        val files = AyahAudio.filesFor(context, surah, ayah)
-        if (files.isEmpty()) return
-        val dir = AyahAudio.folder(reciterKey)
-        this.folder = dir
-        this.surah = surah
+        folder = AyahAudio.folder(reciterKey)
+        val list = mutableListOf<IntArray>()
+        for ((s, a) in tracks) for (f in AyahAudio.filesFor(context, s, a)) list.add(intArrayOf(s, f))
+        files = list
         failed = false
-        android.util.Log.i("AYAH", "play reciter=$reciterKey folder=$dir surah=$surah ayah=$ayah files=$files")
         state = AyahAudioState.LOADING
-        thread = Thread {
-            var ok = true
-            for (f in files) {
-                if (!download(AyahAudio.cacheFile(context, dir, surah, f), AyahAudio.url(dir, surah, f))) {
-                    ok = false; break
-                }
-            }
-            main.post {
-                if (gen != generation) return@post
-                android.util.Log.i("AYAH", "download done ok=$ok gen=$gen")
-                if (!ok) {
-                    failed = true
-                    state = AyahAudioState.IDLE
-                } else {
-                    queue = files.toMutableList()
-                    startNext(gen)
-                }
-            }
-        }.also { it.isDaemon = true; it.start() }
+        android.util.Log.i("AYAH", "play reciter=$reciterKey folder=$folder tracks=${tracks.size} files=${list.size} first=${tracks.first()}")
+        startNext(gen)
     }
 
     private fun download(target: File, url: String): Boolean {
@@ -177,21 +177,43 @@ internal class AyahPlayer(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    /** كيبدا الملف الجاي ف التتابع؛ فاش كيسالي الكل كيرجع واقف. */
+    /** كيجهّز الملف الجاي ف الخلفية بلا ما يبدل الحالة. */
+    private fun prefetch(surah: Int, kufi: Int, gen: Int) {
+        val file = AyahAudio.cacheFile(context, folder, surah, kufi)
+        if (file.isFile) return
+        Thread {
+            if (gen == generation) download(file, AyahAudio.url(folder, surah, kufi))
+        }.also { it.isDaemon = true; it.start() }
+    }
+
     private fun startNext(gen: Int) {
         if (gen != generation) return
-        val next = queue.firstOrNull()
-        if (next == null) {
+        if (files.isEmpty()) {
             state = AyahAudioState.IDLE
             return
         }
-        queue.removeAt(0)
-        val file = AyahAudio.cacheFile(context, folder, surah, next)
+        val item = files.removeAt(0)
+        val surah = item[0]
+        val kufi = item[1]
+        val file = AyahAudio.cacheFile(context, folder, surah, kufi)
         if (!file.isFile) {
-            failed = true
-            state = AyahAudioState.IDLE
+            state = AyahAudioState.LOADING
+            thread = Thread {
+                val ok = download(file, AyahAudio.url(folder, surah, kufi))
+                main.post {
+                    if (gen != generation) return@post
+                    android.util.Log.i("AYAH", "download $surah/$kufi ok=$ok")
+                    if (!ok) {
+                        failed = true
+                        state = AyahAudioState.IDLE
+                    } else {
+                        startNext(gen)
+                    }
+                }
+            }.also { it.isDaemon = true; it.start() }
             return
         }
+        if (files.isNotEmpty()) prefetch(files.first()[0], files.first()[1], gen)
         val mp = MediaPlayer()
         mp.setAudioAttributes(
             AudioAttributes.Builder()
@@ -216,63 +238,138 @@ internal class AyahPlayer(private val context: Context) {
             mp.start()
             player = mp
             state = AyahAudioState.PLAYING
-            android.util.Log.i("AYAH", "playing $file dur=${mp.duration}")
+            android.util.Log.i("AYAH", "playing $surah/$kufi dur=${mp.duration} left=${files.size}")
         }.onFailure {
-            android.util.Log.i("AYAH", "prepare failed $file: $it")
+            android.util.Log.i("AYAH", "prepare failed $surah/$kufi: $it")
             runCatching { mp.release() }
             if (gen == generation) { failed = true; state = AyahAudioState.IDLE }
         }
     }
 }
 
-/** زر التشغيل: مثلث، و كيولي دايرة ديال التحميل فاش كيتنزّل. */
+/**
+ * زر واحد على اليمين: مثلث (واقف) ← دايرة (كيتنزّل) ← مربع (كيقرا). الضغط فاش كيقرا كيوقف.
+ */
 @Composable
-internal fun AyahPlayButton(state: AyahAudioState, onClick: () -> Unit) {
+internal fun AyahPlayToggle(state: AyahAudioState, onClick: () -> Unit) {
     val pal = LocalPalette.current
     val tint = pal.accent
+    val desc = if (state == AyahAudioState.IDLE) "تشغيل التلاوة" else "إيقاف التلاوة"
     Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-        if (state == AyahAudioState.LOADING) {
-            Canvas(Modifier.size(20.dp)) {
-                drawArc(
+        Canvas(
+            Modifier.size(22.dp).clickable(onClick = onClick).semantics { contentDescription = desc }
+        ) {
+            when (state) {
+                AyahAudioState.LOADING -> drawArc(
                     color = tint, startAngle = 0f, sweepAngle = 300f, useCenter = false,
-                    style = Stroke(width = size.width * 0.12f),
+                    style = Stroke(width = size.width * 0.14f),
                 )
-            }
-        } else {
-            Canvas(
-                Modifier.size(22.dp).clickable(onClick = onClick)
-                    .semantics { contentDescription = "تشغيل التلاوة" }
-            ) {
-                val p = Path().apply {
-                    moveTo(size.width * 0.22f, size.height * 0.10f)
-                    lineTo(size.width * 0.22f, size.height * 0.90f)
-                    lineTo(size.width * 0.88f, size.height * 0.50f)
-                    close()
+                AyahAudioState.PLAYING -> {
+                    val w = size.width * 0.34f
+                    drawRect(tint, Offset((size.width - w) / 2f, size.height * 0.10f), Size(w, size.height * 0.80f))
                 }
-                drawPath(p, tint)
+                AyahAudioState.IDLE -> {
+                    val p = Path().apply {
+                        moveTo(size.width * 0.22f, size.height * 0.10f)
+                        lineTo(size.width * 0.22f, size.height * 0.90f)
+                        lineTo(size.width * 0.88f, size.height * 0.50f)
+                        close()
+                    }
+                    drawPath(p, tint)
+                }
             }
         }
     }
 }
 
-/** زر التعليق: جوج خطوط، كيتلون غير فاش كاينة شي تلاوة. */
+/** ترس على اليسار: كيحل مدى التلاوة. */
 @Composable
-internal fun AyahPauseButton(active: Boolean, onClick: () -> Unit) {
+internal fun AyahRangeGear(active: Boolean, onClick: () -> Unit) {
     val pal = LocalPalette.current
     val tint = if (active) pal.accent else pal.muted
     Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
         Canvas(
-            Modifier.size(20.dp).clickable(onClick = onClick)
-                .semantics { contentDescription = "تعليق التلاوة" }
+            Modifier.size(22.dp).clickable(onClick = onClick).semantics { contentDescription = "مدى التلاوة" }
         ) {
-            val w = size.width * 0.26f
-            drawRect(tint, Offset(size.width * 0.16f, 0f), Size(w, size.height))
-            drawRect(tint, Offset(size.width * 0.58f, 0f), Size(w, size.height))
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val rOuter = size.width * 0.44f
+            val rInner = size.width * 0.20f
+            // التروس: تمن أسنان قصيرة حول الحلقة.
+            for (i in 0 until 8) {
+                val a = (i * 45f) * (Math.PI / 180f).toFloat()
+                val x0 = c.x + rOuter * 0.78f * kotlin.math.cos(a)
+                val y0 = c.y + rOuter * 0.78f * kotlin.math.sin(a)
+                val x1 = c.x + rOuter * kotlin.math.cos(a)
+                val y1 = c.y + rOuter * kotlin.math.sin(a)
+                drawLine(tint, Offset(x0, y0), Offset(x1, y1), strokeWidth = size.width * 0.13f)
+            }
+            drawCircle(tint, radius = rOuter * 0.62f, center = c, style = Stroke(width = size.width * 0.13f))
+            drawCircle(tint, radius = rInner * 0.55f, center = c)
         }
     }
 }
 
-/** سطر تحت العنوان: كيتنزّل، كيقرا، ولا تعذّر. */
+/**
+ * مدى التلاوة داخل النافذة: أربعة اختيارات، و «مخصص» كيبان تحتها من الآية اللي ف النافذة
+ * حتى آية كيختارها بالزيادة و النقصان.
+ */
+@Composable
+internal fun AyahRangePanel(
+    mode: AyahRangeMode,
+    onMode: (AyahRangeMode) -> Unit,
+    currentAyah: Int,
+    customEnd: Int,
+    lastAyah: Int,
+    onCustomEnd: (Int) -> Unit,
+) {
+    val pal = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(14.dp)).background(pal.bottomBar.copy(alpha = 0.6f))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        for (m in AyahRangeMode.values()) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onMode(m) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(18.dp).clip(CircleShape)
+                        .background(if (m == mode) pal.accent else Color.Transparent)
+                        .then(Modifier),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(m.label, color = if (m == mode) pal.accent else pal.ink, fontSize = 15.sp,
+                    fontFamily = AppType.ui)
+            }
+            if (m == AyahRangeMode.CUSTOM && mode == AyahRangeMode.CUSTOM) {
+                Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 2.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("من الآية $currentAyah إلى الآية", color = pal.muted, fontSize = 14.sp,
+                        fontFamily = AppType.ui)
+                    Spacer(Modifier.width(8.dp))
+                    StepChip("−") { if (customEnd > currentAyah) onCustomEnd(customEnd - 1) }
+                    Text("$customEnd", color = pal.ink, fontSize = 15.sp, fontFamily = AppType.ui,
+                        modifier = Modifier.padding(horizontal = 8.dp))
+                    StepChip("+") { if (customEnd < lastAyah) onCustomEnd(customEnd + 1) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepChip(text: String, onClick: () -> Unit) {
+    val pal = LocalPalette.current
+    Box(
+        Modifier.size(30.dp).clip(CircleShape).background(pal.surface).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = pal.accent, fontSize = 17.sp, fontFamily = AppType.ui)
+    }
+}
+
+/** سطر تحت العنوان: كيتنزّل، ولا تعذّر. */
 @Composable
 internal fun AyahAudioNote(state: AyahAudioState, failed: Boolean) {
     val pal = LocalPalette.current
@@ -283,5 +380,5 @@ internal fun AyahAudioNote(state: AyahAudioState, failed: Boolean) {
     }
     if (text.isEmpty()) return
     Text(text, color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui,
-        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        modifier = Modifier.fillMaxWidth().height(18.dp), textAlign = TextAlign.Center)
 }
