@@ -368,6 +368,7 @@ def main():
                 note("gloss %s: window opened at y=%.2f -> %s" % (tag, fy, titles[0]))
                 D.shot("g2-%s-window" % tag)
                 return True
+            D.shot("g2-%s-after-tap-y%.2f" % (tag, fy))
             D.shell("input keyevent 4")
             time.sleep(0.7)
         note("gloss %s: no window opened at any of the tried heights" % tag)

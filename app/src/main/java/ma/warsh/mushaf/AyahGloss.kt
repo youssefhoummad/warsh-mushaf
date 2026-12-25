@@ -86,6 +86,7 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) { resolver.ayahAt(p.first, p.second, p.third) }
+        android.util.Log.i("GLOSS", "resolve page=${p.first} line=${p.second} glyph=${p.third} -> $found")
         state.pending = null
         if (found != null) {
             val words = withContext(Dispatchers.Default) { resolver.wordsOf(context, found) }
@@ -157,7 +158,9 @@ internal fun Modifier.ayahGlossTap(
         val pd = pages.getOrNull(pageIndex()) ?: return@awaitEachGesture
         val b = box()
         val hit = resolver.pointToLineGlyph(context, pd, b.width.toFloat(), b.height - padTopPx,
-            down.position.x, down.position.y - padTopPx) ?: return@awaitEachGesture
+            down.position.x, down.position.y - padTopPx)
+        android.util.Log.i("GLOSS", "tap page=${pd.number} box=${b.width}x${b.height} at=(${down.position.x},${down.position.y}) hit=$hit")
+        if (hit == null) return@awaitEachGesture
         up.consume()
         state.pending = Triple(pd.number, hit.first, hit.second)
     }
