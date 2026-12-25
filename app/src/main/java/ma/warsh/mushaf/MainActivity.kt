@@ -57,6 +57,14 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
+        // الحزمة مثبتة و هاد الشاشة ما بقاش عندها دور: كنحولو للقارئ الجديد. القارئ القديم
+        // بقى ف الكود كما هو، و ما بقاش يوصل ليه حد.
+        if (MushafPack.isInstalled(this)) {
+            android.util.Log.i("ENTRY", "old reader asked for: going to the new reader")
+            startActivity(Intent(this, ComposeMushafActivity::class.java))
+            finish()
+            return
+        }
         android.util.Log.i("ENTRY", "old reader shown (pack already installed)")
 
         pages = MushafRepository.loadPages(this)

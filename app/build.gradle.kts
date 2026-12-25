@@ -26,8 +26,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // كل بناء كيفوت بيه رقم جديد، باش يبان من شاشة «الإصدار» أشمن نسخة مثبّتة على الهاتف.
-        versionCode = 107
-        versionName = "1.52.57"
+        versionCode = 108
+        versionName = "1.52.58"
     }
 
     signingConfigs {

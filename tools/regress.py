@@ -399,35 +399,6 @@ def main():
         D.shell("input keyevent 4")
         time.sleep(0.8)
     gloss_probe(601, "105-1")
-    # 8e. مسار التثبيت: بلا حزمة ← شاشة التثبيت ← تثبيت ← القارئ الجديد (ماشي القديم).
-    D.shell("logcat -c")
-    D.shell("pm clear %s" % D.PKG)
-    time.sleep(1.0)
-    D.shell("am start -n %s/.MainActivity" % D.PKG)
-    time.sleep(3.0)
-    D.shot("in-1-installer")
-    installer_text = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
-    note("install path: installer screen shows: %s" % (" | ".join(installer_text[:6]) or "none"))
-    if os.path.isfile("good.zip"):
-        D.adb("push", "good.zip", "/sdcard/MushafPack.zip", timeout=300)
-    D.shell("am start -n %s/.MainActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
-    time.sleep(6.0)
-    D.shot("in-2-after-install")
-    entry = [x for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
-    for ln in entry[-4:]:
-        note("install path: %s" % ln.split("ENTRY", 1)[1].strip())
-    bottom = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
-    note("install path: after install the bottom bar has: %s" % (bottom or "none"))
-    # و من بعد من الأيقونة
-    D.shell("am force-stop %s" % D.PKG)
-    time.sleep(1.0)
-    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
-    time.sleep(3.5)
-    D.shot("in-3-from-icon")
-    entry2 = [x for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
-    for ln in entry2[-2:]:
-        note("install path (from icon): %s" % ln.split("ENTRY", 1)[1].strip())
-
     # 8d. نافذة الشرح مفتوحة من نقطة التشخيص (debug only): زر التشغيل و التعليق ف أعلى النافذة،
     # و السحب بين الآيتين بإطار ف وسط السحب كتبان فيه الآيتين.
     def forced_gloss(spec, tag):
@@ -655,6 +626,63 @@ def main():
     except Exception as e:  # noqa: BLE001
         note("portrait baseline: FAILED - could not compare (%s)" % e)
         GATE_FAIL.append("portrait")
+
+    # 11. مسار الدخول: بلا حزمة ← شاشة التثبيت ← تثبيت ← القارئ الجديد، و من بعد من الأيقونة.
+    def entry_log():
+        return [x.split("ENTRY", 1)[1].strip() for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
+
+    def wait_entry(needle, secs=25):
+        t0 = time.time()
+        while time.time() - t0 < secs:
+            if any(needle in x for x in entry_log()):
+                return True
+            time.sleep(1.0)
+        return False
+
+    D.shell("logcat -c")
+    D.shell("pm clear %s" % D.PKG)
+    time.sleep(1.0)
+    D.shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % D.PKG)
+    time.sleep(4.0)
+    D.shot("in-1-no-pack")
+    t1 = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
+    note("entry: with no pack, the icon lands on: %s" % (" | ".join(t1[:6]) or "none"))
+    if not any("تثبيت" in x for x in t1):
+        GATE_FAIL.append("entry:no-installer")
+    if os.path.isfile("good.zip"):
+        D.adb("push", "good.zip", "/sdcard/MushafPack.zip", timeout=300)
+    D.shell("am start -n %s/.MainActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
+    installed = wait_entry("pack installed", 40)
+    time.sleep(3.0)
+    D.shot("in-2-after-install")
+    for ln in entry_log()[-4:]:
+        note("entry: %s" % ln)
+    if not installed:
+        GATE_FAIL.append("entry:install-not-confirmed")
+    if not any("new reader shown" in x for x in entry_log()):
+        GATE_FAIL.append("entry:install-did-not-open-reader")
+    # من الأيقونة، و التطبيق مسدود
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("logcat -c")
+    time.sleep(1.0)
+    D.shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % D.PKG)
+    time.sleep(5.0)
+    D.shot("in-3-from-icon")
+    for ln in entry_log()[-3:]:
+        note("entry (from icon): %s" % ln)
+    if not any("new reader shown" in x for x in entry_log()):
+        GATE_FAIL.append("entry:icon-did-not-open-reader")
+    if any("old reader shown" in x for x in entry_log()):
+        GATE_FAIL.append("entry:icon-opened-old-reader")
+    # القارئ القديم: الطلب عليه كيرجع للجديد
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.MainActivity" % D.PKG)
+    time.sleep(4.0)
+    D.shot("in-4-old-unreachable")
+    for ln in entry_log()[-3:]:
+        note("entry (old reader asked for): %s" % ln)
+    if any("old reader shown" in x for x in entry_log()):
+        GATE_FAIL.append("entry:old-reader-reachable")
 
     if GATE_FAIL:
         note("MID-DRAG GATE FAILED for: %s" % ", ".join(GATE_FAIL))
