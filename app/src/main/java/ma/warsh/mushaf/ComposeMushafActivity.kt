@@ -42,7 +42,10 @@ class ComposeMushafActivity : ComponentActivity() {
                     abs(ev.x - downX) <= slop && abs(ev.y - downY) <= slop &&
                     ev.eventTime - downAt <= 400
                 ) {
-                    onPageTap?.invoke()
+                    // اللمسة كتتقرا هنا قبل ما توصل للواجهة، و النقر على آية كيتقرا ف الواجهة.
+                    // كنأخرو التبديل إطار واحد باش الواجهة تعالج اللمسة أولا: إلا كانت على آية
+                    // و حلات نافذة الشرح، التبديل كيلقى النافذة مفتوحة و ما كيديرش والو.
+                    window.decorView.post { onPageTap?.invoke() }
                 }
             }
         }

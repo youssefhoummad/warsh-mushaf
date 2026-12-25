@@ -355,6 +355,49 @@ def main():
     # 8b. إطار داكن حتمي: نفس الصفحة ف كل run، باش بصمة الوضع العمودي تقدر تعوّل عليه.
     open_page(305, "r29-dark-305", theme="dark")
 
+    # 8c. شرح كلمات الآية بالنقر (الوضع العمودي فقط، AyahGloss.kt): النقر على نص آية كيفتح
+    # نافذة فيها كلماتها و شرحها من word-glosses.json. النافذة كتتعرّف من عنوانها «سورة …، الآية …».
+    def gloss_probe(page, tag, ys=(0.30, 0.42, 0.55, 0.68)):
+        open_page(page, "g1-%s-page" % tag)
+        w, h = D.screen()
+        for fy in ys:
+            D.shell("input tap %d %d" % (w // 2, int(h * fy)))
+            time.sleep(1.6)
+            titles = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+            if titles:
+                note("gloss %s: window opened at y=%.2f -> %s" % (tag, fy, titles[0]))
+                D.shot("g2-%s-window" % tag)
+                return True
+            D.shell("input keyevent 4")
+            time.sleep(0.7)
+        note("gloss %s: no window opened at any of the tried heights" % tag)
+        return False
+
+    gloss_probe(2, "2-1")
+    if gloss_probe(294, "18-10"):
+        # نافذة طويلة: السحب داخلها خاصو يحرّك الكلمات
+        w, h = D.screen()
+        D.shot("g3-18-10-before-scroll")
+        D.shell("input swipe %d %d %d %d 500 >/dev/null 2>&1" % (w // 2, int(h * 0.62), w // 2, int(h * 0.40)))
+        time.sleep(1.2)
+        D.shot("g3-18-10-after-scroll")
+        note("gloss 18-10: scrolled inside the window")
+        D.shell("input keyevent 4")
+        time.sleep(0.8)
+    gloss_probe(601, "105-1")
+    # الهامش: نقرة على الفراغ ما كتفتحش شي نافذة، و الشريطين كيتبدلو
+    open_page(2, "g4-margin-page")
+    w, h = D.screen()
+    D.shot("g4-margin-bars-shown")
+    D.shell("input tap %d %d" % (int(w * 0.02), int(h * 0.45)))
+    time.sleep(1.2)
+    D.shot("g4-margin-bars-hidden")
+    titles = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+    note("gloss margin: window after margin tap: %s" % (titles[:1] or "none"))
+    D.shell("input tap %d %d" % (int(w * 0.02), int(h * 0.45)))
+    time.sleep(1.2)
+    D.shot("g4-margin-bars-back")
+
     # 9. الوضع الأفقي: شاشة مستقلة (LandscapeReader.kt)، قراءة مستمرة. كتجي ف الآخر و
     # كترجع الدوران كيما كان، فالوضع العمودي ما كيتأثرش. صفحة 305 كتفتح ف العمودي قبل
     # الدوران، فالصورة ديال الأفقي كتبين نفس الموضع — للمقارنة ديال شكل الخط.

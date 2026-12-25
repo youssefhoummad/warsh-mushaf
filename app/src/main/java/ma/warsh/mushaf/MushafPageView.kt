@@ -506,10 +506,10 @@ class MushafPageView @JvmOverloads constructor(
          * بخطوطها: الوسيط 16.497 (أطول سطر ف الكتاب كله 17.683 ف الصفحة 576، وهو شاذ).
          * على هاد القياس كيتحسب حجم خط واحد لكل المصحف: maxW / BOOK_LINE_EM.
          */
-        private const val BOOK_LINE_EM = 16.497f
+        const val BOOK_LINE_EM = 16.497f
 
         /** الصفحتان 1 و 2: حجم خط أصغر من المعياري، بلا تمديد أفقي (0.85 ف 1.35-1.37، 0.90 ف 1.38). */
-        private const val NARROW_SCALE = 0.90f
+        const val NARROW_SCALE = 0.90f
 
         /**
          * الاسم كيفما كيرسمه خط أسماء السور: بلا حركات، و خمسة أسماء مصححين باش يطلعو

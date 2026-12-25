@@ -226,6 +226,9 @@ fun ComposeMushaf(
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
     val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
     // البحث: حالته و زرّه و نتائجه ف SearchFeature.kt. شرح الكلمة: WordGloss.kt.
+    // النقر على الآية لشرح كلماتها: AyahGloss.kt، ف الوضع العمودي وحده.
+    val ayahGloss = rememberAyahGlossState(context)
+    val portrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
     val search = rememberSearchState(context)
     val gloss = rememberGlossState()
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
@@ -245,7 +248,7 @@ fun ComposeMushaf(
     // تبديل الشريطين: مسار واحد للحالة، يستدعيه مسار Compose ومسار النشاط.
     // التبديل يقع مرة واحدة كل 250 مللي ثانية، فلمسة واحدة لا تقلب الحالة مرتين.
     val toggleChrome: () -> Unit = {
-        if (!search.open && window.isEmpty()) {
+        if (!search.open && window.isEmpty() && !ayahGloss.open) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastToggleAt > 250) {
                 lastToggleAt = now
@@ -369,6 +372,17 @@ fun ComposeMushaf(
                         // لمسة واحدة: الشريطين. ما كتستهلكش السحب، فالسحب بين الصفحات كيبقى
                         // للـpager كما كان.
                         .pointerInput(Unit) { detectTapGestures { mark = null; toggleChrome() } }
+                        // نقرة على نص آية: نافذة شرح كلماتها (AyahGloss.kt). ما كتاخدش النقرة
+                        // إلا إلا كان تحت الإصبع نص آية، فالشريطين كيتبدلو بالنقرة على الفراغ.
+                        .ayahGlossTap(
+                            state = ayahGloss,
+                            context = context,
+                            pages = pages,
+                            pageIndex = { pagerState.currentPage },
+                            box = { pageBox },
+                            padTopPx = topPadPx,
+                            enabled = portrait,
+                        )
                         // الضغط المطوّل على اسم السورة: الإيماءة و حالتها ف SurahTitlePress.kt.
                         .surahTitleLongPress(
                             pages = pages,
@@ -438,6 +452,7 @@ fun ComposeMushaf(
 
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
                     GlossOverlay(gloss)
+                    AyahGlossHost(ayahGloss)
 
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->
