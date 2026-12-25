@@ -239,14 +239,16 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .pointerInput(built) {
-                                detectTapGestures { pos ->
-                                    val l = layout ?: return@detectTapGestures
+                                // الضغطة الطويلة على الكلمة كتشرحها، و الضغطة القصيرة كتبقى كتشرحها زادة.
+                                fun wordAtPos(pos: androidx.compose.ui.geometry.Offset) {
+                                    val l = layout ?: return
                                     val offset = l.getOffsetForPosition(pos)
                                     // الكلمة الملموسة: أي آية فيها هاد الموضع، و الموضع داخلها.
-                                    val hit = built.second.lastOrNull { it.second <= offset } ?: return@detectTapGestures
+                                    val hit = built.second.lastOrNull { it.second <= offset } ?: return
                                     val local = offset - hit.second
                                     if (local >= 0 && local <= hit.first.text.length) onWordTap(hit.first, local)
                                 }
+                                detectTapGestures(onLongPress = { wordAtPos(it) }, onTap = { wordAtPos(it) })
                             })
                 }
             }

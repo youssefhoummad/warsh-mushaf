@@ -74,34 +74,3 @@ private fun Section(title: String, body: String, pal: ma.warsh.mushaf.oldui.Pale
         }
     }
 }
-
-/**
- * نافذة شرح كلمة: الكلمة في عنوانها و شرحها تحتها، من ملف شرح الغريب.
- * كلمة بلا شرح كتقول «لا يوجد شرح لهذه الكلمة» و ما كتخمّنش.
- */
-@Composable
-internal fun GlossWindow(word: String, surahName: String, ayahNumber: Int, meaning: String?, onDismiss: () -> Unit) {
-    val pal = LocalPalette.current
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
-    WindowLayer(onDismiss = onDismiss) { win ->
-        WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 20.dp, vertical = 4.dp)) {
-                Text("سورة $surahName - الآية $ayahNumber", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
-                Spacer(Modifier.height(6.dp))
-                Text(word, color = pal.accent, fontSize = 24.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold,
-                    fontFamily = AppType.ui)
-                Spacer(Modifier.height(8.dp))
-                if (meaning.isNullOrBlank()) {
-                    Text("لا يوجد شرح لهذه الكلمة.", color = pal.muted, fontSize = 15.sp, fontFamily = AppType.ui)
-                } else {
-                    Column(Modifier.fillMaxWidth().heightIn(max = maxHeight - 120.dp).verticalScroll(rememberScrollState())) {
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.surfaceHigh).padding(10.dp)) {
-                            Text(meaning, color = pal.ink, fontSize = 16.sp, lineHeight = 26.sp, fontFamily = AppType.ui)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-    }
-}

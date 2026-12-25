@@ -198,7 +198,8 @@ fun ComposeMushaf(
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
     val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
-    var glossFor by remember { mutableStateOf<Triple<Ayah, Int, String>?>(null) }
+    // شرح الكلمة: حالته و نافذته ف WordGloss.kt.
+    val gloss = rememberGlossState()
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
     // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
@@ -241,9 +242,8 @@ fun ComposeMushaf(
         onDispose { onRegisterPageTap(null) }
     }
     // زر الرجوع: يسدّ النافذة أو البحث المفتوح، ولا يخرج من التطبيق وفوقه نافذة.
-    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty() || glossFor != null || themesFor > 0) {
+    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty() || themesFor > 0) {
         when {
-            glossFor != null -> glossFor = null
             themesFor > 0 -> themesFor = 0
             peekAyah != null -> peekAyah = null
             searchOpen -> { searchOpen = false; query = ""; searchOutcome = null }
@@ -469,23 +469,11 @@ fun ComposeMushaf(
                         AyahPeekWindow(ayahs, target, searchFont,
                             onDismiss = { peekAyah = null },
                             onOpen = { openAyah(target) },
-                            onWordTap = { a, offset ->
-                                // الكلمة الملموسة و رقمها: مفتاح شرح الغريب.
-                                val word = wordAt(a.text, offset)
-                                if (word.isNotEmpty()) {
-                                    glossFor = Triple(a, wordNumberAt(a.text, offset), word)
-                                }
-                            })
+                            onWordTap = { a, offset -> gloss.open(a, offset) })
                     }
 
-                    // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش).
-                    glossFor?.let { (a, wordNumber, word) ->
-                        val meaning = remember(a, wordNumber) {
-                            LocalExtras.gloss(context, a.surah, a.number, wordNumber)
-                        }
-                        GlossWindow(word = word, surahName = a.surahName, ayahNumber = a.number, meaning = meaning,
-                            onDismiss = { glossFor = null })
-                    }
+                    // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
+                    GlossOverlay(gloss)
 
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->
