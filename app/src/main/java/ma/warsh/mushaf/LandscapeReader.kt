@@ -149,7 +149,9 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-            scroller.fling(0, offsetY.toInt(), 0, vy.toInt(), 0, 0, 0, maxOffset())
+            // إشارة السرعة معكوسة: VelocityTracker كيعطي سرعة موجبة ملي الإصبع كيمشي لتحت،
+            // و حنا كنزيدو ف التمرير ملي كيمشي لفوق. بلا القلب، السحبة لتحت كترجع للور.
+            scroller.fling(0, offsetY.toInt(), 0, (-vy).toInt(), 0, 0, 0, maxOffset())
             return true
         }
 
@@ -244,7 +246,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            scrollBy((scroller.currY - offsetY))
+            scrollBy(scroller.currY - offsetY)
             postInvalidateOnAnimation()
         }
     }

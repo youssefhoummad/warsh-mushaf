@@ -380,6 +380,12 @@ def main():
         time.sleep(0.9)
     time.sleep(1.0)
     D.shot("l03-landscape-page-join")
+    # و ف الاتجاه الآخر: سحبات لتحت (الإصبع كينزل) باش يبان حد الصفحة من الفوق.
+    for _ in range(3):
+        D.shell("input swipe %d %d %d %d 400 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.2), int(w * 0.5), int(h * 0.8)))
+        time.sleep(0.9)
+    time.sleep(1.0)
+    D.shot("l03b-landscape-join-back")
     D.shell("input tap %d %d" % (int(w * 0.5), int(h * 0.5)))
     time.sleep(1.2)
     D.shot("l04-landscape-bars-hidden")
