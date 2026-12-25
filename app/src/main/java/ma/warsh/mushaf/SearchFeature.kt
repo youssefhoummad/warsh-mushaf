@@ -99,6 +99,7 @@ internal fun SearchOverlay(
             onPeek = { state.peek = it },
             onOpen = { ayah -> onOpenAyah(ayah) },
             onClose = { state.close() },
+            peekOpen = state.peek != null,
         )
     }
     state.peek?.let { target ->

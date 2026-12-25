@@ -56,6 +56,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -271,10 +273,26 @@ internal fun SearchSheet(
     onPeek: (Ayah) -> Unit,
     onOpen: (Ayah) -> Unit,
     onClose: () -> Unit,
+    /** نافذة النظرة محلولة: الكيبورد كيتخبى، و ملي كتتسد كيرجع التركيز و الكيبورد كيما كانو. */
+    peekOpen: Boolean = false,
 ) {
     val pal = LocalPalette.current
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var hadFocus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(peekOpen) {
+        if (peekOpen) {
+            hadFocus = true
+            runCatching { focusManager.clearFocus(force = true) }
+            keyboard?.hide()
+        } else if (hadFocus) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+            hadFocus = false
+        }
+    }
     Column(Modifier.fillMaxSize().background(pal.bg)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
