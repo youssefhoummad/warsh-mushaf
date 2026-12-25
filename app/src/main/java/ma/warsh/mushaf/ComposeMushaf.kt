@@ -454,7 +454,7 @@ fun ComposeMushaf(
 
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
                     GlossOverlay(gloss)
-                    AyahGlossHost(ayahGloss, windowBottomPad(inner, barPx, LocalDensity.current))
+                    AyahGlossHost(ayahGloss, windowBottomPad(inner, barPx, LocalDensity.current), reciter.key)
 
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->

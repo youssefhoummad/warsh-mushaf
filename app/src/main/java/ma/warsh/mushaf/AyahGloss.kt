@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -135,7 +136,7 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
  * كتخرج، و الآية اللي كتستقر هي اللي كتتشرح: أول كلمة فيها كتتحل مشروحة و مظللة.
  */
 @Composable
-internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp) {
+internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp, reciterKey: String) {
     if (!state.open) return
     val pal = LocalPalette.current
     val context = LocalContext.current
@@ -148,6 +149,10 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         val f = java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
         if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
     }
+    // التلاوة: مشغل الآية ف ملفو (AyahAudio.kt). كيتسد فاش كتسد النافذة ولا كيتبدل الآية.
+    val audio = remember { AyahPlayer(context) }
+    DisposableEffect(Unit) { onDispose { audio.stop() } }
+    LaunchedEffect(state.generation) { audio.stop() }
     var tappedIndex by remember(state.generation) { mutableIntStateOf(state.initialWord) }
     var pageHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -171,9 +176,19 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
-                Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth())
+                // سطر علوي: التشغيل ف واحد الجانب، التعليق ف الجانب المقابل، و العنوان ف الوسط.
+                Box(Modifier.fillMaxWidth()) {
+                    Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 44.dp))
+                    Box(Modifier.align(androidx.compose.ui.Alignment.CenterStart)) {
+                        AyahPlayButton(audio.state) { audio.play(reciterKey, a.surah, a.number) }
+                    }
+                    Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) {
+                        AyahPauseButton(audio.state == AyahAudioState.PLAYING) { audio.stop() }
+                    }
+                }
+                AyahAudioNote(audio.state, audio.failed)
                 Spacer(Modifier.height(10.dp))
                 HorizontalPager(
                     state = pagerState,
