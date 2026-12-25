@@ -5,7 +5,6 @@ import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -13,16 +12,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,8 +81,10 @@ internal class AyahGlossState {
     // الضغطة اللي تسنّات: صفحة، سطر، glyph. كتتحل ملي يكون النص و الخريطة واجدين.
     internal var pending by mutableStateOf<IntArray?>(null)   // صفحة، سطر، glyph (من اليمين)
 
-    /** كيتعطى ف rememberAyahGlossState: تنقّل بين الآيات بالسحب الأفقي داخل النافذة. */
-    internal var moveBy: ((Int) -> Unit)? = null
+    /** كل الآيات بالترتيب: نافذة الشرح كتسحب بيناتها. */
+    internal var ayat: List<Ayah> = emptyList()
+    /** كيتعطى ف rememberAyahGlossState: الآية اللي استقرت عليها النافذة. */
+    internal var settleOn: ((Ayah) -> Unit)? = null
 
     fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
@@ -111,19 +117,11 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
             state.show(found.first, words, resolver.tokenOf(found.first, found.second))
         }
     }
-    state.moveBy = { delta ->
-        val list = resolver.allAyahs()
-        val cur = state.ayah
-        if (list != null && cur != null) {
-            val i = list.indexOfFirst { it.surah == cur.surah && it.number == cur.number }
-            val j = i + delta
-            if (i >= 0 && j in list.indices) {
-                val next = list[j]
-                // آية أخرى: أول كلمة فيها هي اللي كتتحل مشروحة و مظللة، بحال النقرة على الكلمة.
-                state.show(next, resolver.wordsOf(context, next), resolver.tokenOf(next, 0))
-                state.lastMoveAt = android.os.SystemClock.uptimeMillis()
-            }
-        }
+    state.ayat = resolver.allAyahs() ?: emptyList()
+    state.settleOn = { next ->
+        // آية أخرى: أول كلمة فيها هي اللي كتتحل مشروحة و مظللة، بحال النقرة على الكلمة.
+        state.show(next, resolver.wordsOf(context, next), resolver.tokenOf(next, 0))
+        state.lastMoveAt = android.os.SystemClock.uptimeMillis()
     }
     return state
 }
@@ -133,6 +131,8 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
  * ف نوافذ البحث و النظرة). كل كلمة ف الآية كتتلمس، و الشرح كيبان تحت.
  *
  * ما كاينش شي ليستة ديال الكلمات: الكلمات هي الآية نفسها، و اللي كيتلمس منها هو اللي كيتشرح.
+ * السحب الأفقي: نفس سلوك القارئ (HorizontalPager)، فالآية الجديدة كتدخل مع الإصبع و القديمة
+ * كتخرج، و الآية اللي كتستقر هي اللي كتتشرح: أول كلمة فيها كتتحل مشروحة و مظللة.
  */
 @Composable
 internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp) {
@@ -140,6 +140,8 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
     val pal = LocalPalette.current
     val context = LocalContext.current
     val a = state.ayah ?: return
+    val list = state.ayat
+    if (list.isEmpty()) return
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.7f).dp
     // خط المصحف: نفس خط نص الحزمة (UthmanicWarsh)، هو اللي كيترسمو بيه الآيات ف التطبيق.
     val pageFont = remember(context) {
@@ -147,36 +149,23 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
     }
     var tappedIndex by remember(state.generation) { mutableIntStateOf(state.initialWord) }
-    var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    // مواضع الكلمات داخل نص الآية: بداية كل كلمة ف النص الكامل.
-    val tokens = remember(a) { a.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
-    val starts = remember(tokens) {
-        val out = ArrayList<Int>(tokens.size)
-        var i = 0
-        for (t in tokens) {
-            while (i < a.text.length && a.text[i].isWhitespace()) i++
-            out.add(i)
-            i += t.length
-        }
-        out
+    var pageHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val startIndex = remember(a.surah, a.number, list) {
+        list.indexOfFirst { it.surah == a.surah && it.number == a.number }.coerceAtLeast(0)
     }
-    fun rangeOf(k: Int): IntRange {
-        val from = starts[k]
-        val to = if (k + 1 < starts.size) starts[k + 1] else a.text.length
-        return from until to
-    }
-    // الكلمة المشروحة كتتظلل ف الآية: هي البلاصة الوحيدة اللي كتبان فيها الكلمة.
-    val shown = remember(a, tappedIndex) {
-        androidx.compose.ui.text.buildAnnotatedString {
-            append(a.text)
-            if (tappedIndex in tokens.indices) {
-                val r = rangeOf(tappedIndex)
-                addStyle(androidx.compose.ui.text.SpanStyle(background = pal.favBadge.copy(alpha = 0.55f)),
-                    r.first, r.last + 1)
+    val pagerState = rememberPagerState(initialPage = startIndex) { list.size }
+    // التنقّل بين الآيات: الـpager كيحرّك الآيتين مع الإصبع، و فاش كتستقر واحدة كتولي هي
+    // اللي كتتشرح — أول كلمة فيها، بحال النقرة على الكلمة ف الصفحة.
+    LaunchedEffect(pagerState, list) {
+        snapshotFlow { pagerState.settledPage }.collect { p ->
+            val next = list.getOrNull(p) ?: return@collect
+            val cur = state.ayah
+            if (cur == null || next.surah != cur.surah || next.number != cur.number) {
+                state.settleOn?.invoke(next)
             }
         }
     }
-    val swipe = remember(a) { floatArrayOf(0f) }
     WindowLayer(onDismiss = { state.close() }) { win ->
         // النافذة كتوقف فوق الشريط السفلي: ما كتغطيهش و ما كتحلش بلا شريط.
         WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
@@ -186,49 +175,27 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                     fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
-                // الآية كاملة فوق بخط المصحف، و كل كلمة كتتلمس. السحب الأفقي كينقّل بين الآيات
-                // بلا ما تسد النافذة: يسار = اللي بعد، يمين = اللي قبل.
-                Column(
-                    Modifier
-                        .fillMaxWidth()
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth()
                         .heightIn(max = maxHeight * 0.45f)
-                        .verticalScroll(rememberScrollState())
-                        .pointerInput(a) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { swipe[0] = 0f },
-                                onDragEnd = {
-                                    val d = swipe[0]
-                                    swipe[0] = 0f
-                                    if (abs(d) > 80f) state.moveBy?.invoke(if (d < 0) 1 else -1)
-                                },
-                            ) { _, drag -> swipe[0] += drag }
-                        },
-                ) {
-                    Text(
-                        text = shown,
-                        color = pal.ink,
-                        fontFamily = pageFont,
-                        fontSize = 26.sp,
-                        lineHeight = 52.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(a) {
-                                detectTapGestures { pos ->
-                                    // مور سحب لآية أخرى، النقرة اللي كتجي مع نفس الإيماءة ما كتحسبش.
-                                    if (android.os.SystemClock.uptimeMillis() - state.lastMoveAt < 250) return@detectTapGestures
-                                    val off = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
-                                    for (k in starts.indices) {
-                                        if (off in rangeOf(k)) { tappedIndex = k; break }
-                                    }
-                                }
-                            },
-                        onTextLayout = { layout = it },
+                        .height(with(density) { pageHeightPx.toDp() }.coerceAtLeast(1.dp)),
+                ) { p ->
+                    val item = list.getOrNull(p) ?: return@HorizontalPager
+                    AyahGlossPage(
+                        item = item,
+                        highlight = if (p == pagerState.settledPage) tappedIndex else -1,
+                        font = pageFont,
+                        ink = pal.ink,
+                        mark = pal.favBadge,
+                        onTap = { tappedIndex = it },
+                        onLayout = { if (p == pagerState.settledPage) pageHeightPx = it.size.height },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                 Spacer(Modifier.height(10.dp))
+                val tokens = remember(a) { a.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
                 if (tappedIndex !in tokens.indices) {
                     Text("المس كلمة من الآية لترى شرحها.", color = pal.muted, fontSize = 15.sp,
                         fontFamily = AppType.ui, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -247,6 +214,71 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         }
     }
     BackHandler { state.close() }
+}
+
+/**
+ * آية واحدة داخل النافذة: النص بخط المصحف، التظليل على الكلمة المشروحة، و اللمس كيختار كلمة.
+ * كتتقاس على قد ما كتبدل باش الـpager يعرف علو الصفحة.
+ */
+@Composable
+private fun AyahGlossPage(
+    item: Ayah,
+    highlight: Int,
+    font: FontFamily?,
+    ink: androidx.compose.ui.graphics.Color,
+    mark: androidx.compose.ui.graphics.Color,
+    onTap: (Int) -> Unit,
+    onLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit,
+) {
+    val tokens = remember(item) { item.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
+    val starts = remember(item) {
+        val out = ArrayList<Int>(tokens.size)
+        var i = 0
+        for (t in tokens) {
+            while (i < item.text.length && item.text[i].isWhitespace()) i++
+            out.add(i)
+            i += t.length
+        }
+        out
+    }
+    fun rangeOf(k: Int): IntRange {
+        val from = starts[k]
+        val to = if (k + 1 < starts.size) starts[k + 1] else item.text.length
+        return from until to
+    }
+    // الكلمة المشروحة كتتظلل ف الآية: هي البلاصة الوحيدة اللي كتبان فيها الكلمة.
+    val shown = remember(item, highlight) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(item.text)
+            if (highlight in tokens.indices) {
+                val r = rangeOf(highlight)
+                addStyle(androidx.compose.ui.text.SpanStyle(background = mark.copy(alpha = 0.55f)),
+                    r.first, r.last + 1)
+            }
+        }
+    }
+    var layout by remember(item) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(
+            text = shown,
+            color = ink,
+            fontFamily = font,
+            fontSize = 26.sp,
+            lineHeight = 52.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(item) {
+                    detectTapGestures { pos ->
+                        val off = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                        for (k in starts.indices) {
+                            if (off in rangeOf(k)) { onTap(k); break }
+                        }
+                    }
+                },
+            onTextLayout = { layout = it; onLayout(it) },
+        )
+    }
 }
 
 /**
