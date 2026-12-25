@@ -95,7 +95,18 @@ internal fun LandscapeReader(
                     val pd = pages[i]
                     AndroidView(
                         modifier = Modifier.width(pageWidth).height(pageHeight),
-                        factory = { ctx -> MushafPageView(ctx).also { bindPage(it, pd, context, pal, surahs, surahTitleNumbers) } },
+                        factory = { ctx ->
+                            MushafPageView(ctx).also { v ->
+                                // الصفحة كتربط ملي كتخلق، و كتربط مرة أخرى ملي كتاخد مقاسها:
+                                // الرسم كيتحسب من المقاس، فبلا هاد الربط التاني أول إطار كيطلع ورق خالي.
+                                v.addOnLayoutChangeListener { view, l, t, r, b, ol, ot, or_, ob ->
+                                    if (r - l != or_ - ol || b - t != ob - ot) {
+                                        bindPage(view as MushafPageView, pd, context, pal, surahs, surahTitleNumbers)
+                                    }
+                                }
+                                bindPage(v, pd, context, pal, surahs, surahTitleNumbers)
+                            }
+                        },
                         update = { v -> bindPage(v, pd, context, pal, surahs, surahTitleNumbers) },
                     )
                 }
@@ -129,6 +140,7 @@ private fun bindPage(
     v.setTitleNumbers(surahTitleNumbers)
     v.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
     v.clearMark()
+    android.util.Log.i("LANDSCAPE", "bind page=${pd.number} w=${v.width} h=${v.height} lines=${pd.lines.size}")
     v.setPage(
         pd.number,
         pd.lines,
