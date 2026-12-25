@@ -37,5 +37,8 @@ STATUS=${PIPESTATUS[0]}
 if [ "${REGRESS:-1}" != "0" ]; then
   python3 tools/regress.py 2>&1 | tee shots/regress.log || true
 fi
+python3 tools/gate.py 2>&1 | tee shots/gate.log
+GSTATUS=${PIPESTATUS[0]}
+if [ "$GSTATUS" -ne 0 ]; then STATUS=$GSTATUS; fi
 adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
 exit "$STATUS"

@@ -65,6 +65,9 @@ jobs:
           curl -fL --retry 3 -o ADBKeyboard.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk
           ls -l ADBKeyboard.apk
 
+      - name: Pillow for the gate
+        run: python3 -m pip install --quiet pillow
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
