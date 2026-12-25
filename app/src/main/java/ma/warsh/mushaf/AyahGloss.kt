@@ -69,6 +69,10 @@ internal class AyahGlossState {
         private set
     /** الكلمة اللي كانت تحت الإصبع ف الصفحة: النافذة كتحل عليها مشروحة دغيا. */
     var initialWord by mutableStateOf(-1)
+    /** كل عرض جديد (آية أخرى) كيزيد الجيل: النافذة كتبدا من غير كلمة مشروحة و بلا تظليل. */
+    var generation by mutableIntStateOf(0)
+    /** وقت آخر تنقّل بين الآيات: نقرة قريبة منو ما كتحسبش (السحب ما كيعطي كلمة). */
+    var lastMoveAt by mutableStateOf(0L)
 
     // الضغطة اللي تسنّات: صفحة، سطر، glyph. كتتحل ملي يكون النص و الخريطة واجدين.
     internal var pending by mutableStateOf<IntArray?>(null)   // صفحة، سطر، glyph (من اليمين)
@@ -80,6 +84,7 @@ internal class AyahGlossState {
         this.ayah = ayah
         this.words = words
         this.initialWord = word
+        generation++
         open = true
     }
 
@@ -98,6 +103,8 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) { resolver.ayahAt(p[0], p[1], p[2]) }
+        android.util.Log.i("GLOSS", "resolve page=${p[0]} line=${p[1]} glyph=${p[2]} -> " +
+            (found?.let { "${it.first.surah}:${it.first.number} word=${it.second}" } ?: "none"))
         state.pending = null
         if (found != null) {
             val words = withContext(Dispatchers.Default) { resolver.wordsOf(context, found.first) }
@@ -112,7 +119,9 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
             val j = i + delta
             if (i >= 0 && j in list.indices) {
                 val next = list[j]
-                state.show(next, resolver.wordsOf(context, next))
+                // آية أخرى: أول كلمة فيها هي اللي كتتحل مشروحة و مظللة، بحال النقرة على الكلمة.
+                state.show(next, resolver.wordsOf(context, next), resolver.tokenOf(next, 0))
+                state.lastMoveAt = android.os.SystemClock.uptimeMillis()
             }
         }
     }
@@ -126,7 +135,7 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
  * ما كاينش شي ليستة ديال الكلمات: الكلمات هي الآية نفسها، و اللي كيتلمس منها هو اللي كيتشرح.
  */
 @Composable
-internal fun AyahGlossHost(state: AyahGlossState) {
+internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp) {
     if (!state.open) return
     val pal = LocalPalette.current
     val context = LocalContext.current
@@ -137,7 +146,7 @@ internal fun AyahGlossHost(state: AyahGlossState) {
         val f = java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
         if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
     }
-    var tappedIndex by remember(a) { mutableIntStateOf(state.initialWord) }
+    var tappedIndex by remember(state.generation) { mutableIntStateOf(state.initialWord) }
     var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     // مواضع الكلمات داخل نص الآية: بداية كل كلمة ف النص الكامل.
     val tokens = remember(a) { a.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
@@ -169,8 +178,10 @@ internal fun AyahGlossHost(state: AyahGlossState) {
     }
     val swipe = remember(a) { floatArrayOf(0f) }
     WindowLayer(onDismiss = { state.close() }) { win ->
-        WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 18.dp, vertical = 4.dp)) {
+        // النافذة كتوقف فوق الشريط السفلي: ما كتغطيهش و ما كتحلش بلا شريط.
+        WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
+            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
+                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
                 Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
                     fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth())
@@ -204,6 +215,8 @@ internal fun AyahGlossHost(state: AyahGlossState) {
                             .fillMaxWidth()
                             .pointerInput(a) {
                                 detectTapGestures { pos ->
+                                    // مور سحب لآية أخرى، النقرة اللي كتجي مع نفس الإيماءة ما كتحسبش.
+                                    if (android.os.SystemClock.uptimeMillis() - state.lastMoveAt < 250) return@detectTapGestures
                                     val off = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
                                     for (k in starts.indices) {
                                         if (off in rangeOf(k)) { tappedIndex = k; break }
@@ -223,9 +236,11 @@ internal fun AyahGlossHost(state: AyahGlossState) {
                 } else {
                     val meaning = state.words.getOrNull(tappedIndex)?.second
                     Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.3f).verticalScroll(rememberScrollState())) {
+                        // الشرح ف الوسط، بهامش سفلي واسع.
                         Text(meaning ?: "لا يوجد شرح لهذه الكلمة.", color = if (meaning == null) pal.muted else pal.ink,
-                            fontSize = 16.sp, lineHeight = 26.sp, fontFamily = AppType.ui)
-                        Spacer(Modifier.height(6.dp))
+                            fontSize = 16.sp, lineHeight = 26.sp, fontFamily = AppType.ui,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
             }
@@ -321,12 +336,16 @@ internal class AyahResolver(private val context: Context) {
         val top = h * 0.035f
         val bottom = h * 0.959f
         val rowH = h / 15f
-        if (y < 0f || y > h) return null
+        fun miss(why: String): Pair<Int, Int>? {
+            android.util.Log.i("GLOSS", "miss page=${pd.number} w=$w h=$h at=($x,$y) rowH=$rowH: $why")
+            return null
+        }
+        if (y < 0f || y > h) return miss("y outside the page")
         // كل سطر ف الصفحة كياخد صف واحد: صف = موضع السطر ف ليستة الأسطر.
         val lineIndex = (y / rowH).toInt().coerceIn(0, 14)
-        if (lineIndex >= pd.lines.size) return null
+        if (lineIndex >= pd.lines.size) return miss("row $lineIndex past ${pd.lines.size} lines")
         val ln = pd.lines[lineIndex]
-        if (ln == MushafPageView.BASMALA || ln.startsWith(MushafPageView.TITLE_MARK)) return null
+        if (ln == MushafPageView.BASMALA || ln.startsWith(MushafPageView.TITLE_MARK)) return miss("row $lineIndex is a title/basmala row")
 
         val baseSize = (bottom - top) / 15f * 0.95f
         val standard = min(baseSize, maxW / MushafPageView.BOOK_LINE_EM)
@@ -351,12 +370,13 @@ internal class AyahResolver(private val context: Context) {
 
         val centred = narrow || lineIndex in pd.centeredLineIndices
         val full = paint.measureText(ln)
-        if (full <= 0f) return null
+        if (full <= 0f) return miss("empty line")
         val stretch = if (centred) 1f else maxW / full
         val rightX = if (centred) w / 2f + full * 0.5f else w - mx
         val leftX = rightX - full * stretch
-        if (x < leftX || x > rightX) return null
+        if (x < leftX || x > rightX) return miss("x outside the drawn line $leftX..$rightX")
         // المسافة من حافة اليمين بوحدات النص: آخر glyph هو أول واحد ف القراءة.
+        android.util.Log.i("GLOSS", "line page=${pd.number} row=$lineIndex len=${ln.length} size=$size stretch=$stretch rightX=$rightX x=$x")
         val d = (rightX - x) / stretch
         var glyph = 0
         while (glyph < ln.length - 1) {

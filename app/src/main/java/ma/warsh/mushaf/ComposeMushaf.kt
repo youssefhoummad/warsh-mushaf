@@ -228,6 +228,8 @@ fun ComposeMushaf(
     // البحث: حالته و زرّه و نتائجه ف SearchFeature.kt. شرح الكلمة: WordGloss.kt.
     // النقر على الآية لشرح كلماتها: AyahGloss.kt، ف الوضع العمودي وحده.
     val ayahGloss = rememberAyahGlossState(context)
+    // نافذة الشرح كتحل فوق الشريط السفلي: الشريط كيبان معاها دايما، حتى إلا كان مخفي قبل.
+    LaunchedEffect(ayahGloss.open) { if (ayahGloss.open) chromeVisible = true }
     val portrait = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
     val search = rememberSearchState(context)
     val gloss = rememberGlossState()
@@ -452,7 +454,7 @@ fun ComposeMushaf(
 
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
                     GlossOverlay(gloss)
-                    AyahGlossHost(ayahGloss)
+                    AyahGlossHost(ayahGloss, windowBottomPad(inner, barPx, LocalDensity.current))
 
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->

@@ -361,8 +361,11 @@ def main():
         open_page(page, "g1-%s-page" % tag)
         w, h = D.screen()
         for fy in ys:
+            D.shell("logcat -c")
             D.shell("input tap %d %d" % (w // 2, int(h * fy)))
             time.sleep(1.6)
+            for ln in [x for x in D.shell("logcat -d -s GLOSS").splitlines() if "GLOSS" in x]:
+                note("gloss %s y=%.2f log: %s" % (tag, fy, ln.split("GLOSS", 1)[1].strip()))
             titles = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
             if titles:
                 note("gloss %s: window opened at y=%.2f -> %s" % (tag, fy, titles[0]))
