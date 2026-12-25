@@ -1,6 +1,7 @@
 package ma.warsh.mushaf
 
 import android.app.Dialog
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.Color
@@ -46,8 +47,17 @@ class MainActivity : AppCompatActivity() {
 
         if (!MushafPack.isInstalled(this)) {
             showPackInstaller()
+            // تشخيص للـdebug: `am start ... --es pack /sdcard/MushafPack.zip` كيدير نفس اللي
+            // كيدير زر التثبيت (نفس installPack)، باش الفحص يقدر يمر من مسار التثبيت بلا منتقي الملفات.
+            if (BuildConfig.DEBUG) {
+                intent?.getStringExtra("pack")?.let { path ->
+                    val f = java.io.File(path)
+                    if (f.isFile) installPack(android.net.Uri.fromFile(f))
+                }
+            }
             return
         }
+        android.util.Log.i("ENTRY", "old reader shown (pack already installed)")
 
         pages = MushafRepository.loadPages(this)
         surahs = MushafRepository.loadSurahs(this)
@@ -166,7 +176,12 @@ class MainActivity : AppCompatActivity() {
             val result = MushafPack.install(this, uri)
             runOnUiThread {
                 when (result) {
-                    is MushafPack.InstallResult.Ok -> recreate()
+                    // الحزمة ترَكبت: كنمشيو دغيا للقارئ الجديد، ماشي للقارئ القديم.
+                    is MushafPack.InstallResult.Ok -> {
+                        android.util.Log.i("ENTRY", "pack installed: going to the new reader")
+                        startActivity(Intent(this, ComposeMushafActivity::class.java))
+                        finish()
+                    }
                     is MushafPack.InstallResult.Failed -> showPackInstaller("لم تُثبَّت الحزمة: ${result.message}")
                 }
             }

@@ -56,6 +56,7 @@ class ComposeMushafActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readGlossProbe(intent)
+        android.util.Log.i("ENTRY", "new reader shown")
     }
 
     /** تشخيص للـdebug: `am start ... --es gloss "2:44"` كيحل نافذة الشرح على ديك الآية. */
@@ -79,6 +80,7 @@ class ComposeMushafActivity : ComponentActivity() {
             }
         }
         readGlossProbe(intent)
+        android.util.Log.i("ENTRY", "new reader shown")
         if (!MushafPack.isInstalled(this)) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()

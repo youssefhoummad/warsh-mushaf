@@ -399,6 +399,35 @@ def main():
         D.shell("input keyevent 4")
         time.sleep(0.8)
     gloss_probe(601, "105-1")
+    # 8e. مسار التثبيت: بلا حزمة ← شاشة التثبيت ← تثبيت ← القارئ الجديد (ماشي القديم).
+    D.shell("logcat -c")
+    D.shell("pm clear %s" % D.PKG)
+    time.sleep(1.0)
+    D.shell("am start -n %s/.MainActivity" % D.PKG)
+    time.sleep(3.0)
+    D.shot("in-1-installer")
+    installer_text = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
+    note("install path: installer screen shows: %s" % (" | ".join(installer_text[:6]) or "none"))
+    if os.path.isfile("good.zip"):
+        D.adb("push", "good.zip", "/sdcard/MushafPack.zip", timeout=300)
+    D.shell("am start -n %s/.MainActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
+    time.sleep(6.0)
+    D.shot("in-2-after-install")
+    entry = [x for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
+    for ln in entry[-4:]:
+        note("install path: %s" % ln.split("ENTRY", 1)[1].strip())
+    bottom = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
+    note("install path: after install the bottom bar has: %s" % (bottom or "none"))
+    # و من بعد من الأيقونة
+    D.shell("am force-stop %s" % D.PKG)
+    time.sleep(1.0)
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(3.5)
+    D.shot("in-3-from-icon")
+    entry2 = [x for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
+    for ln in entry2[-2:]:
+        note("install path (from icon): %s" % ln.split("ENTRY", 1)[1].strip())
+
     # 8d. نافذة الشرح مفتوحة من نقطة التشخيص (debug only): زر التشغيل و التعليق ف أعلى النافذة،
     # و السحب بين الآيتين بإطار ف وسط السحب كتبان فيه الآيتين.
     def forced_gloss(spec, tag):
