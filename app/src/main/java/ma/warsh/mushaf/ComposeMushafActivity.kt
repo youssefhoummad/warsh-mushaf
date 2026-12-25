@@ -51,6 +51,17 @@ class ComposeMushafActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // خلفية النافذة بلون الورق: ف الوضع الأفقي كيبقى شريط ديال النظام (قصّة الكاميرا ولا
+        // شريط التنقل) على الحافة، و كان كيبان أسود حدا الصفحة. دابا كيبان بحال الورق، و
+        // الوضع الأفقي كيمتد تحت القصّة باش الصفحة تاخد العرض كامل.
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            if (themeIsDark(this)) 0xFF1D1C1B.toInt() else 0xFFFDFBF7.toInt()))
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         if (!MushafPack.isInstalled(this)) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
