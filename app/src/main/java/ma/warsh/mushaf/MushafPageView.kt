@@ -194,7 +194,13 @@ class MushafPageView @JvmOverloads constructor(
         invalidate()
     }
 
+    // تشخيص مؤقت: كل View عندو رقم، و كنعدو الرسم و الربط باش نعرفو واش كيتنادى.
+    private val diagId = nextDiagId()
+    private var drawCount = 0
+
     fun setPage(page: Int, lines: List<String>, centeredLineIndices: Set<Int>, pageTf: Typeface, bsmlTf: Typeface) {
+        android.util.Log.d("MushafDiag", "setPage view=$diagId page=$page lines=${lines.size} " +
+            "tf=${pageTf != null} bsml=${bsmlTf != null} size=${width}x${height} attached=${isAttachedToWindow}")
         this.pageNumber = page
         this.lines = lines
         this.centeredLineIndices = centeredLineIndices
@@ -245,6 +251,11 @@ class MushafPageView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        drawCount++
+        if (drawCount <= 3 || drawCount % 60 == 0) {
+            android.util.Log.d("MushafDiag", "onDraw view=$diagId page=$pageNumber n=$drawCount " +
+                "size=${width}x${height} lines=${lines.size} tf=${pageTypeface != null} attached=${isAttachedToWindow}")
+        }
         val w = width.toFloat()
         val h = height.toFloat()
         canvas.drawColor(bgColor)
@@ -557,3 +568,6 @@ class MushafPageView @JvmOverloads constructor(
         }
     }
 }
+
+private val diagCounter = java.util.concurrent.atomic.AtomicInteger(0)
+private fun nextDiagId(): Int = diagCounter.incrementAndGet()

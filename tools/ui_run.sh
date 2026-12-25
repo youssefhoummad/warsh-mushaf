@@ -41,5 +41,6 @@ if [ "${REGRESS:-1}" != "0" ]; then
   if [ "$RSTATUS" -ne 0 ]; then STATUS=$RSTATUS; fi
 fi
 adb logcat -d -s MushafMotion:D > shots/motion.txt 2>/dev/null || true
+adb logcat -d -s MushafDiag:D > shots/diag.txt 2>/dev/null || true
 adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
 exit "$STATUS"

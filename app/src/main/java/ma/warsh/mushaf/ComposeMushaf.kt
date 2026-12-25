@@ -60,6 +60,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -404,8 +406,6 @@ fun ComposeMushaf(
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
-                    // بلا رسم مسبق للجار: الـpager كيرسم الصفحة الحية و اللي كتدخل كتتركب فاش كتبدا
-                    // السحبة. (beyondViewportPageCount = 1 خرب الرسم كليا ف هاد النسخة، فتحيد.)
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
                         val pd = pages[index]
                         AndroidView(
@@ -445,6 +445,11 @@ fun ComposeMushaf(
                         )
                     }
                     }
+                    // جوج صفحات حقيقيتين (اللي قبل و اللي من بعد) مركبتين دايما ف نفس التركيب،
+                    // مقاسين و مرسومين قبل ما تبدا السحبة. كتبانو فوق الصفحة الحية و لكن مقصوصين
+                    // على البلاصة اللي خلاها الحي، فالصفحة الحية ما كتتغطاش، و الصفحة اللي كتدخل
+                    // كتلقى الـView ديالها مرسوم من قبل — ماشي صورة، ماشي سطح خاوي.
+                    NeighbourPages(pagerState, pages, pal, surahs, surahTitleNumbers, markNow)
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
                     if (searchOpen) {
                         SearchSheet(
@@ -725,6 +730,62 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * صفحة تانية مركبة حداها، والبلاصة الخاوية كتلقى فيها صفحة الجار من أول إطار.
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
+/**
+ * جوج صفحات الجار كـViews حقيقية ف نفس التركيب: وحدة للصفحة اللي قبل و وحدة للي من بعد.
+ * التركيب كيقيسهم و كيرسمهم دايما (حتى ف السكون، برا الشاشة)، فملي كتبدا السحبة ما كايناش
+ * صفحة كتتركب من الصفر. القص على البلاصة اللي خلاها الصفحة الحية كيخلي الصفحة الحية ما تتغطاش.
+ */
+@Composable
+private fun NeighbourPages(pagerState: PagerState, pages: List<PageData>, pal: Palette,
+                           surahs: List<SurahInfo>, surahTitleNumbers: Map<String, Int>, mark: IntArray?) {
+    val context = LocalContext.current
+    var w by remember { mutableStateOf(0) }
+    val cur = pagerState.currentPage
+    val frac = pagerState.currentPageOffsetFraction
+    val shift = frac * w
+    // البلاصة اللي خلاها الحي. الصفحة الحية كتزحزح بالـshift، و الجيران كيتزحزحو معاها،
+    // فالمقص كيخلي غير الشريط اللي خلا الحي — الصفحة الحية ما كتتغطاش.
+    val bandStart = if (shift < 0f) w + shift else 0f
+    Box(Modifier.fillMaxSize().onSizeChanged { w = it.width }
+        .drawWithContent {
+            if (w <= 0) return@drawWithContent
+            clipRect(left = bandStart, top = 0f, right = size.width, bottom = size.height) {
+                this@drawWithContent.drawContent()
+            }
+        }) {
+        // اللي قبل: كيتزحزح مع الحي، و كيبان غير فاش الحي كيتزحزح لليسار.
+        AndroidView(
+            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shift + w },
+            factory = { ctx -> MushafPageView(ctx) },
+            update = { v -> bindPage(v, context, pages.getOrNull(cur - 1), pal, surahs, surahTitleNumbers, mark) },
+        )
+        // اللي من بعد: كيبان فاش الحي كيتزحزح لليمين.
+        AndroidView(
+            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shift - w },
+            factory = { ctx -> MushafPageView(ctx) },
+            update = { v -> bindPage(v, context, pages.getOrNull(cur + 1), pal, surahs, surahTitleNumbers, mark) },
+        )
+    }
+}
+
+/** كيعمّر الـView ديال الجار بنفس مسار الرسم ديال الصفحة الحية. */
+private fun bindPage(v: MushafPageView, context: Context, pd: PageData?, pal: Palette,
+                     surahs: List<SurahInfo>, surahTitleNumbers: Map<String, Int>, mark: IntArray?) {
+    if (pd == null) return
+    v.setColors(pal.bg.toArgb(), pal.ink.toArgb())
+    v.setSurahHeaders(headerLinesFor(pd, surahs), headerNamesFor(pd, surahs))
+    v.setTitleNumbers(surahTitleNumbers)
+    v.setMarkColor(pal.accent.copy(alpha = 0.34f).toArgb())
+    if (mark != null && mark[0] == pd.number) v.setMark(mark[1], mark[2], mark[3], mark[4]) else v.clearMark()
+    v.setPage(
+        pd.number,
+        pd.lines,
+        pd.centeredLineIndices,
+        MushafRepository.pageTypeface(context, pd.number),
+        MushafRepository.basmalaTypeface(context, pd.number),
+    )
+}
+
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
 private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
     val starts = surahs.filter { it.page == pd.number }
