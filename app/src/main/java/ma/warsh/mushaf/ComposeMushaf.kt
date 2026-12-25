@@ -142,6 +142,9 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
+    // الصفحة اللي كنبداو منها: المحفوظة ف الإعدادات، ماشي اللي كانت فاش تحل التطبيق. هكذا
+    // الدوران من الأفقي للعمودي (و العكس) كيرجع لنفس الصفحة، و حتى إلا تعاود خلق النشاط.
+    val startPage = prefs.getInt("last_page", initialPage).coerceIn(1, pages.size)
     // خط الأسماء ف نافذتي السور و الصفحة: نفس خط نص التطبيق السابق (UthmanicWarsh) من الحزمة.
     val listFont = remember {
         val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
@@ -211,7 +214,9 @@ fun ComposeMushaf(
             surahs = surahs,
             pageMeta = pageMeta,
             pal = pal,
-            startPage = initialPage,
+            startPage = startPage,
+            startOffsetPx = prefs.getInt("landscape_offset", 0),
+            onOffsetSaved = { px -> prefs.edit().putInt("landscape_offset", px).apply() },
             surahTitleNumbers = surahTitleNumbers,
             onPageSelected = onPageSelected,
         )
@@ -227,13 +232,13 @@ fun ComposeMushaf(
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
     // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
     var lastToggleAt by remember { mutableLongStateOf(0L) }
-    var page by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
+    var page by remember { mutableIntStateOf(startPage) }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
     // الهدف المؤقت ديال النافذتين: الصفحة و الحزب اللي كيبينو دابا قبل «انتقال».
     // بلا هاد الحالة، onTarget كان فارغ و الهدف ما كيتبدلش، ف«انتقال» كيرجع لنفس الصفحة.
-    var pageTarget by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
-    var hizbTarget by remember { mutableIntStateOf(pageMeta.getOrNull(initialPage - 1)?.hizb ?: 1) }
+    var pageTarget by remember { mutableIntStateOf(startPage) }
+    var hizbTarget by remember { mutableIntStateOf(pageMeta.getOrNull(startPage - 1)?.hizb ?: 1) }
     val pagerState = rememberPagerState(initialPage = page - 1) { pages.size }
     val scope = rememberCoroutineScope()
 

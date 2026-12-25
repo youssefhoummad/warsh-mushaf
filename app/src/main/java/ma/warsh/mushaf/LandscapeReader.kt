@@ -62,6 +62,8 @@ internal fun LandscapeReader(
     pageMeta: List<PageMeta>,
     pal: Palette,
     startPage: Int,
+    startOffsetPx: Int = 0,
+    onOffsetSaved: (Int) -> Unit = {},
     surahTitleNumbers: Map<String, Int>,
     onPageSelected: (Int) -> Unit,
 ) {
@@ -86,11 +88,13 @@ internal fun LandscapeReader(
                     LandscapeStripView(ctx).also { strip ->
                         strip.onTap = { barsVisible = !barsVisible }
                         strip.onPageChanged = { p -> currentPage = p }
+                        strip.onOffsetSaved = { px -> onOffsetSaved(px) }
                         strip.configure(
                             pageCount = pages.size,
                             pageWidthPx = pageWidthPx,
                             pageHeightPx = pageHeightPx,
                             startPage = currentPage,
+                            startOffsetPx = startOffsetPx,
                         ) { view, index ->
                             bindPage(view, pages[index], context, pal, surahs, surahTitleNumbers)
                         }
@@ -102,6 +106,7 @@ internal fun LandscapeReader(
                         pageWidthPx = pageWidthPx,
                         pageHeightPx = pageHeightPx,
                         startPage = null,
+                        startOffsetPx = 0,
                     ) { view, index ->
                         bindPage(view, pages[index], context, pal, surahs, surahTitleNumbers)
                     }
@@ -138,7 +143,9 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     private var offsetY = 0f
 
     var onPageChanged: ((Int) -> Unit)? = null
+    var onOffsetSaved: ((Int) -> Unit)? = null
     var onTap: (() -> Unit)? = null
+    private var savedOffset = -1
 
     private val scroller = OverScroller(context)
     private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -177,6 +184,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         pageWidthPx: Float,
         pageHeightPx: Float,
         startPage: Int?,
+        startOffsetPx: Int = 0,
         binder: (MushafPageView, Int) -> Unit,
     ) {
         this.binder = binder
@@ -191,7 +199,8 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         }
         if (startPage != null) {
             current = (startPage - 1).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-            offsetY = (current * pageHeight).toFloat()
+            // الموضع ف الصفحة كيتحفظ مع الدوران: نفس السطر ماشي غير نفس الصفحة.
+            offsetY = current * pageHeight + startOffsetPx.coerceIn(0, (pageHeight - 1).coerceAtLeast(0)).toFloat()
             if (height > 0) offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
         }
         ensureWindow()
@@ -236,6 +245,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     private fun setOffset(px: Float) {
         val next = px.coerceIn(0f, maxOffset().toFloat())
         if (next == offsetY) return
+        saveOffset()
         offsetY = next
         // scrollTo كيحرك الرسم بلا ما يعاود يقيس و لا يرتّب شي حاجة: التمرير ما كيلمسش الصفحات.
         scrollTo(0, offsetY.toInt())
@@ -246,6 +256,15 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
             ensureWindow()
             requestLayout()
         }
+    }
+
+    /** الموضع داخل الصفحة، محفوظ باش الدوران يرجع لنفس السطر (الصفحة هي الأصل). */
+    private fun saveOffset() {
+        if (pageHeight <= 0) return
+        val within = (offsetY - current * pageHeight).toInt().coerceIn(0, pageHeight - 1)
+        if (within == savedOffset) return
+        savedOffset = within
+        onOffsetSaved?.invoke(within)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
