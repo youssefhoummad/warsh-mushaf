@@ -61,26 +61,41 @@ def row_pitch(path, x0, x1):
 
     السطر العربي كيتقطع لأجزاء (الحركات، جسم الحرف، النازل)، فالعدّ كيعطي 20+ «سطر» ف
     صفحة فيها 15. الدور ديال منحنى الحبر كيعطي الميل الحقيقي، و معامل الارتباط كيقول
-    واش القياس ثابت ولا لا.
+    واش القياس ثابت ولا لا. بلا numpy: هاد الملف كيدور ف CI بلا هاد المكتبة.
     """
-    import numpy as np
     from PIL import Image
-    a = np.asarray(Image.open(path).convert("L"), dtype=np.float32)
-    h, w = a.shape
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
     y0, y1 = int(h * 0.10), int(h * 0.86)
-    band = a[y0:y1, int(w * x0):int(w * x1)]
-    if band.size == 0:
+    xs = list(range(max(0, int(w * x0)), min(w, int(w * x1)), 3))
+    if not xs or y1 - y0 < 60:
         return None, 0.0
-    bg = float(np.median(band))
-    prof = (np.abs(band - bg) > 35).sum(axis=1).astype(np.float64)
-    p = prof - prof.mean()
-    if not np.any(p):
+    vals = sorted(px[x, y] for y in range(y0, y1, 9) for x in xs)
+    bg = vals[len(vals) // 2]
+    prof = []
+    for y in range(y0, y1):
+        c = 0
+        for x in xs:
+            v = px[x, y] - bg
+            if v > 35 or v < -35:
+                c += 1
+        prof.append(c)
+    n = len(prof)
+    mean = sum(prof) / n
+    p = [v - mean for v in prof]
+    denom = sum(v * v for v in p)
+    if denom <= 0:
         return None, 0.0
-    ac = np.correlate(p, p, mode="full")[len(p) - 1:]
-    ac = ac / (ac[0] + 1e-9)
-    lo, hi = 70, 260           # الميل المتوقع بين 70 و 260 بكسل
-    k = int(np.argmax(ac[lo:hi])) + lo
-    return float(k), float(ac[k])
+    best_k, best_r = None, -2.0
+    for k in range(70, min(260, n - 1)):
+        acc = 0.0
+        for i in range(n - k):
+            acc += p[i] * p[i + k]
+        r = acc / denom
+        if r > best_r:
+            best_r, best_k = r, k
+    return (float(best_k) if best_k is not None else None), float(best_r)
 
 
 def pitch_gate(tag, mid_path, at_rest_path):
