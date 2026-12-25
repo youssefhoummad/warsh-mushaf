@@ -5,6 +5,7 @@ import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,13 +67,19 @@ internal class AyahGlossState {
         private set
     var words by mutableStateOf<List<Pair<String, String?>>>(emptyList())
         private set
+    /** الكلمة اللي كانت تحت الإصبع ف الصفحة: النافذة كتحل عليها مشروحة دغيا. */
+    var initialWord by mutableStateOf(-1)
 
     // الضغطة اللي تسنّات: صفحة، سطر، glyph. كتتحل ملي يكون النص و الخريطة واجدين.
-    internal var pending by mutableStateOf<Triple<Int, Int, Int>?>(null)
+    internal var pending by mutableStateOf<IntArray?>(null)   // صفحة، سطر، glyph، نسبة الموضع ف السطر
 
-    fun show(ayah: Ayah, words: List<Pair<String, String?>>) {
+    /** كيتعطى ف rememberAyahGlossState: تنقّل بين الآيات بالسحب الأفقي داخل النافذة. */
+    internal var moveBy: ((Int) -> Unit)? = null
+
+    fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
         this.words = words
+        this.initialWord = word
         open = true
     }
 
@@ -79,6 +87,7 @@ internal class AyahGlossState {
         open = false
         ayah = null
         words = emptyList()
+        initialWord = -1
     }
 }
 
@@ -88,12 +97,25 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     val resolver = remember(context) { AyahResolver(context) }
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
-        val found = withContext(Dispatchers.Default) { resolver.ayahAt(p.first, p.second, p.third) }
-        android.util.Log.i("GLOSS", "resolve page=${p.first} line=${p.second} glyph=${p.third} -> $found")
+        val found = withContext(Dispatchers.Default) { resolver.ayahAt(p[0], p[1], p[2]) }
+        val frac = p[3] / 1000f
         state.pending = null
         if (found != null) {
             val words = withContext(Dispatchers.Default) { resolver.wordsOf(context, found) }
-            state.show(found, words)
+            val word = resolver.wordAt(context, found, frac)
+            state.show(found, words, word)
+        }
+    }
+    state.moveBy = { delta ->
+        val list = resolver.allAyahs()
+        val cur = state.ayah
+        if (list != null && cur != null) {
+            val i = list.indexOfFirst { it.surah == cur.surah && it.number == cur.number }
+            val j = i + delta
+            if (i >= 0 && j in list.indices) {
+                val next = list[j]
+                state.show(next, resolver.wordsOf(context, next))
+            }
         }
     }
     return state
@@ -117,7 +139,7 @@ internal fun AyahGlossHost(state: AyahGlossState) {
         val f = java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
         if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
     }
-    var tapped by remember(a) { mutableStateOf<Pair<String, String?>?>(null) }
+    var tappedIndex by remember(a) { mutableIntStateOf(state.initialWord) }
     var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     // مواضع الكلمات داخل نص الآية: بداية كل كلمة ف النص الكامل.
     val tokens = remember(a) { a.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
@@ -131,6 +153,23 @@ internal fun AyahGlossHost(state: AyahGlossState) {
         }
         out
     }
+    fun rangeOf(k: Int): IntRange {
+        val from = starts[k]
+        val to = if (k + 1 < starts.size) starts[k + 1] else a.text.length
+        return from until to
+    }
+    // الكلمة المشروحة كتتظلل ف الآية: هي البلاصة الوحيدة اللي كتبان فيها الكلمة.
+    val shown = remember(a, tappedIndex) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(a.text)
+            if (tappedIndex in tokens.indices) {
+                val r = rangeOf(tappedIndex)
+                addStyle(androidx.compose.ui.text.SpanStyle(background = pal.favBadge.copy(alpha = 0.55f)),
+                    r.first, r.last + 1)
+            }
+        }
+    }
+    val swipe = remember(a) { floatArrayOf(0f) }
     WindowLayer(onDismiss = { state.close() }) { win ->
         WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 18.dp, vertical = 4.dp)) {
@@ -138,9 +177,26 @@ internal fun AyahGlossHost(state: AyahGlossState) {
                     fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.45f).verticalScroll(rememberScrollState())) {
+                // الآية كاملة فوق بخط المصحف، و كل كلمة كتتلمس. السحب الأفقي كينقّل بين الآيات
+                // بلا ما تسد النافذة: يسار = اللي بعد، يمين = اللي قبل.
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxHeight * 0.45f)
+                        .verticalScroll(rememberScrollState())
+                        .pointerInput(a) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { swipe[0] = 0f },
+                                onDragEnd = {
+                                    val d = swipe[0]
+                                    swipe[0] = 0f
+                                    if (abs(d) > 80f) state.moveBy?.invoke(if (d < 0) 1 else -1)
+                                },
+                            ) { _, drag -> swipe[0] += drag }
+                        },
+                ) {
                     Text(
-                        text = a.text,
+                        text = shown,
                         color = pal.ink,
                         fontFamily = pageFont,
                         fontSize = 26.sp,
@@ -151,13 +207,9 @@ internal fun AyahGlossHost(state: AyahGlossState) {
                             .pointerInput(a) {
                                 detectTapGestures { pos ->
                                     val off = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
-                                    var index = -1
                                     for (k in starts.indices) {
-                                        val next = if (k + 1 < starts.size) starts[k + 1] else a.text.length
-                                        if (off >= starts[k] && off < next) { index = k; break }
+                                        if (off in rangeOf(k)) { tappedIndex = k; break }
                                     }
-                                    if (index >= 0) tapped = state.words.getOrNull(index)
-                                        ?: (tokens[index] to null)
                                 }
                             },
                         onTextLayout = { layout = it },
@@ -166,17 +218,14 @@ internal fun AyahGlossHost(state: AyahGlossState) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                 Spacer(Modifier.height(10.dp))
-                val hit = tapped
-                if (hit == null) {
+                if (tappedIndex !in tokens.indices) {
                     Text("المس كلمة من الآية لترى شرحها.", color = pal.muted, fontSize = 15.sp,
                         fontFamily = AppType.ui, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         textAlign = TextAlign.Center)
                 } else {
+                    val meaning = state.words.getOrNull(tappedIndex)?.second
                     Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.3f).verticalScroll(rememberScrollState())) {
-                        Text(hit.first, color = pal.strong, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                            fontFamily = AppType.ui)
-                        Spacer(Modifier.height(4.dp))
-                        Text(hit.second ?: "لا يوجد شرح لهذه الكلمة.", color = if (hit.second == null) pal.muted else pal.ink,
+                        Text(meaning ?: "لا يوجد شرح لهذه الكلمة.", color = if (meaning == null) pal.muted else pal.ink,
                             fontSize = 16.sp, lineHeight = 26.sp, fontFamily = AppType.ui)
                         Spacer(Modifier.height(6.dp))
                     }
@@ -216,7 +265,7 @@ internal fun Modifier.ayahGlossTap(
         android.util.Log.i("GLOSS", "tap page=${pd.number} box=${b.width}x${b.height} at=(${down.position.x},${down.position.y}) hit=$hit")
         if (hit == null) return@awaitEachGesture
         up.consume()
-        state.pending = Triple(pd.number, hit.first, hit.second)
+        state.pending = intArrayOf(pd.number, hit.first, hit.second, (hit.third * 1000f).toInt())
     }
 }
 
@@ -250,7 +299,7 @@ internal class AyahResolver(private val context: Context) {
     }
 
     /** (السطر، الـ glyph) تحت نقطة ف مساحة الصفحة، أو null إلا كانت النقطة على بسملة أو زخرفة. */
-    fun pointToLineGlyph(context: Context, pd: PageData, w: Float, h: Float, x: Float, y: Float): Pair<Int, Int>? {
+    fun pointToLineGlyph(context: Context, pd: PageData, w: Float, h: Float, x: Float, y: Float): Triple<Int, Int, Float>? {
         if (w <= 0f || h <= 0f) return null
         val mx = w * 0.05f
         val maxW = w - 2f * mx
@@ -312,10 +361,18 @@ internal class AyahResolver(private val context: Context) {
             glyph = k - 1
         }
         if (prev < 0f) return null
-        return lineIndex to glyph
+        // نسبة الموضع الأفقي داخل عرض السطر: منها كنعرفو الكلمة اللي تحت الإصبع.
+        val frac = ((x - mx) / maxW).coerceIn(0f, 1f)
+        return Triple(lineIndex, glyph, frac)
     }
 
     /** الآية اللي كتغطي (سطر، حرف) ف الصفحة: آخر آية بدات ف هاد الموضع ولا قبلو. */
+    /** كل الآيات بالترتيب: التنقّل بين الآيات ف نافذة الشرح كيدور عليها. */
+    fun allAyahs(): List<Ayah>? {
+        load()
+        return ayahs
+    }
+
     fun ayahAt(page: Int, line: Int, glyph: Int): Ayah? {
         load()
         val m = map ?: return null
@@ -337,6 +394,30 @@ internal class AyahResolver(private val context: Context) {
         val key = bestKey ?: return null
         val ids = m[key] ?: return null
         return list.firstOrNull { it.surah == ids[0] && it.number == ids[1] }
+    }
+
+    /**
+     * الكلمة اللي تحت الإصبع: نسبة الموضع الأفقي داخل السطر كتتقاس على عرض الكلمات بنفس خط
+     * النص، و اللي كتحتوي ديك النسبة هي الكلمة. للآية اللي ف سطر واحد هادي مطابقة؛ للآية اللي
+     * كتفرق على سطور كتكون تقدير معقول (النص هو هو، غير الخط كيبدل).
+     */
+    fun wordAt(context: Context, ayah: Ayah, frac: Float): Int {
+        val tokens = ayah.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return -1
+        val tf = runCatching {
+            android.graphics.Typeface.createFromFile(java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf"))
+        }.getOrNull() ?: return -1
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 100f }
+        val widths = tokens.map { paint.measureText(it) }
+        val total = widths.sum()
+        if (total <= 0f) return -1
+        val target = frac * total
+        var acc = 0f
+        for (i in widths.indices) {
+            acc += widths[i]
+            if (target <= acc) return i
+        }
+        return tokens.size - 1
     }
 
     /** كلمات الآية و شرح كل واحدة، من نص الآية و من ملف شرح الغريب. */
