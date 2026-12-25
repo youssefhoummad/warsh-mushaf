@@ -445,6 +445,10 @@ fun ComposeMushaf(
                         )
                     }
                     }
+                    // جوج صفحات حقيقيتين (اللي قبل و اللي من بعد) فـViewGroup: كيقيسهم و كيplatzيهم
+                    // بحدود صريحة و كيقصهم بـclipChildren ديال أندرويد. الصفحة الحية كتبقى
+                    // كترسمها الـpager، و الجيران كيبانو غير فالبلاصة اللي كتخلاها.
+                    NeighbourHost(pagerState, pages, pal, surahs, surahTitleNumbers, markNow)
                     // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
                     if (searchOpen) {
                         SearchSheet(
@@ -725,6 +729,23 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  * صفحة تانية مركبة حداها، والبلاصة الخاوية كتلقى فيها صفحة الجار من أول إطار.
  * جوج bitmaps بوحدهم، ما كيكبروش مع الكتاب.
  */
+@Composable
+private fun NeighbourHost(pagerState: PagerState, pages: List<PageData>, pal: Palette,
+                          surahs: List<SurahInfo>, surahTitleNumbers: Map<String, Int>, mark: IntArray?) {
+    val context = LocalContext.current
+    val cur = pagerState.currentPage
+    val frac = pagerState.currentPageOffsetFraction
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx -> PageHostView(ctx) },
+        update = { host ->
+            host.setShift(frac * host.width)
+            host.bind(host.previous, pages.getOrNull(cur - 1), context, pal, surahs, surahTitleNumbers, mark)
+            host.bind(host.next, pages.getOrNull(cur + 1), context, pal, surahs, surahTitleNumbers, mark)
+        },
+    )
+}
+
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
 private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
     val starts = surahs.filter { it.page == pd.number }
@@ -772,8 +793,8 @@ private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Flo
     return 0
 }
 
-private fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
+internal fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
     headersOnPage(pd, surahs).map { it.first }.toIntArray()
 
-private fun headerNamesFor(pd: PageData, surahs: List<SurahInfo>): Array<String> =
+internal fun headerNamesFor(pd: PageData, surahs: List<SurahInfo>): Array<String> =
     headersOnPage(pd, surahs).map { it.second }.toTypedArray()
