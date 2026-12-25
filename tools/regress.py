@@ -411,6 +411,61 @@ def main():
 
     if forced_gloss("2:44", "2-44"):
         w, h = D.screen()
+        nodes = D.nodes(D.dump())
+        play_node = next((n for n in nodes if "تشغيل" in n["desc"]), None)
+        pause_node = next((n for n in nodes if "تعليق" in n["desc"]), None)
+        note("gloss forced: play node %s / pause node %s" % (
+            (play_node["x"], play_node["y"], play_node["x1"], play_node["y1"]) if play_node else None,
+            (pause_node["x"], pause_node["y"]) if pause_node else None))
+        D.shell("logcat -c")
+        if play_node:
+            D.shell("input tap %d %d" % (play_node["x"], play_node["y"]))
+            time.sleep(0.6)
+            D.shot("gf-2-44-tap0.6")
+            time.sleep(2.4)
+            D.shot("gf-2-44-tap3")
+            time.sleep(5.0)
+            D.shot("gf-2-44-tap8")
+            for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x]:
+                note("gloss forced audio: %s" % ln.split("AYAH", 1)[1].strip())
+        else:
+            note("gloss forced: play button not found")
+        if pause_node:
+            D.shell("input tap %d %d" % (pause_node["x"], pause_node["y"]))
+            time.sleep(1.2)
+            D.shot("gf-2-44-paused")
+            for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x][-4:]:
+                note("gloss forced audio after pause: %s" % ln.split("AYAH", 1)[1].strip())
+        # السحب بين الآيتين: خاصو يوقع داخل النافذة (ف مساحة نص الآية)، ماشي على التعتيم
+        title_y = None
+        for n in D.nodes(D.dump()):
+            if n["text"].startswith("سورة "):
+                title_y = n["y"]
+                break
+        swipe_y = (title_y + 190) if title_y else int(h * 0.72)
+        D.shot("gf-2-44-before-swipe")
+        D.shell("input swipe %d %d %d %d 3000 >/dev/null 2>&1 &" % (int(w * 0.85), swipe_y, int(w * 0.12), swipe_y))
+        time.sleep(1.4)
+        D.shot("gf-2-44-mid-swipe")
+        note("gloss forced: mid-swipe at y=%d (title y=%s)" % (swipe_y, title_y))
+        time.sleep(2.6)
+        D.shot("gf-2-44-after-swipe")
+        after = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+        note("gloss forced: after the swipe the window shows: %s" % (after[:1] or "none"))
+
+    gloss_probe(601, "105-1")
+    # 8d. نافذة الشرح مفتوحة من نقطة التشخيص (debug only): زر التشغيل و التعليق ف أعلى النافذة،
+    # و السحب بين الآيتين بإطار ف وسط السحب كتبان فيه الآيتين.
+    def forced_gloss(spec, tag):
+        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '%s'" % (D.PKG, spec))
+        time.sleep(3.5)
+        D.shot("gf-%s-open" % tag)
+        titles = [n["text"] for n in D.nodes(D.dump()) if n["text"].startswith("سورة ")]
+        note("gloss forced %s: window title: %s" % (tag, titles[:1] or "none"))
+        return bool(titles)
+
+    if forced_gloss("2:44", "2-44"):
+        w, h = D.screen()
         if D.tap_text(["تشغيل التلاوة"], 8):
             time.sleep(1.0)
             D.shot("gf-2-44-loading")

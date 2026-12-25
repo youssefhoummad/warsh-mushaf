@@ -139,6 +139,7 @@ internal class AyahPlayer(private val context: Context) {
         this.folder = dir
         this.surah = surah
         failed = false
+        android.util.Log.i("AYAH", "play reciter=$reciterKey folder=$dir surah=$surah ayah=$ayah files=$files")
         state = AyahAudioState.LOADING
         thread = Thread {
             var ok = true
@@ -149,6 +150,7 @@ internal class AyahPlayer(private val context: Context) {
             }
             main.post {
                 if (gen != generation) return@post
+                android.util.Log.i("AYAH", "download done ok=$ok gen=$gen")
                 if (!ok) {
                     failed = true
                     state = AyahAudioState.IDLE
@@ -214,7 +216,9 @@ internal class AyahPlayer(private val context: Context) {
             mp.start()
             player = mp
             state = AyahAudioState.PLAYING
+            android.util.Log.i("AYAH", "playing $file dur=${mp.duration}")
         }.onFailure {
+            android.util.Log.i("AYAH", "prepare failed $file: $it")
             runCatching { mp.release() }
             if (gen == generation) { failed = true; state = AyahAudioState.IDLE }
         }
