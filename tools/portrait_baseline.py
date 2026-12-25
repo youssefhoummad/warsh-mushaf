@@ -24,21 +24,23 @@ import sys
 
 # الإطارات اللي كتمثل الوضع العمودي: سكون، سحب ف الجوج اتجاهات، شرائط، سور، داكن.
 FRAMES = [
+    # الإطارات الحتمية فقط: كل واحد منها كيجي من بعد فتح صفحة صريحة، فما كيتأثرش
+    # بسرعة السحب ولا بالصفحة اللي وصل ليها الفحص. إطارات وسط السحب كتقاس ببوابة
+    # الميل (رقم مستقر) ماشي بالبيكسل، حيت لحظة التصوير كتبدل من run ل run.
     "04-reader-page.png",
-    "05-reader-next-page.png",
-    "06-reader-back.png",
-    "20-reader-dark-after-restart.png",
+    "r12-page-1.png",
+    "r13-page-2.png",
+    "r14-page-300.png",
+    "r15-page-604.png",
     "r16-page-305-surah.png",
     "r20-pitch-banner-page.png",
     "r21-pitch-plain-page.png",
     "r22-pitch-bars-shown.png",
     "r23-pitch-bars-hidden.png",
-    "r23-before-drag.png",
-    "r23b-back-before-drag.png",
-    "r24-mid-drag-45.png",
-    "r24b-back-mid-drag-45.png",
     "r25-page-187-tawbah.png",
     "r26-page-604-last.png",
+    "r28-portrait-305-compare.png",
+    "r29-dark-305.png",
 ]
 
 # منطقة الصفحة: بلا شريط الحالة فوق و بلا الشريط السفلي تحت. الساعة ف شريط الحالة

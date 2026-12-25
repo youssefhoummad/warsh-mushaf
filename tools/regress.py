@@ -285,7 +285,7 @@ def main():
         note("dark mode screenshot taken with the status bar visible")
 
     # 6. حجم الخط: صفحة 1، صفحة 2، صفحة من الوسط، وآخر صفحة، كلها من نفس التشغيل.
-    def open_page(number, name):
+    def open_page(number, name, theme="light"):
         D.shell("am force-stop %s" % D.PKG)
         time.sleep(1)
         xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
@@ -296,7 +296,7 @@ def main():
         D.shell("run-as %s sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/mushaf_prefs.xml shared_prefs/mushaf.xml'" % D.PKG)
         # الوضع الفاتح: هاد الصور كتبان فيها قياسات الخط مزيان (حبر غامق على ورق بيض)
         theme = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
-                 '<map>\n    <string name="theme_mode">light</string>\n</map>\n')
+                 '<map>\n    <string name="theme_mode">%s</string>\n</map>\n' % theme)
         with open("/tmp/mushaf_theme.xml", "w") as f:
             f.write(theme)
         D.adb("push", "/tmp/mushaf_theme.xml", "/data/local/tmp/mushaf_theme.xml")
@@ -352,6 +352,9 @@ def main():
         time.sleep(1.5)
         D.shot("r19-page-1-after-settings")
 
+    # 8b. إطار داكن حتمي: نفس الصفحة ف كل run، باش بصمة الوضع العمودي تقدر تعوّل عليه.
+    open_page(305, "r29-dark-305", theme="dark")
+
     # 9. الوضع الأفقي: شاشة مستقلة (LandscapeReader.kt)، قراءة مستمرة. كتجي ف الآخر و
     # كترجع الدوران كيما كان، فالوضع العمودي ما كيتأثرش. صفحة 305 كتفتح ف العمودي قبل
     # الدوران، فالصورة ديال الأفقي كتبين نفس الموضع — للمقارنة ديال شكل الخط.
@@ -361,6 +364,8 @@ def main():
     time.sleep(4)
     D.shot("l01-landscape-305")
     w, h = D.screen()
+    if w < h:
+        w, h = h, w          # الدوران كيقلب المقاس، و wm size كيبقى كيعطي المقاس الأصلي
     note("landscape frame: %dx%d" % (w, h))
     D.shell("input swipe %d %d %d %d 600 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.78), int(w * 0.5), int(h * 0.22)))
     time.sleep(2)

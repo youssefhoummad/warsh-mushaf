@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -82,11 +82,11 @@ private const val BASMALA_TEXT = "بِسْمِ ࡴ۬للَّهِ ࡴ۬لرَّح
 private const val COLUMN_FRAC = 0.90f
 
 /**
- * اختيار حجم الخط: كنقيس عرض الآيات بخط الحزمة، و كناخد الربع العلوي (75%)، و كنخلي
- * الآية ديال هاد المستوى تعمّر السطر كامل تقريبا. النتيجة: غالب السطور طوال، و الآية
- * الطويلة كتلوّى على جوج ولا تلاتة ديال السطور، و ما كاينش شي كلمة مقطوعة.
+ * اختيار حجم الخط: كنقيس عرض الآيات بخط الحزمة، و كناخد الوسيط، و كنخلي الآية المعتادة
+ * تعمّر 85% من العمود. النتيجة: غالب السطور طوال كياخدو عرض الشاشة (اللي طلب المستخدم)،
+ * و الآية الطويلة كتلوّى على جوج ولا تلاتة ديال السطور، و ما كاينش شي كلمة مقطوعة.
  */
-private const val LINE_FILL = 0.95f
+private const val LINE_FILL = 0.85f
 private const val LINE_HEIGHT_FACTOR = 1.95f
 private const val MIN_TEXT_PX = 34f
 private const val MAX_TEXT_PX = 120f
@@ -126,12 +126,21 @@ internal fun LandscapeReader(pal: Palette, startPage: Int, onPageSelected: (Int)
     val startIndex = remember(flow, startPage) {
         flow.indexOfFirst { it.page >= startPage }.let { if (it < 0) 0 else it }
     }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
+    val listState = rememberLazyListState()
+    // النص كيوصل من بعد أول تركيبة، فحالة القائمة كتخلق قبلو. كنقفو على الصفحة اللي كان
+    // فيها القارئ العمودي مرة وحدة، من بعد ما يتحمّل التدفق.
+    var jumped by remember { mutableStateOf(false) }
+    LaunchedEffect(flow.size, startIndex) {
+        if (!jumped && flow.isNotEmpty()) {
+            listState.scrollToItem(startIndex)
+            jumped = true
+        }
+    }
 
     // الصفحة اللي فوق الشاشة: كتتبع الشريط السفلي، و كتتسجل باش الدوران للعمودي يرجع لنفس البلاصة.
     val current = flow.getOrNull(listState.firstVisibleItemIndex)
-    LaunchedEffect(current?.page) {
-        current?.page?.let { onPageSelected(it) }
+    LaunchedEffect(current?.page, jumped) {
+        if (jumped) current?.page?.let { onPageSelected(it) }
     }
 
     // عرض العمود بالبكسل، و منو حجم الخط.
@@ -168,7 +177,7 @@ internal fun LandscapeReader(pal: Palette, startPage: Int, onPageSelected: (Int)
                     ) {
                         items(flow.size) { i ->
                             when (val item = flow[i]) {
-                                is FlowItem.Banner -> SurahBannerRow(item, pal, nameFont, bannerBitmap, lineHeight)
+                                is FlowItem.Banner -> SurahBannerRow(item, pal, nameFont, bannerBitmap, textPx, density)
                                 is FlowItem.Basmala -> Text(
                                     text = BASMALA_TEXT,
                                     color = pal.ink,
@@ -201,19 +210,27 @@ internal fun LandscapeReader(pal: Palette, startPage: Int, onPageSelected: (Int)
     }
 }
 
-/** شريط السورة: نفس زخرفة الصفحات، و الاسم بنفس خط الأسماء. */
+/**
+ * شريط السورة: نفس زخرفة الصفحات و نفس خط الأسماء. الزخرفة كتتمدّد على عمود النص كامل
+ * (بحال الصفحة اللي كتمدّدها على عرضها)، و علو الشريط نسبة من سطر النص.
+ */
 @Composable
 private fun SurahBannerRow(
     item: FlowItem.Banner,
     pal: Palette,
     nameFont: FontFamily?,
     banner: android.graphics.Bitmap?,
-    lineHeight: androidx.compose.ui.unit.TextUnit,
+    textPx: Float,
+    density: androidx.compose.ui.unit.Density,
 ) {
+    val bandPx = textPx * 1.15f
+    val bandHeight = with(density) { bandPx.toDp() }
+    val nameSize = with(density) { (bandPx * 0.62f).toSp() }
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .height(bandHeight)
+            .padding(vertical = with(density) { (textPx * 0.30f).toDp() }),
         contentAlignment = Alignment.Center,
     ) {
         if (banner != null) {
@@ -221,14 +238,14 @@ private fun SurahBannerRow(
                 bitmap = banner.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                modifier = Modifier.fillMaxSize(),
             )
         }
         Text(
             text = MushafPageView.nameFontText(item.surahName),
             color = pal.ornamentText,
             fontFamily = nameFont,
-            fontSize = lineHeight,
+            fontSize = nameSize,
             textAlign = TextAlign.Center,
             style = TextStyle(textDirection = TextDirection.Rtl),
         )
@@ -287,7 +304,7 @@ internal fun buildFlow(ayahs: List<Ayah>): List<FlowItem> {
 }
 
 /**
- * حجم الخط: كتقيس عرض الآيات بخط الحزمة على حجم مرجعي، كتاخد الربع العلوي، و كتختار
+ * حجم الخط: كتقيس عرض الآيات بخط الحزمة على حجم مرجعي، كتاخد الوسيط، و كتختار
  * الحجم اللي كيخلي هاد المستوى يعمّر العمود. الحدود كتمنع الحجم من يطلع صغير بزاف ولا
  * كبير بزاف على شاشة غير معتادة.
  */
@@ -307,7 +324,7 @@ internal fun chooseTextSize(context: android.content.Context, ayahs: List<Ayah>,
         .sorted()
         .toList()
     if (widths.isEmpty()) return 56f
-    val q75 = widths[(widths.size * 3) / 4]
-    if (q75 <= 0f) return 56f
-    return (columnPx * LINE_FILL / q75).coerceIn(MIN_TEXT_PX, MAX_TEXT_PX)
+    val median = widths[widths.size / 2]
+    if (median <= 0f) return 56f
+    return (columnPx * LINE_FILL / median).coerceIn(MIN_TEXT_PX, MAX_TEXT_PX)
 }
