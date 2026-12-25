@@ -140,6 +140,11 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
+    // خط الأسماء ف نافذتي السور و الصفحة: نفس خط نص التطبيق السابق (UthmanicWarsh) من الحزمة.
+    val listFont = remember {
+        val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
+        if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
+    }
     var favorites by remember { mutableStateOf(loadFavorites(context)) }
     // فلتر المفضلة في نافذة السور، وعلامات الصفحات والحزب، وحالة إظهار الشريطين، وسجل العطل السابق.
     var favoriteOnly by remember { mutableStateOf(false) }
@@ -198,7 +203,8 @@ fun ComposeMushaf(
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
     var pageBox by remember { mutableStateOf(IntSize.Zero) }
     val topPadPx = with(LocalDensity.current) { Dp(48f).toPx() }
-    // شرح الكلمة: حالته و نافذته ف WordGloss.kt.
+    // البحث: حالته و زرّه و نتائجه ف SearchFeature.kt. شرح الكلمة: WordGloss.kt.
+    val search = rememberSearchState(context)
     val gloss = rememberGlossState()
     // لمسة على الصفحة: مسارين يوصلان لنفس التبديل، وأي واحد منهما يشتغل على الجهاز يكفي.
     // مسار Compose (pointerInput تحت) ومسار النشاط (onPageTap، يقرأ اللمسة قبل توزيعها).
@@ -211,25 +217,13 @@ fun ComposeMushaf(
     // بلا هاد الحالة، onTarget كان فارغ و الهدف ما كيتبدلش، ف«انتقال» كيرجع لنفس الصفحة.
     var pageTarget by remember { mutableIntStateOf(initialPage.coerceIn(1, pages.size)) }
     var hizbTarget by remember { mutableIntStateOf(pageMeta.getOrNull(initialPage - 1)?.hizb ?: 1) }
-    // البحث: نفس حالة التطبيق السابق (خانة، نتيجة، نظرة عند الضغط المطول).
-    var searchOpen by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var ayahs by remember { mutableStateOf<List<Ayah>>(emptyList()) }
-    var searchOutcome by remember { mutableStateOf<QuranSearch.Outcome?>(null) }
-    var textError by remember { mutableStateOf("") }
-    var peekAyah by remember { mutableStateOf<Ayah?>(null) }
-    // خط نص البحث: نفس خط التطبيق السابق (UthmanicWarsh) اللي كيرسم الرسم كيما هو، من الحزمة.
-    val searchFont = remember {
-        val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
-        if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
-    }
     val pagerState = rememberPagerState(initialPage = page - 1) { pages.size }
     val scope = rememberCoroutineScope()
 
     // تبديل الشريطين: مسار واحد للحالة، يستدعيه مسار Compose ومسار النشاط.
     // التبديل يقع مرة واحدة كل 250 مللي ثانية، فلمسة واحدة لا تقلب الحالة مرتين.
     val toggleChrome: () -> Unit = {
-        if (!searchOpen && window.isEmpty()) {
+        if (!search.open && window.isEmpty()) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastToggleAt > 250) {
                 lastToggleAt = now
@@ -242,13 +236,8 @@ fun ComposeMushaf(
         onDispose { onRegisterPageTap(null) }
     }
     // زر الرجوع: يسدّ النافذة أو البحث المفتوح، ولا يخرج من التطبيق وفوقه نافذة.
-    BackHandler(enabled = peekAyah != null || searchOpen || window.isNotEmpty() || themesFor > 0) {
-        when {
-            themesFor > 0 -> themesFor = 0
-            peekAyah != null -> peekAyah = null
-            searchOpen -> { searchOpen = false; query = ""; searchOutcome = null }
-            else -> window = ""
-        }
+    BackHandler(enabled = window.isNotEmpty() || themesFor > 0) {
+        if (themesFor > 0) themesFor = 0 else window = ""
     }
 
     // أيقونات شريطي الحالة والتنقل تتبع المظهر، وشريط التنقل يأخذ لون الشريط السفلي (كما في التطبيق السابق).
@@ -267,22 +256,6 @@ fun ComposeMushaf(
             w.navigationBarColor = pal.bottomBar.toArgb()
             w.isNavigationBarContrastEnforced = false
         }
-    }
-
-    // نص البحث كيتقرا مرة واحدة من الحزمة، و فهرس البحث كيتجهز ف الخلفية قبل أول حرف.
-    LaunchedEffect(searchOpen) {
-        if (!searchOpen || ayahs.isNotEmpty() || textError.isNotEmpty()) return@LaunchedEffect
-        if (!MushafRepository.hasText(context)) {
-            textError = "حزمة النص الجديدة (الإصدار 2) غير مثبتة. ثبِّت الحزمة الجديدة ليعمل البحث."
-            return@LaunchedEffect
-        }
-        ayahs = withContext(Dispatchers.Default) { MushafRepository.loadAyahs(context) }
-        withContext(Dispatchers.Default) { QuranSearch.warmUp(ayahs) }
-    }
-    LaunchedEffect(query, searchOpen) {
-        if (!searchOpen || query.isBlank() || ayahs.isEmpty()) { searchOutcome = null; return@LaunchedEffect }
-        val q = query
-        searchOutcome = withContext(Dispatchers.Default) { QuranSearch.search(ayahs, q) }
     }
 
     // تظليل الآية اللي جينا ليها من البحث: صفحة، سطر أول، glyph أول، سطر آخر، glyph آخر.
@@ -305,10 +278,7 @@ fun ComposeMushaf(
         // التظليل كيتحسب من الخريطة اللي مع التطبيق: صفحة، سطر أول، glyph أول، سطر آخر، glyph آخر.
         mark = AyahLines.forAyah(context, ayah.surah, ayah.number)
         scope.launch { pagerState.scrollToPage((ayah.page - 1).coerceIn(0, pages.size - 1)) }
-        peekAyah = null
-        searchOpen = false
-        query = ""
-        searchOutcome = null
+        search.close()
     }
 
     // القراءة هنا، ماشي داخل update ديال AndroidView: الحالة اللي كتقرا غير داخل update ما كتتبعش،
@@ -449,28 +419,12 @@ fun ComposeMushaf(
                         )
                     }
                     }
-                    // صفحة البحث كتغطي مساحة الصفحة، والشريط السفلي كيبقى ظاهر.
-                    if (searchOpen) {
-                        SearchSheet(
-                            query = query,
-                            onQuery = { query = it },
-                            outcome = searchOutcome,
-                            loaded = ayahs.isNotEmpty(),
-                            loadError = textError,
-                            font = searchFont,
-                            onPeek = { peekAyah = it },
-                            onOpen = { ayah -> openAyah(ayah) },
-                            onClose = { searchOpen = false; query = ""; searchOutcome = null },
-                        )
-                    }
-
-                    // نافذة النظرة: الآية و اللي قبلها و اللي بعدها (الضغط المطول على نتيجة).
-                    peekAyah?.let { target ->
-                        AyahPeekWindow(ayahs, target, searchFont,
-                            onDismiss = { peekAyah = null },
-                            onOpen = { openAyah(target) },
-                            onWordTap = { a, offset -> gloss.open(a, offset) })
-                    }
+                    // البحث و نافذة النظرة: SearchFeature.kt.
+                    SearchOverlay(
+                        state = search,
+                        onOpenAyah = openAyah,
+                        onWordTap = { a, offset -> gloss.open(a, offset) },
+                    )
 
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
                     GlossOverlay(gloss)
@@ -527,7 +481,7 @@ fun ComposeMushaf(
                                         showHint = !prefs.getBoolean("surah_hint_dismissed", false),
                                         selectedSurah = pageMeta.getOrNull(page - 1)?.surah ?: 1,
                                         favorites = favorites,
-                                        font = searchFont,
+                                        font = listFont,
                                         onToggleFavorites = { favoriteOnly = !favoriteOnly },
                                         onDismissHint = { prefs.edit().putBoolean("surah_hint_dismissed", true).apply() },
                                         onPick = { number ->
@@ -576,7 +530,7 @@ fun ComposeMushaf(
                                         bookmarked = pageTarget in bookmarkPages,
                                         bookmarks = bookmarkPages,
                                         pageTotal = pages.size,
-                                        font = searchFont,
+                                        font = listFont,
                                         onTarget = { pageTarget = it },
                                         onToggleBookmark = {
                                             // علامات صفحات متعددة، كما في التطبيق السابق: الرول يعرضها كلها.
@@ -602,7 +556,7 @@ fun ComposeMushaf(
                 // و الصفحة عندها padding علوي 48dp فالأسفل منو. يختفي مع الشريط السفلي بلمسة على الصفحة.
                 // شريط علوي رفيع فيه زر الإعدادات في اليمين (في RTL المركز الأول هو اليمين)،
                 // نفس مكان قائمة التطبيق السابق. زر البحث كيجي فاليسار فمرحلة البحث.
-                AnimatedVisibility(visible = chromeVisible && !searchOpen, enter = fadeIn(), exit = fadeOut(),
+                AnimatedVisibility(visible = chromeVisible && !search.open, enter = fadeIn(), exit = fadeOut(),
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).zIndex(2f)) {
                 Box(Modifier.fillMaxWidth().height(Dp(48f))) {
                     Box(
@@ -613,18 +567,12 @@ fun ComposeMushaf(
                     ) {
                         GearGlyph(pal.accent, Modifier.size(Dp(22f)))
                     }
-                    // زر البحث ف اليسار (ف RTL CenterEnd هو اليسار)، نفس مكان التطبيق السابق.
-                    Box(
-                        Modifier.align(androidx.compose.ui.Alignment.CenterEnd).size(Dp(48f)).clip(CircleShape)
-                            .clickable {
-                                searchOpen = !searchOpen
-                                if (!searchOpen) { query = ""; searchOutcome = null }
-                            }
-                            .semantics { contentDescription = "بحث" },
-                        contentAlignment = androidx.compose.ui.Alignment.Center,
-                    ) {
-                        SearchGlyph(pal.accent, Modifier.size(Dp(22f)))
-                    }
+                    // زر البحث ف اليسار (ف RTL CenterEnd هو اليسار)، نفس مكان التطبيق السابق: SearchFeature.kt.
+                    SearchButton(
+                        state = search,
+                        pal = pal,
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+                    )
                 }
                 }
                 }
