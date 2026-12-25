@@ -741,6 +741,7 @@ private fun NeighbourHost(pagerState: PagerState, pages: List<PageData>, pal: Pa
         update = { host ->
             host.setShift(frac * host.width)
             host.bind(host.previous, pages.getOrNull(cur - 1), context, pal, surahs, surahTitleNumbers, mark)
+            host.bind(host.current, pages.getOrNull(cur), context, pal, surahs, surahTitleNumbers, mark)
             host.bind(host.next, pages.getOrNull(cur + 1), context, pal, surahs, surahTitleNumbers, mark)
         },
     )
