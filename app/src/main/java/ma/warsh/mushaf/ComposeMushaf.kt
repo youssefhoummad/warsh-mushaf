@@ -358,7 +358,7 @@ fun ComposeMushaf(
                         )
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
-                        .padding(top = Dp(48f))) {
+                        .padding(top = TOP_BAR_SLOT)) {
                     // بلا رسم مسبق للجار: الـpager كيرسم الصفحة الحية و اللي كتدخل كتتركب فاش كتبدا
                     // السحبة. (beyondViewportPageCount = 1 خرب الرسم كليا ف هاد النسخة، فتحيد.)
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
@@ -403,7 +403,10 @@ fun ComposeMushaf(
                     // جوج صفحات حقيقيتين (اللي قبل و اللي من بعد) فـViewGroup: كيقيسهم و كيplatzيهم
                     // بحدود صريحة و كيقصهم بـclipChildren ديال أندرويد. الجيران كيبانو غير فالبلاصة
                     // اللي كتخلاها الصفحة الحية.
-                    NeighbourHost(pagerState, pages, pal, surahs, surahTitleNumbers, markNow)
+                    // نفس الهامش العلوي ديال الـpager بالضبط: الصفحات المحضّرة كتقاس ف نفس
+                    // المساحة، فميل السطور كيبقى هو هو وسط السحب (الفرق كان 132 px = 48 dp).
+                    NeighbourHost(pagerState, pages, pal, surahs, surahTitleNumbers, markNow,
+                        Modifier.fillMaxSize().padding(top = TOP_BAR_SLOT))
                     // البحث و نافذة النظرة: SearchFeature.kt.
                     SearchOverlay(
                         state = search,
@@ -586,6 +589,12 @@ fun ComposeMushaf(
     }
 }
 
+/**
+ * هامش الشريط العلوي: بلاصة زر البحث و الإعدادات، كتبقى محفوظة حتى فاش كيتخبى الشريط.
+ * الصفحة الحية و الصفحات المحضّرة كيتقاسو بيه بجوج، فميل السطور كيبقى هو هو وسط السحب.
+ */
+private val TOP_BAR_SLOT = 48.dp
+
 private fun tabValue(name: String, page: Int, meta: List<PageMeta>): String = when (name) {
     "الحزب" -> hizbOrdinal(meta.getOrNull(page - 1)?.hizb ?: 1)
     "الصفحة" -> page.toString()
@@ -647,12 +656,13 @@ internal fun themeIsDark(context: Context): Boolean = when (loadThemeMode(contex
  */
 @Composable
 private fun NeighbourHost(pagerState: PagerState, pages: List<PageData>, pal: Palette,
-                          surahs: List<SurahInfo>, surahTitleNumbers: Map<String, Int>, mark: IntArray?) {
+                          surahs: List<SurahInfo>, surahTitleNumbers: Map<String, Int>, mark: IntArray?,
+                          modifier: Modifier = Modifier.fillMaxSize()) {
     val context = LocalContext.current
     val cur = pagerState.currentPage
     val frac = pagerState.currentPageOffsetFraction
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         factory = { ctx -> PageHostView(ctx) },
         update = { host ->
             host.setShift(frac * host.width)

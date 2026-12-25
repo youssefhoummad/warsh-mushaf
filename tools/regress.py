@@ -56,6 +56,67 @@ def mid_drag_gate(tag, mid_path, before_path):
         note("mid-drag gate %s: ok - the entering page carries ink mid-swipe" % name)
 
 
+def row_pitch(path, x0, x1):
+    """ميل السطور داخل عمود من الصورة: مركز كل سطر حبر، و الوسيط ديال الفروق.
+
+    العمود كيتحدد بـ x0..x1 (كسر من العرض)، باش نقدر نقيس الصفحة الحية و الصفحة
+    المحضّرة بوحدهم ف نفس الإطار.
+    """
+    from PIL import Image
+    import statistics
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
+    y0, y1 = int(h * 0.12), int(h * 0.84)
+    xs = list(range(max(0, int(w * x0)), min(w, int(w * x1)), 2))
+    if not xs:
+        return None, 0
+    samples = sorted(px[x, y] for y in range(y0, y1, 9) for x in xs)
+    bg = samples[len(samples) // 2]
+    prof = [sum(1 for x in xs if abs(px[x, y] - bg) > 35) for y in range(y0, y1)]
+    bands, cur = [], None
+    for i, v in enumerate(prof):
+        if v > 3:
+            cur = [i, i] if cur is None else [cur[0], i]
+        else:
+            if cur is not None and cur[1] - cur[0] >= 4:
+                bands.append(cur)
+            cur = None
+    if cur is not None and cur[1] - cur[0] >= 4:
+        bands.append(cur)
+    centers = [(b[0] + b[1]) / 2.0 for b in bands]
+    gaps = [centers[i + 1] - centers[i] for i in range(len(centers) - 1)]
+    if len(gaps) < 5:
+        return None, len(bands)
+    return statistics.median(gaps), len(bands)
+
+
+def pitch_gate(tag, mid_path, at_rest_path):
+    """ميل السطور ف الصفحة المحضّرة خاصو يكون نفس ميل الصفحة الحية، و نفس ميل السكون."""
+    name = "pitch-" + tag
+    try:
+        live, nlive = row_pitch(mid_path, 0.55, 0.98)
+        prep, nprep = row_pitch(mid_path, 0.02, 0.45)
+        rest, nrest = row_pitch(at_rest_path, 0.02, 0.98)
+    except Exception as e:  # noqa: BLE001
+        note("pitch gate %s: FAILED - could not measure (%s)" % (tag, e))
+        GATE_FAIL.append(name)
+        return
+    def fmt(v):
+        return "none" if v is None else "%.1f" % v
+    note("pitch gate %s: live page %s px (%d rows), prepared page %s px (%d rows), at rest %s px (%d rows)"
+         % (tag, fmt(live), nlive, fmt(prep), nprep, fmt(rest), nrest))
+    if live is None or prep is None or rest is None:
+        note("pitch gate %s: FAILED - a column had too few text rows to measure" % tag)
+        GATE_FAIL.append(name)
+    elif abs(live - prep) > 1.5 or abs(live - rest) > 1.5:
+        note("pitch gate %s: FAILED - the row pitch changes during the drag (live %s, prepared %s, at rest %s)"
+             % (tag, fmt(live), fmt(prep), fmt(rest)))
+        GATE_FAIL.append(name)
+    else:
+        note("pitch gate %s: ok - the prepared page keeps the same row pitch as the live page" % tag)
+
+
 def note(text):
     print(text)
     lines.append(text)
@@ -183,6 +244,14 @@ def main():
 
     held_drag((0.85, 0.45), 0.10, "")           # dragging the page towards the next one
     held_drag((0.15, 0.55), 0.90, "b-back")     # and back the other way
+
+    # 4b. ميل السطور وسط السحب: الصفحة المحضّرة و الصفحة الحية خاصهم نفس الميل،
+    # و هو نفسه اللي ف السكون. هاد البوابة كتبقى، حيت الميل رجع مرتين من باب مختلف.
+    for _tag, _mid, _rest in (("fwd", "r24-mid-drag-45", "r23-before-drag"),
+                              ("back", "r24b-back-mid-drag-45", "r23b-back-before-drag")):
+        pitch_gate(_tag,
+                   os.path.join(D.SHOTS, _mid + ".png"),
+                   os.path.join(D.SHOTS, _rest + ".png"))
 
     # 5. dark mode: the status bar must be dark with readable icons.
     if not D.tap_text(["الإعدادات"], 15):
