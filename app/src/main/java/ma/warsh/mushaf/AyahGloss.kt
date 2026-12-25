@@ -71,7 +71,7 @@ internal class AyahGlossState {
     var initialWord by mutableStateOf(-1)
 
     // الضغطة اللي تسنّات: صفحة، سطر، glyph. كتتحل ملي يكون النص و الخريطة واجدين.
-    internal var pending by mutableStateOf<IntArray?>(null)   // صفحة، سطر، glyph، نسبة الموضع ف السطر
+    internal var pending by mutableStateOf<IntArray?>(null)   // صفحة، سطر، glyph (من اليمين)
 
     /** كيتعطى ف rememberAyahGlossState: تنقّل بين الآيات بالسحب الأفقي داخل النافذة. */
     internal var moveBy: ((Int) -> Unit)? = null
@@ -98,12 +98,10 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) { resolver.ayahAt(p[0], p[1], p[2]) }
-        val frac = p[3] / 1000f
         state.pending = null
         if (found != null) {
-            val words = withContext(Dispatchers.Default) { resolver.wordsOf(context, found) }
-            val word = resolver.wordAt(context, found, frac)
-            state.show(found, words, word)
+            val words = withContext(Dispatchers.Default) { resolver.wordsOf(context, found.first) }
+            state.show(found.first, words, resolver.tokenOf(found.first, found.second))
         }
     }
     state.moveBy = { delta ->
@@ -260,46 +258,63 @@ internal fun Modifier.ayahGlossTap(
         }
         val pd = pages.getOrNull(pageIndex()) ?: return@awaitEachGesture
         val b = box()
-        val hit = resolver.pointToLineGlyph(context, pd, b.width.toFloat(), b.height - padTopPx,
+        val hit = resolver.pointToLineGlyph(pd, b.width.toFloat(), b.height - padTopPx,
             down.position.x, down.position.y - padTopPx)
         android.util.Log.i("GLOSS", "tap page=${pd.number} box=${b.width}x${b.height} at=(${down.position.x},${down.position.y}) hit=$hit")
         if (hit == null) return@awaitEachGesture
         up.consume()
-        state.pending = intArrayOf(pd.number, hit.first, hit.second, (hit.third * 1000f).toInt())
+        state.pending = intArrayOf(pd.number, hit.first, hit.second)
     }
 }
 
 /**
  * القياس: نفس قياس الرسم ف MushafPageView (نفس الهوامش، نفس علو السطر، نفس سقف الحجم،
  * نفس حلقة التصغير)، فالسطر و الحرف اللي تحت الإصبع هو اللي كيتحسب. الرسم ما كيتلمسش.
+ *
+ * الأسطر ف الحزمة معكوسة: أول codepoint ف السطر هو أقصى اليسار، و drawText كيرسمهم من
+ * اليسار. إذن رقم الـ glyph 0 من اليمين هو آخر codepoint ف السطر. المواضع ف ayah-words.json
+ * محسوبة بنفس الترتيب (0 = أقصى اليمين)، و كل آية عندها ف كل سطر مقطع [سطر، أول glyph،
+ * آخر glyph، السورة، الآية، أول كلمة، عدد الكلمات].
  */
 internal class AyahResolver(private val context: Context) {
 
     private var ayahs: List<Ayah>? = null
-    private var map: Map<Long, IntArray>? = null
+    private var segments: Map<Int, Array<IntArray>>? = null
 
     private fun load() {
         if (ayahs == null && MushafRepository.hasText(context)) {
             ayahs = runCatching { MushafRepository.loadAyahs(context) }.getOrNull()
         }
-        if (map == null) {
-            map = runCatching {
-                val text = context.assets.open("ayah-lines.json").use { it.bufferedReader().readText() }
-                val arr = JSONArray(text)
-                val out = HashMap<Long, IntArray>(arr.length() * 2)
-                for (i in 0 until arr.length()) {
-                    val e = arr.getJSONArray(i)
-                    // المفتاح: الصفحة و السطر و الحرف، باش نلقاو الآية اللي كتغطي الموضع.
-                    val key = (e.getInt(2).toLong() shl 40) or (e.getInt(3).toLong() shl 20) or e.getInt(4).toLong()
-                    out[key] = intArrayOf(e.getInt(0), e.getInt(1))
+        if (segments == null) {
+            segments = runCatching {
+                val text = context.assets.open("ayah-words.json").use { it.bufferedReader().readText() }
+                val pages = org.json.JSONObject(text).getJSONObject("pages")
+                val out = HashMap<Int, Array<IntArray>>(pages.length() * 2)
+                for (key in pages.keys()) {
+                    val arr = pages.getJSONArray(key)
+                    val rows = Array(arr.length()) { i ->
+                        val e = arr.getJSONArray(i)
+                        IntArray(7) { k -> e.getInt(k) }
+                    }
+                    rows.sortWith(compareBy<IntArray>({ it[0] }, { it[1] }))
+                    out[key.toInt()] = rows
                 }
                 out
             }.getOrNull()
         }
     }
 
-    /** (السطر، الـ glyph) تحت نقطة ف مساحة الصفحة، أو null إلا كانت النقطة على بسملة أو زخرفة. */
-    fun pointToLineGlyph(context: Context, pd: PageData, w: Float, h: Float, x: Float, y: Float): Triple<Int, Int, Float>? {
+    /** كل الآيات بالترتيب: التنقّل بين الآيات ف نافذة الشرح كيدور عليها. */
+    fun allAyahs(): List<Ayah>? {
+        load()
+        return ayahs
+    }
+
+    /**
+     * (السطر، رقم الـ glyph من اليمين) تحت نقطة ف مساحة الصفحة، أو null إلا ما كانش نص
+     * آية تحت الإصبع (بسملة، سطر عنوان، هامش).
+     */
+    fun pointToLineGlyph(pd: PageData, w: Float, h: Float, x: Float, y: Float): Pair<Int, Int>? {
         if (w <= 0f || h <= 0f) return null
         val mx = w * 0.05f
         val maxW = w - 2f * mx
@@ -307,28 +322,16 @@ internal class AyahResolver(private val context: Context) {
         val bottom = h * 0.959f
         val rowH = h / 15f
         if (y < 0f || y > h) return null
-        val row = (y / rowH).toInt().coerceIn(0, 14)
-        // الصفوف: كل سطر عنوان سورة كياخد صف، و من بعدو سطرو.
-        var r = 0
-        var lineIndex = -1
-        for ((i, ln) in pd.lines.withIndex()) {
-            // سطر الزخرفة كياخد صف براسو؛ الضغطة عليه ما كتشرحش شي حاجة.
-            if (ln.startsWith(MushafPageView.TITLE_MARK)) {
-                if (r == row) return null
-                r++
-                continue
-            }
-            if (r == row) { lineIndex = i; break }
-            r++
-        }
-        if (lineIndex < 0) return null
+        // كل سطر ف الصفحة كياخد صف واحد: صف = موضع السطر ف ليستة الأسطر.
+        val lineIndex = (y / rowH).toInt().coerceIn(0, 14)
+        if (lineIndex >= pd.lines.size) return null
         val ln = pd.lines[lineIndex]
         if (ln == MushafPageView.BASMALA || ln.startsWith(MushafPageView.TITLE_MARK)) return null
-        if (x < mx || x > w - mx) return null
 
         val baseSize = (bottom - top) / 15f * 0.95f
         val standard = min(baseSize, maxW / MushafPageView.BOOK_LINE_EM)
-        var size = if (pd.number == 1 || pd.number == 2) standard * MushafPageView.NARROW_SCALE else standard
+        val narrow = pd.number == 1 || pd.number == 2
+        var size = if (narrow) standard * MushafPageView.NARROW_SCALE else standard
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.typeface = MushafRepository.pageTypeface(context, pd.number)
         paint.textSize = size
@@ -346,78 +349,67 @@ internal class AyahResolver(private val context: Context) {
             guard++
         }
 
-        val narrow = pd.number == 1 || pd.number == 2
+        val centred = narrow || lineIndex in pd.centeredLineIndices
         val full = paint.measureText(ln)
-        val stretch = if (narrow || full <= 0f) 1f else maxW / full
-        val rightX = if (narrow) w / 2f + full * 0.5f else w - mx
-        // الحرف k: من rightX - measure(prefix k+1) × stretch  حتى  rightX - measure(prefix k) × stretch
+        if (full <= 0f) return null
+        val stretch = if (centred) 1f else maxW / full
+        val rightX = if (centred) w / 2f + full * 0.5f else w - mx
+        val leftX = rightX - full * stretch
+        if (x < leftX || x > rightX) return null
+        // المسافة من حافة اليمين بوحدات النص: آخر glyph هو أول واحد ف القراءة.
+        val d = (rightX - x) / stretch
         var glyph = 0
-        var prev = 0f
-        for (k in 1..ln.length) {
-            val width = paint.measureText(ln.substring(0, k)) * stretch
-            val left = rightX - width
-            if (x >= left) { glyph = k - 1; break }
-            prev = left
-            glyph = k - 1
+        while (glyph < ln.length - 1) {
+            val upto = paint.measureText(ln, ln.length - (glyph + 1), ln.length)
+            if (upto > d) break
+            glyph++
         }
-        if (prev < 0f) return null
-        // نسبة الموضع الأفقي داخل عرض السطر: منها كنعرفو الكلمة اللي تحت الإصبع.
-        val frac = ((x - mx) / maxW).coerceIn(0f, 1f)
-        return Triple(lineIndex, glyph, frac)
-    }
-
-    /** الآية اللي كتغطي (سطر، حرف) ف الصفحة: آخر آية بدات ف هاد الموضع ولا قبلو. */
-    /** كل الآيات بالترتيب: التنقّل بين الآيات ف نافذة الشرح كيدور عليها. */
-    fun allAyahs(): List<Ayah>? {
-        load()
-        return ayahs
-    }
-
-    fun ayahAt(page: Int, line: Int, glyph: Int): Ayah? {
-        load()
-        val m = map ?: return null
-        val list = ayahs ?: return null
-        var bestKey: Long? = null
-        var best: Pair<Int, Int>? = null
-        for (e in m.entries) {
-            val key = e.key
-            val p = (key ushr 40).toInt()
-            if (p != page) continue
-            val l = ((key ushr 20) and 0xFFFFF).toInt()
-            val g = (key and 0xFFFFF).toInt()
-            if (l > line || (l == line && g > glyph)) continue
-            if (best == null || l > best.first || (l == best.first && g > best.second)) {
-                best = l to g
-                bestKey = key
-            }
-        }
-        val key = bestKey ?: return null
-        val ids = m[key] ?: return null
-        return list.firstOrNull { it.surah == ids[0] && it.number == ids[1] }
+        return lineIndex to glyph
     }
 
     /**
-     * الكلمة اللي تحت الإصبع: نسبة الموضع الأفقي داخل السطر كتتقاس على عرض الكلمات بنفس خط
-     * النص، و اللي كتحتوي ديك النسبة هي الكلمة. للآية اللي ف سطر واحد هادي مطابقة؛ للآية اللي
-     * كتفرق على سطور كتكون تقدير معقول (النص هو هو، غير الخط كيبدل).
+     * الآية اللي كتغطي (سطر، glyph) ف الصفحة، و رقم الكلمة فيها (0 = أول كلمة ف الآية).
+     * الآية كتختار من المقطع اللي كيحتوي الموضع، ماشي من آخر آية بدات قبلو.
      */
-    fun wordAt(context: Context, ayah: Ayah, frac: Float): Int {
-        val tokens = ayah.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (tokens.isEmpty()) return -1
-        val tf = runCatching {
-            android.graphics.Typeface.createFromFile(java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf"))
-        }.getOrNull() ?: return -1
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 100f }
-        val widths = tokens.map { paint.measureText(it) }
-        val total = widths.sum()
-        if (total <= 0f) return -1
-        val target = frac * total
-        var acc = 0f
-        for (i in widths.indices) {
-            acc += widths[i]
-            if (target <= acc) return i
+    fun ayahAt(page: Int, line: Int, glyph: Int): Pair<Ayah, Int>? {
+        load()
+        val list = ayahs ?: return null
+        val rows = segments?.get(page) ?: return null
+        var best: IntArray? = null
+        var bestD = Int.MAX_VALUE
+        var before: IntArray? = null
+        for (s in rows) {
+            if (s[0] != line) {
+                if (s[0] < line) before = s
+                continue
+            }
+            val d = when {
+                glyph < s[1] -> s[1] - glyph
+                glyph > s[2] -> glyph - s[2]
+                else -> 0
+            }
+            if (d < bestD) { bestD = d; best = s }
         }
-        return tokens.size - 1
+        val s = best ?: before ?: return null
+        val word = s[5] + (glyph - s[1]).coerceIn(0, s[6] - 1)
+        val a = list.firstOrNull { it.surah == s[3] && it.number == s[4] } ?: return null
+        return a to word
+    }
+
+    /**
+     * رقم الكلمة ف الآية ← موضعها ف tokens ديال النص: علامة ۞ وحدها token بلا حروف، و
+     * ما كتحسبش كلمة (لا ف المواضع لا ف الشرح).
+     */
+    fun tokenOf(ayah: Ayah, word: Int): Int {
+        val toks = ayah.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        var k = 0
+        for ((i, t) in toks.withIndex()) {
+            if (t.any { Character.isLetter(it) }) {
+                if (k == word) return i
+                k++
+            }
+        }
+        return -1
     }
 
     /** كلمات الآية و شرح كل واحدة، من نص الآية و من ملف شرح الغريب. */
