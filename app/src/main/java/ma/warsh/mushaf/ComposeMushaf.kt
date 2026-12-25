@@ -194,8 +194,8 @@ fun ComposeMushaf(
             player.stop()
         }
     }
-    // موضوعات السورة، و شرح كلمة من نافذة النظرة.
-    var themesFor by remember { mutableIntStateOf(0) }
+    // الضغطة المطولة على اسم السورة: حالتها و إيماءتها و نافذتها ف SurahTitlePress.kt.
+    val surahPress = rememberSurahTitlePress()
     // اسم السورة كما كيرسمه الخط → رقمها (خط الأسماء كيرسم بالرقم).
     val surahTitleNumbers = remember(surahs) {
         surahs.associate { MushafPageView.nameFontText(it.name) to it.number }
@@ -235,10 +235,8 @@ fun ComposeMushaf(
         onRegisterPageTap(toggleChrome)
         onDispose { onRegisterPageTap(null) }
     }
-    // زر الرجوع: يسدّ النافذة أو البحث المفتوح، ولا يخرج من التطبيق وفوقه نافذة.
-    BackHandler(enabled = window.isNotEmpty() || themesFor > 0) {
-        if (themesFor > 0) themesFor = 0 else window = ""
-    }
+    // زر الرجوع: كل ميزة عندها زر الرجوع ديالها ف ملفها؛ هنا غير نافذة القارئ.
+    BackHandler(enabled = window.isNotEmpty()) { window = "" }
 
     // أيقونات شريطي الحالة والتنقل تتبع المظهر، وشريط التنقل يأخذ لون الشريط السفلي (كما في التطبيق السابق).
     SideEffect {
@@ -349,32 +347,15 @@ fun ComposeMushaf(
                         // لمسة واحدة: الشريطين. ما كتستهلكش السحب، فالسحب بين الصفحات كيبقى
                         // للـpager كما كان.
                         .pointerInput(Unit) { detectTapGestures { mark = null; toggleChrome() } }
-                        // الضغط المطوّل: كيتفعّل غير إلا كان الضغط على سطر عنوان سورة، و ما
-                        // كيستهلكش الحدث (awaitLongPressOrCancellation بلا consume)، فالسحب
-                        // بين الصفحات ما كيتأثرش بيه — هادا اللي كان كيكسّر التمرير.
-                        .pointerInput(pages, surahs, chromeVisible) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val pd = pages.getOrNull(pagerState.currentPage) ?: return@awaitEachGesture
-                                // بلاصة الشريط العلوي محفوظة دايما (padding(top = 48dp) تحت)،
-                                // فالإزاحة هي هي و الشريطين ظاهرين ولا مخفيين. كانت كتولي 0 فاش
-                                // كيتخباو، فالسطر اللي كيتحسب كان كيطيح سطر تحت، و الضغطة
-                                // المطولة على اسم السورة ما كانتش كتلقى سطر العنوان فما كتدار والو.
-                                val padTop = topPadPx
-                                val n = surahAtPoint(
-                                    pd, surahs,
-                                    w = pageBox.width.toFloat(),
-                                    h = pageBox.height - padTop,
-                                    x = down.position.x, y = down.position.y - padTop,
-                                )
-                                if (n <= 0) return@awaitEachGesture
-                                val longPress = awaitLongPressOrCancellation(down.id)
-                                if (longPress != null) {
-                                    longPress.consume()
-                                    themesFor = n
-                                }
-                            }
-                        }
+                        // الضغط المطوّل على اسم السورة: الإيماءة و حالتها ف SurahTitlePress.kt.
+                        .surahTitleLongPress(
+                            pages = pages,
+                            surahs = surahs,
+                            currentPage = { pagerState.currentPage },
+                            box = { pageBox },
+                            padTopPx = topPadPx,
+                            state = surahPress,
+                        )
                         // بلاصة الشريط العلوي (زر البحث و الإعدادات) كتبقى محفوظة دايما، حتى
                         // فاش كيتخبى الشريط: التباعد كيتحسب قبل، و هاد الشريط كيبقى هامش فارغ.
                         .padding(top = Dp(48f))) {
@@ -499,7 +480,7 @@ fun ComposeMushaf(
                                             player.play(reciter, number, s?.name ?: "")
                                             window = ""
                                         },
-                                        onInfo = { themesFor = it },
+                                        onInfo = { surahPress.show(it) },
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
@@ -545,13 +526,8 @@ fun ComposeMushaf(
                             }
                         }
                     }
-                    // موضوعات السورة كتترسم من بعد نافذة السور، و إلا كانت تحتها و ما كتبانش
-                    // (هادشي علاش ما كانتش كتبان ف 1.47: الـ WindowLayer كان كيغطيها).
-                    if (themesFor > 0) {
-                        val s = surahs.firstOrNull { it.number == themesFor }
-                        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = themesFor,
-                            onDismiss = { themesFor = 0 })
-                    }
+                    // نبذة السورة و موضوعاتها: نافذة SurahTitlePress.kt، فوق نافذة السور.
+                    SurahTitlePressHost(surahPress, surahs)
                 // الشريط العلوي: طبقة فوق الصفحة (zIndex 2f) باش الـ AndroidView ما تغطيهش،
                 // و الصفحة عندها padding علوي 48dp فالأسفل منو. يختفي مع الشريط السفلي بلمسة على الصفحة.
                 // شريط علوي رفيع فيه زر الإعدادات في اليمين (في RTL المركز الأول هو اليمين)،
@@ -676,41 +652,6 @@ private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int,
 
 private fun headersOnPage(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, String>> =
     headerEntries(pd, surahs).map { (line, s) -> line to s.name }
-
-/**
- * رقم السورة إلا كان الضغط المطوّل واقع على سطر عنوان سورة ف الصفحة، و 0 إلا لا.
- * الحساب هو نفس حساب الرسم: نفس الصفوف، نفس علو السطر، نفس موضع الكتلة ف الوسط.
- */
-private fun surahAtPoint(pd: PageData, surahs: List<SurahInfo>, w: Float, h: Float, x: Float, y: Float): Int {
-    if (w <= 0f || h <= 0f) return 0
-    val kind = ArrayList<Int>(pd.lines.size)
-    val lineOf = ArrayList<Int>(pd.lines.size)
-    for ((i, ln) in pd.lines.withIndex()) {
-        if (ln.startsWith(MushafPageView.TITLE_MARK)) {
-            kind.add(MushafPageView.ROW_TITLE); lineOf.add(i)
-        } else {
-            kind.add(if (ln == MushafPageView.BASMALA) MushafPageView.ROW_BASMALA else MushafPageView.ROW_TEXT)
-            lineOf.add(i)
-        }
-    }
-    val rowH = h / 15f
-    val blockTop = (h - 15f * rowH) / 2f
-    val bandH = rowH * MushafPageView.BAND_ROW_RATIO
-    val bandLeft = w * MushafPageView.BAND_INSET_FRAC
-    val bandRight = w - w * MushafPageView.BAND_INSET_FRAC
-    if (x < bandLeft || x > bandRight) return 0
-    val onPage = surahs.filter { it.page == pd.number }
-    for (r in kind.indices) {
-        if (kind[r] != MushafPageView.ROW_TITLE) continue
-        val cy = blockTop + r * rowH + rowH / 2f
-        if (y < cy - bandH / 2f || y > cy + bandH / 2f) continue
-        // الاسم مكتوب ف سطر العنوان نفسه، فكنطابقو بيه. هكذا كيخدم حتى ف التوبة
-        // اللي ما عندهاش سطر بسملة تحت العنوان.
-        val label = pd.lines.getOrNull(lineOf[r])?.removePrefix(MushafPageView.TITLE_MARK) ?: return 0
-        return onPage.firstOrNull { MushafPageView.nameFontText(it.name) == label }?.number ?: 0
-    }
-    return 0
-}
 
 private fun headerLinesFor(pd: PageData, surahs: List<SurahInfo>): IntArray =
     headersOnPage(pd, surahs).map { it.first }.toIntArray()
