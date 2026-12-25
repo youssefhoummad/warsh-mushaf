@@ -162,6 +162,7 @@ internal class AyahPlayer(private val context: Context) {
      * الإشعارات و ف شاشة القفل، و منو كيتسد الصوت بنفس زر النافذة.
      */
     private fun publishSystem(playing: Boolean) {
+        android.util.Log.i("AYAH", "system media title=$title artist=$artist playing=$playing")
         runCatching {
             context.startService(
                 Intent(context, RecitationService::class.java)

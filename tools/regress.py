@@ -444,6 +444,11 @@ def main():
             note("gloss forced: stop state of the toggle not found")
         for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x][:40]:
             note("gloss forced audio: %s" % ln.split("AYAH", 1)[1].strip())
+        # ميديا ديال النظام: الإشعار خاصو يكون موجود و هو كيقرا
+        notif = D.shell("dumpsys notification --noredact | grep -c 'ma.warsh.mushaf'")
+        note("gloss forced: notification entries mentioning the app: %s" % notif.strip().splitlines()[-1:] or notif)
+        media = D.shell("dumpsys media_session | grep -i 'ma.warsh.mushaf' | head -3")
+        note("gloss forced: media session lines: %s" % (media.strip() or "none"))
         # السحب بين الآيتين: داخل مساحة نص الآية
         title_y = None
         for n in D.nodes(D.dump()):
