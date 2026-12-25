@@ -373,12 +373,19 @@ def main():
         time.sleep(1.2)
     time.sleep(1.0)
     D.shot("l02-landscape-scrolled")
+    # سحبات زيادة: الصفحة ف الأفقي علوها 3477 px (15 سطر × 232)، فخاص شي 6-7 سحبات
+    # باش نعبرو لحد الصفحة (305 ← 306) و نشوفو كيفاش كيتقرا الحد ف التدفق المستمر.
+    for _ in range(7):
+        D.shell("input swipe %d %d %d %d 400 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.8), int(w * 0.5), int(h * 0.2)))
+        time.sleep(0.9)
+    time.sleep(1.0)
+    D.shot("l03-landscape-page-join")
     D.shell("input tap %d %d" % (int(w * 0.5), int(h * 0.5)))
     time.sleep(1.2)
-    D.shot("l03-landscape-bars-hidden")
+    D.shot("l04-landscape-bars-hidden")
     D.shell("settings put system user_rotation 0")
     time.sleep(3)
-    D.shot("l04-back-to-portrait")
+    D.shot("l05-back-to-portrait")
     note("landscape: rotated back to portrait")
 
     # 10. بوابة الوضع العمودي: كل إطار من المرجع خاصو يبقى هو هو، حتى بيكسل.
