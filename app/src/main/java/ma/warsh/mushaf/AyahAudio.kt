@@ -224,7 +224,8 @@ internal class AyahPlayer(private val context: Context) {
             c.instanceFollowRedirects = true
             c.inputStream.use { input -> part.outputStream().use { output -> input.copyTo(output, 32 * 1024) } }
             c.disconnect()
-            part.renameTo(target)
+            if (!part.renameTo(target)) return false
+            target.length() > 0
         }.getOrDefault(false)
     }
 
@@ -239,31 +240,40 @@ internal class AyahPlayer(private val context: Context) {
 
     private fun startNext(gen: Int) {
         if (gen != generation) return
-        if (files.isEmpty()) {
+        val item = files.firstOrNull()
+        if (item == null) {
             state = AyahAudioState.IDLE
             return
         }
-        val item = files.removeAt(0)
         val surah = item[0]
         val kufi = item[1]
         val file = AyahAudio.cacheFile(context, folder, surah, kufi)
-        if (!file.isFile) {
-            state = AyahAudioState.LOADING
-            thread = Thread {
-                val ok = download(file, AyahAudio.url(folder, surah, kufi))
-                main.post {
-                    if (gen != generation) return@post
-                    android.util.Log.i("AYAH", "download $surah/$kufi ok=$ok")
-                    if (!ok) {
-                        failed = true
-                        state = AyahAudioState.IDLE
-                    } else {
-                        startNext(gen)
-                    }
-                }
-            }.also { it.isDaemon = true; it.start() }
+        if (file.isFile && file.length() > 0) {
+            files.removeAt(0)
+            playItem(surah, kufi, file, gen)
             return
         }
+        // الملف ما كاينش: كننزّلوه، و من بعد كنقراو هاد الملف بالضبط (ماشي اللي من بعدو).
+        state = AyahAudioState.LOADING
+        thread = Thread {
+            val ok = download(file, AyahAudio.url(folder, surah, kufi))
+            main.post {
+                if (gen != generation) return@post
+                android.util.Log.i("AYAH", "download $surah/$kufi ok=$ok")
+                if (!ok || !file.isFile) {
+                    failed = true
+                    state = AyahAudioState.IDLE
+                    return@post
+                }
+                files.removeAt(0)
+                playItem(surah, kufi, file, gen)
+            }
+        }.also { it.isDaemon = true; it.start() }
+    }
+
+    /** كيقرا ملف واحد، و فاش كيسالي كيمشي لللي من بعدو. */
+    private fun playItem(surah: Int, kufi: Int, file: File, gen: Int) {
+        if (gen != generation) return
         if (files.isNotEmpty()) prefetch(files.first()[0], files.first()[1], gen)
         val mp = MediaPlayer()
         mp.setAudioAttributes(
@@ -280,6 +290,7 @@ internal class AyahPlayer(private val context: Context) {
             startNext(gen)
         }
         mp.setOnErrorListener { _, _, _ ->
+            android.util.Log.i("AYAH", "error $surah/$kufi after ${android.os.SystemClock.elapsedRealtime() - t0}ms")
             runCatching { mp.release() }
             if (player === mp) player = null
             if (gen == generation) { failed = true; state = AyahAudioState.IDLE }

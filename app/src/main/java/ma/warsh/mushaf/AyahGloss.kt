@@ -90,6 +90,8 @@ internal class AyahGlossState {
     internal var forceOpen: ((Int, Int) -> Unit)? = null
     /** الآيات اللي كتتشغل حسب المدى المختار: من الآية اللي ف النافذة. */
     internal var rangeFor: ((Ayah, AyahRangeMode, Int) -> List<Ayah>)? = null
+    /** مشغل التلاوة: عايش مع الحالة ماشي مع النافذة، فالتلاوة كتكمل فاش كتسد النافذة. */
+    internal var audio: AyahPlayer? = null
 
     fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
@@ -126,6 +128,7 @@ internal object AyahGlossProbe {
 internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     val state = remember { AyahGlossState() }
     val resolver = remember(context) { AyahResolver(context) }
+    state.audio = remember(context) { AyahPlayer(context) }
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) { resolver.ayahAt(p[0], p[1], p[2]) }
@@ -184,10 +187,9 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         val f = java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
         if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
     }
-    // التلاوة: مشغل الآية ف ملفو (AyahAudio.kt). كيتسد فاش كتسد النافذة ولا كيتبدل الآية.
-    val audio = remember { AyahPlayer(context) }
-    DisposableEffect(Unit) { onDispose { audio.stop() } }
-    LaunchedEffect(state.generation) { audio.stop() }
+    // التلاوة: المشغل عايش مع الحالة (AyahAudio.kt) فكتكمل فاش كتسد النافذة، و كتبدل الآية مع
+    // السحب داخل النافذة. كتوقف غير من زر الإيقاف ولا من ميديا النظام ولا فاش كيسالي المدى.
+    val audio = state.audio ?: remember { AyahPlayer(context) }
     var tappedIndex by remember(state.generation) { mutableIntStateOf(state.initialWord) }
     var pageHeightPx by remember { mutableIntStateOf(0) }
     // مدى التلاوة: الآية وحدها افتراضيا، و الترس كيبدلو.
@@ -213,6 +215,13 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
             }
         }
     }
+    // السحب لآية أخرى و التلاوة خدامة: كتمشي معاه من الآية الجديدة بنفس المدى.
+    LaunchedEffect(state.generation) {
+        if (audio.state != AyahAudioState.IDLE) {
+            val ayat = state.rangeFor?.invoke(a, rangeMode, customEnd) ?: listOf(a)
+            audio.play(reciterKey, ayat.map { it.surah to it.number }, rangeTitle(a, rangeMode, customEnd))
+        }
+    }
     WindowLayer(onDismiss = { state.close() }) { win ->
         // النافذة كتوقف فوق الشريط السفلي: ما كتغطيهش و ما كتحلش بلا شريط.
         WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
@@ -228,13 +237,7 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                             if (audio.state == AyahAudioState.IDLE) {
                                 val ayat = state.rangeFor?.invoke(a, rangeMode, customEnd) ?: listOf(a)
                                 val tracks = ayat.map { it.surah to it.number }
-                                val label = when (rangeMode) {
-                                    AyahRangeMode.AYAH -> "سورة ${a.surahName}، الآية ${a.number}"
-                                    AyahRangeMode.PAGE -> "سورة ${a.surahName}، من الآية ${a.number} لآخر الصفحة"
-                                    AyahRangeMode.SURAH -> "سورة ${a.surahName}، من الآية ${a.number}"
-                                    AyahRangeMode.CUSTOM -> "سورة ${a.surahName}، من الآية ${a.number} إلى ${customEnd}"
-                                }
-                                audio.play(reciterKey, tracks, label)
+                                audio.play(reciterKey, tracks, rangeTitle(a, rangeMode, customEnd))
                             } else {
                                 audio.stop()
                             }
@@ -483,9 +486,11 @@ internal class AyahResolver(private val context: Context) {
             guard++
         }
 
-        val centred = narrow || lineIndex in pd.centeredLineIndices
         val full = paint.measureText(ln)
         if (full <= 0f) return miss("empty line")
+        // نفس قاعدة الرسم: السطر القصير كيتوسط بلا تمديد.
+        val centred = narrow || lineIndex in pd.centeredLineIndices ||
+            full < maxW * MushafPageView.SHORT_LINE_RATIO
         val stretch = if (centred) 1f else maxW / full
         val rightX = if (centred) w / 2f + full * 0.5f else w - mx
         val leftX = rightX - full * stretch
@@ -581,4 +586,12 @@ internal class AyahResolver(private val context: Context) {
             word to LocalExtras.gloss(context, ayah.surah, ayah.number, index + 1)
         }
     }
+}
+
+/** عنوان التلاوة ف ميديا النظام: السورة و المدى اللي كيتقرا. */
+private fun rangeTitle(a: Ayah, mode: AyahRangeMode, customEnd: Int): String = when (mode) {
+    AyahRangeMode.AYAH -> "سورة ${a.surahName}، الآية ${a.number}"
+    AyahRangeMode.PAGE -> "سورة ${a.surahName}، من الآية ${a.number} لآخر الصفحة"
+    AyahRangeMode.SURAH -> "سورة ${a.surahName}، من الآية ${a.number}"
+    AyahRangeMode.CUSTOM -> "سورة ${a.surahName}، من الآية ${a.number} إلى $customEnd"
 }

@@ -403,7 +403,11 @@ class MushafPageView @JvmOverloads constructor(
                 val k0 = if (i == m[0]) m[1] else 0
                 val k1 = if (i == m[2]) m[3] else ln.length
                 if (k1 > k0 && k0 >= 0 && k1 <= ln.length) {
-                    val centred = narrowPage || i in centeredLineIndices
+                    val p0 = textPaint
+                    p0.typeface = pageTypeface
+                    p0.textSize = size
+                    val centred = narrowPage || i in centeredLineIndices ||
+                        p0.measureText(ln) < maxW * SHORT_LINE_RATIO
                     val p = if (centred) centerPaint else textPaint
                     p.typeface = pageTypeface
                     p.textSize = size
@@ -440,11 +444,20 @@ class MushafPageView @JvmOverloads constructor(
                 } else {
                     val lineWidth = textPaint.measureText(ln)
                     if (lineWidth > 0f) {
-                        val stretchX = maxW / lineWidth
-                        canvas.save()
-                        canvas.scale(stretchX, 1f, w - mx, baseline)
-                        canvas.drawText(ln, w - mx, baseline, textPaint)
-                        canvas.restore()
+                        if (lineWidth < maxW * SHORT_LINE_RATIO) {
+                            // سطر قصير (آخر سطر ف صفحة، ولا آخر سطر ف سورة): كيتوسط كما ف المصحف
+                            // المطبوع، ما كيتمدّدش على العرض كامل.
+                            centerPaint.typeface = pageTypeface
+                            centerPaint.textSize = size
+                            centerPaint.textAlign = Paint.Align.CENTER
+                            canvas.drawText(ln, w / 2f, baseline, centerPaint)
+                        } else {
+                            val stretchX = maxW / lineWidth
+                            canvas.save()
+                            canvas.scale(stretchX, 1f, w - mx, baseline)
+                            canvas.drawText(ln, w - mx, baseline, textPaint)
+                            canvas.restore()
+                        }
                     }
                 }
             }
@@ -475,6 +488,12 @@ class MushafPageView @JvmOverloads constructor(
         const val NAME_WIDTH_RATIO = 37.2f / 576f
         // هامش الاسم داخل الحقل: 2 بكسل ف صفحة عرضها 576، نسبة من العرض.
         const val PAD_RATIO = 2f / 576f
+
+        /**
+         * السطر اللي عرضو الطبيعي أقل من هاد النسبة من عرض الصفحة كيتوسط بلا تمديد.
+         * مقيس على 604 صفحة: 24 سطر ف المصحف كامل تحت 0.93، و هوما آخر سطر ف صفحة ولا ف سورة.
+         */
+        const val SHORT_LINE_RATIO = 0.93f
 
         /** علامة سطر عنوان السورة ف بيانات الصفحة: U+0002 + الاسم. */
         const val TITLE_MARK = "\u0002"

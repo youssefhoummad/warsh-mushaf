@@ -416,10 +416,10 @@ def main():
             time.sleep(1.2)
             D.shot("gf-2-44-range-open")
             note("gloss forced: range panel opened")
-            if D.tap_text(["هذه السورة"], 8):
+            if D.tap_text(["هذه الصفحة"], 8):
                 time.sleep(1.0)
                 D.shot("gf-2-44-range-surah")
-                note("gloss forced: range set to this surah")
+                note("gloss forced: range set to this page")
             else:
                 note("gloss forced: surah option not found")
             D.tap_text(["مدى التلاوة"], 6)
@@ -433,6 +433,7 @@ def main():
             D.shot("gf-2-44-loading")
             time.sleep(3.0)
             D.shot("gf-2-44-playing")
+            time.sleep(60.0)
             note("gloss forced: play tapped, loading and playing frames taken")
         else:
             note("gloss forced: play toggle not found")
