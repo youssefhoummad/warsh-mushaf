@@ -238,6 +238,8 @@ def main():
     held_drag((0.85, 0.45), 0.10, "-p2-fwd")
     held_drag((0.15, 0.55), 0.90, "-p2-back")
     open_page(305, "r16-page-305-surah")
+    # عنوان «آل عمران»: السورة الوحيدة اللي سميتها فيها فراغ، و كانت كتطلع بخط عادي ماشي بخط الأسماء.
+    open_page(50, "r27-page-50-alimran")
     open_page(300, "r14-page-300")
     open_page(604, "r15-page-604")
 
