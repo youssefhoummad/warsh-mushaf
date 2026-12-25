@@ -127,7 +127,8 @@ internal fun LandscapeReader(
 internal class LandscapeStripView(context: Context) : ViewGroup(context) {
 
     private val slots = arrayOf(MushafPageView(context), MushafPageView(context), MushafPageView(context))
-    private val boundIndex = intArrayOf(-1, -1, -1)
+    /** الصفحة اللي مربوطة ف كل خانة (رقم الصفحة - 1)، ولا -1 إلا كانت خاوية. */
+    private val slotPage = intArrayOf(-1, -1, -1)
 
     private var binder: ((MushafPageView, Int) -> Unit)? = null
     private var pageCount = 0
@@ -144,14 +145,18 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-            scrollBy(dy)
+            setOffset(offsetY + dy)
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
             // إشارة السرعة معكوسة: VelocityTracker كيعطي سرعة موجبة ملي الإصبع كيمشي لتحت،
             // و حنا كنزيدو ف التمرير ملي كيمشي لفوق. بلا القلب، السحبة لتحت كترجع للور.
+            // بلا سقف على السرعة: نفس احتكاك OverScroller ديال أندرويد.
             scroller.fling(0, offsetY.toInt(), 0, (-vy).toInt(), 0, 0, 0, maxOffset())
+            // بلا هاد النداء ما كيتطلبش رسم جديد، فـcomputeScroll ما كيتنادىش و القذف كيتوقف
+            // دغيا فاش كيتفع الإصبع. بها كيبدا التباطؤ التدريجي ديال OverScroller.
+            postInvalidateOnAnimation()
             return true
         }
 
@@ -181,72 +186,80 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         this.pageWidth = pageWidthPx.toInt()
         this.pageHeight = pageHeightPx.toInt()
         if (sizeChanged) {
-            boundIndex.fill(-1)
-            offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
+            slotPage.fill(-1)
+            if (startPage == null) offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
         }
         if (startPage != null) {
             current = (startPage - 1).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-            // قبل ما يتقاس الحاضن ما كاينش مدى، فما كنقصّوش التمرير هنا.
             offsetY = (current * pageHeight).toFloat()
+            if (height > 0) offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
         }
-        if (height > 0) offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
-        bindSlots()
+        ensureWindow()
+        scrollTo(0, offsetY.toInt())
         requestLayout()
         invalidate()
     }
 
-    private fun maxOffset(): Int =
-        (pageCount * pageHeight - height).coerceAtLeast(0)
+    private fun maxOffset(): Int = (pageCount * pageHeight - height).coerceAtLeast(0)
 
-    /** الصفحة اللي ف وسط الشاشة هي اللي كتحكم ف التلاتة اللي محضّرين. */
     private fun centreIndex(): Int {
         if (pageHeight <= 0) return 0
         val middle = offsetY + height / 2f
         return (middle / pageHeight).toInt().coerceIn(0, (pageCount - 1).coerceAtLeast(0))
     }
 
-    private fun bindSlots() {
+    /**
+     * الخانات كتحافظ على صفحاتها: ملي كيتبدل وسط الشاشة، غير الخانة اللي خرجات من المدى
+     * كتاخد الصفحة الجديدة. الجوج لخرين ما كيتبدلوش، فما كاين حتى وميض ف حد الصفحة.
+     */
+    private fun ensureWindow() {
         val b = binder ?: return
+        val want = intArrayOf(current - 1, current, current + 1).filter { it in 0 until pageCount }
+        // الخانات اللي صفحتها ما بقاتش مطلوبة كتبقى حرّة.
+        val free = ArrayList<Int>()
         for (s in slots.indices) {
-            val index = current + (s - 1)
-            if (index in 0 until pageCount) {
-                slots[s].visibility = VISIBLE
-                if (boundIndex[s] != index) {
-                    boundIndex[s] = index
-                    b(slots[s], index)
-                }
-            } else {
-                slots[s].visibility = GONE
-                boundIndex[s] = -1
-            }
+            if (slotPage[s] == -1 || slotPage[s] !in want) free.add(s)
+        }
+        for (index in want) {
+            if (slotPage.contains(index)) continue
+            if (free.isEmpty()) break
+            val slot = free.removeAt(0)
+            slotPage[slot] = index
+            slots[slot].visibility = VISIBLE
+            b(slots[slot], index)
+        }
+        for (s in slots.indices) {
+            if (slotPage[s] == -1) slots[s].visibility = GONE
         }
     }
 
-    private fun scrollBy(dy: Float) {
-        val next = (offsetY + dy).coerceIn(0f, maxOffset().toFloat())
+    private fun setOffset(px: Float) {
+        val next = px.coerceIn(0f, maxOffset().toFloat())
         if (next == offsetY) return
         offsetY = next
+        // scrollTo كيحرك الرسم بلا ما يعاود يقيس و لا يرتّب شي حاجة: التمرير ما كيلمسش الصفحات.
+        scrollTo(0, offsetY.toInt())
         val c = centreIndex()
         if (c != current) {
             current = c
             onPageChanged?.invoke(current + 1)
-            bindSlots()
+            ensureWindow()
+            requestLayout()
         }
-        requestLayout()
-        invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         offsetY = offsetY.coerceIn(0f, maxOffset().toFloat())
+        scrollTo(0, offsetY.toInt())
         val c = centreIndex()
         if (c != current) current = c
-        bindSlots()
+        ensureWindow()
     }
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            scrollBy(scroller.currY - offsetY)
+            setOffset(scroller.currY.toFloat())
             postInvalidateOnAnimation()
         }
     }
@@ -272,9 +285,10 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         val w = r - l
         val x = ((w - pageWidth) / 2).coerceAtLeast(0)
         for (s in slots.indices) {
-            val index = current + (s - 1)
-            if (index !in 0 until pageCount) continue
-            val y = (index * pageHeight - offsetY).toInt()
+            val index = slotPage[s]
+            if (index < 0 || index >= pageCount) continue
+            // البلاصة ف المحتوى الكامل؛ التمرير كيتدار بـscrollTo، فما كاينش ترتيب ف كل إطار.
+            val y = index * pageHeight
             slots[s].layout(x, y, x + pageWidth, y + pageHeight)
         }
     }
