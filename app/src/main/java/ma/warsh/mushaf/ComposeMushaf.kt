@@ -386,7 +386,11 @@ fun ComposeMushaf(
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val pd = pages.getOrNull(pagerState.currentPage) ?: return@awaitEachGesture
-                                val padTop = if (chromeVisible) topPadPx else 0f
+                                // بلاصة الشريط العلوي محفوظة دايما (padding(top = 48dp) تحت)،
+                                // فالإزاحة هي هي و الشريطين ظاهرين ولا مخفيين. كانت كتولي 0 فاش
+                                // كيتخباو، فالسطر اللي كيتحسب كان كيطيح سطر تحت، و الضغطة
+                                // المطولة على اسم السورة ما كانتش كتلقى سطر العنوان فما كتدار والو.
+                                val padTop = topPadPx
                                 val n = surahAtPoint(
                                     pd, surahs,
                                     w = pageBox.width.toFloat(),

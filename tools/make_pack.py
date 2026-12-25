@@ -112,10 +112,27 @@ def main():
             shutil.copy(os.path.join(a.src, 'fonts', f), os.path.join(a.out, 'fonts', f))
             fonts += 1
 
+    # نص القرآن و خط النص: البحث و نافذة النظرة و شرح الكلمة كيتعولو عليهم. كانو ناقصين من
+    # الحزمتين 1.52 و 1.53 حيت هاد السكريبت كان كينسخ غير ربعة ديال الملفات، فالبحث ولّى
+    # كيقول «حزمة النص الجديدة غير مثبتة».
+    text_src = os.path.join(a.src, 'warsh-quran.json')
+    if os.path.isfile(text_src):
+        shutil.copy(text_src, os.path.join(a.out, 'quran_text.json'))
+    else:
+        print('تنبيه: warsh-quran.json ما كاينش، الحزمة غادي تخرج بلا نص القرآن')
+    text_font = os.path.join(a.src, 'UthmanicWarsh-v-3.0.ttf')
+    if os.path.isfile(text_font):
+        shutil.copy(text_font, os.path.join(a.out, 'UthmanicWarsh-v-3.0.ttf'))
+
+    names = ['pages.json', 'page_meta.json', 'hizbs.json', 'surahs.json',
+             'quran_text.json', 'UthmanicWarsh-v-3.0.ttf']
     files = {}
-    for name in ['pages.json', 'page_meta.json', 'hizbs.json', 'surahs.json']:
-        files[name] = hashlib.sha256(open(os.path.join(a.out, name), 'rb').read()).hexdigest()
-    json.dump({'pages': 604, 'fonts': fonts, 'files': files},
+    for name in names:
+        path = os.path.join(a.out, name)
+        if os.path.isfile(path):
+            files[name] = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+    json.dump({'version': 2, 'pages': 604, 'fonts': fonts,
+               'text': 'quran_text.json' in files, 'files': files},
               open(os.path.join(a.out, 'manifest.json'), 'w'), ensure_ascii=False, indent=1)
 
     # خريطة الآية←سطر: نفس الملف كيتحط ف assets، و الأرقام كتزحّف بقدر سطور العنوان اللي تزادو
