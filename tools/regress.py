@@ -337,6 +337,42 @@ def main():
         time.sleep(1.5)
         D.shot("r19-page-1-after-settings")
 
+    # 9. الوضع الأفقي: شاشة مستقلة (LandscapeReader.kt)، قراءة مستمرة. كتجي ف الآخر و
+    # كترجع الدوران كيما كان، فالوضع العمودي ما كيتأثرش. صفحة 305 كتفتح ف العمودي قبل
+    # الدوران، فالصورة ديال الأفقي كتبين نفس الموضع — للمقارنة ديال شكل الخط.
+    open_page(305, "r28-portrait-305-compare")
+    D.shell("settings put system accelerometer_rotation 0")
+    D.shell("settings put system user_rotation 1")
+    time.sleep(4)
+    D.shot("l01-landscape-305")
+    w, h = D.screen()
+    note("landscape frame: %dx%d" % (w, h))
+    D.shell("input swipe %d %d %d %d 600 >/dev/null 2>&1" % (int(w * 0.5), int(h * 0.78), int(w * 0.5), int(h * 0.22)))
+    time.sleep(2)
+    D.shot("l02-landscape-scrolled")
+    D.shell("input tap %d %d" % (int(w * 0.5), int(h * 0.5)))
+    time.sleep(1.2)
+    D.shot("l03-landscape-bars-hidden")
+    D.shell("settings put system user_rotation 0")
+    time.sleep(3)
+    D.shot("l04-back-to-portrait")
+    note("landscape: rotated back to portrait")
+
+    # 10. بوابة الوضع العمودي: كل إطار من المرجع خاصو يبقى هو هو، حتى بيكسل.
+    try:
+        import portrait_baseline as PB
+        fails, blines = PB.check(D.SHOTS, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                       "portrait-baseline.json"), quiet=True)
+        for line in blines:
+            note(line)
+        note("portrait baseline: %d frames compared, %s"
+             % (len(PB.FRAMES), "ok" if not fails else "FAILED"))
+        for f in fails:
+            GATE_FAIL.append("portrait:" + f)
+    except Exception as e:  # noqa: BLE001
+        note("portrait baseline: FAILED - could not compare (%s)" % e)
+        GATE_FAIL.append("portrait")
+
     if GATE_FAIL:
         note("MID-DRAG GATE FAILED for: %s" % ", ".join(GATE_FAIL))
     with open(LOG, "w") as f:

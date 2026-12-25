@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.view.View
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -66,6 +67,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -140,6 +142,12 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
+    // الوضع الأفقي: شاشة مستقلة ف LandscapeReader.kt. القرار كيتاخد هنا قبل أي سطر من
+    // القارئ العمودي؛ إلا كانت الشاشة عمودية كيدوز نفس المسار كيما كان بلا شي تبديل.
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        LandscapeReader(pal = pal, startPage = initialPage, onPageSelected = onPageSelected)
+        return
+    }
     // خط الأسماء ف نافذتي السور و الصفحة: نفس خط نص التطبيق السابق (UthmanicWarsh) من الحزمة.
     val listFont = remember {
         val f = File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")

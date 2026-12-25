@@ -1,0 +1,185 @@
+{
+ "frames": {
+  "04-reader-page.png": {
+   "ink": 78191,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "8e0aa6e5e72cb9066241d7f3fa403a79",
+   "pitch": 70.0,
+   "pitch_fit": 0.228,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "05-reader-next-page.png": {
+   "ink": 78191,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "8e0aa6e5e72cb9066241d7f3fa403a79",
+   "pitch": 70.0,
+   "pitch_fit": 0.228,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "06-reader-back.png": {
+   "ink": 86331,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "489e98b71edfbc8df953b7020cb50d5d",
+   "pitch": 70.0,
+   "pitch_fit": 0.189,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "20-reader-dark-after-restart.png": {
+   "ink": 173025,
+   "ink_hi": 1032,
+   "ink_lo": 58,
+   "md5": "6e6f26bef30da7cc23885114e1df6a55",
+   "pitch": 119.0,
+   "pitch_fit": 0.849,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r16-page-305-surah.png": {
+   "ink": 180365,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "c3a268fbc7ea0bb6a5f3cac293dec9a0",
+   "pitch": 238.0,
+   "pitch_fit": 0.486,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r20-pitch-banner-page.png": {
+   "ink": 86331,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "489e98b71edfbc8df953b7020cb50d5d",
+   "pitch": 70.0,
+   "pitch_fit": 0.189,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r21-pitch-plain-page.png": {
+   "ink": 169478,
+   "ink_hi": 1028,
+   "ink_lo": 48,
+   "md5": "3f0e13b5648e0f260e3edbdbfa35d8b8",
+   "pitch": 119.0,
+   "pitch_fit": 0.877,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r22-pitch-bars-shown.png": {
+   "ink": 169478,
+   "ink_hi": 1028,
+   "ink_lo": 48,
+   "md5": "3f0e13b5648e0f260e3edbdbfa35d8b8",
+   "pitch": 119.0,
+   "pitch_fit": 0.877,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r23-before-drag.png": {
+   "ink": 180630,
+   "ink_hi": 1029,
+   "ink_lo": 61,
+   "md5": "ce666038190c79214081442e2bc06db9",
+   "pitch": 119.0,
+   "pitch_fit": 0.868,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r23-pitch-bars-hidden.png": {
+   "ink": 169478,
+   "ink_hi": 1028,
+   "ink_lo": 48,
+   "md5": "3f0e13b5648e0f260e3edbdbfa35d8b8",
+   "pitch": 119.0,
+   "pitch_fit": 0.877,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r23b-back-before-drag.png": {
+   "ink": 163068,
+   "ink_hi": 1029,
+   "ink_lo": 62,
+   "md5": "18e41ee3bbddf6539a353377057edb5c",
+   "pitch": 119.0,
+   "pitch_fit": 0.865,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r24-mid-drag-45.png": {
+   "ink": 174831,
+   "ink_hi": 1079,
+   "ink_lo": 0,
+   "md5": "f5477345d408388f4fa1bf39cad8442c",
+   "pitch": 119.0,
+   "pitch_fit": 0.866,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r24b-back-mid-drag-45.png": {
+   "ink": 164362,
+   "ink_hi": 1079,
+   "ink_lo": 0,
+   "md5": "3eb91067f1ae015f9ad42675da16e5b9",
+   "pitch": 119.0,
+   "pitch_fit": 0.873,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r25-page-187-tawbah.png": {
+   "ink": 201720,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "0411403ae960aae5c7383b490f3833db",
+   "pitch": 119.0,
+   "pitch_fit": 0.555,
+   "size": [
+    1080,
+    2340
+   ]
+  },
+  "r26-page-604-last.png": {
+   "ink": 227557,
+   "ink_hi": 1052,
+   "ink_lo": 27,
+   "md5": "26ed1f096799870209b6dfb1256ab71d",
+   "pitch": 70.0,
+   "pitch_fit": 0.091,
+   "size": [
+    1080,
+    2340
+   ]
+  }
+ },
+ "note": "بصمة الوضع العمودي. كتتصنع غير بقرار: ملي كيتبدل الوضع العمودي بقصد. أي فرق آخر كيعني تبدل شي حاجة ما كانش خاصها تتبدل."
+}
