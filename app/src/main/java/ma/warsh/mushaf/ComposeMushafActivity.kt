@@ -82,7 +82,13 @@ class ComposeMushafActivity : ComponentActivity() {
         readGlossProbe(intent)
         android.util.Log.i("ENTRY", "new reader shown")
         if (!MushafPack.isInstalled(this)) {
-            startActivity(Intent(this, MainActivity::class.java))
+            // بلا حزمة: كنمشيو لشاشة التثبيت. ف الـdebug، `am start ... --es pack <file>` كيوصل
+            // المسار لشاشة التثبيت باش الفحص يمشي من نفس اللي كيدير المستعمل بلا منتقي الملفات.
+            val install = Intent(this, MainActivity::class.java)
+            if (BuildConfig.DEBUG) {
+                intent?.getStringExtra("pack")?.let { install.putExtra("pack", it) }
+            }
+            startActivity(install)
             finish()
             return
         }

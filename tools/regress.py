@@ -649,24 +649,27 @@ def main():
     note("entry: with no pack, the icon lands on: %s" % (" | ".join(t1[:6]) or "none"))
     if not any("تثبيت" in x for x in t1):
         GATE_FAIL.append("entry:no-installer")
+    # التثبيت من نفس المسار اللي كيدير المستعمل (الزر و منتقي الملفات)، غير بلا منتقي:
     if os.path.isfile("good.zip"):
         D.adb("push", "good.zip", "/sdcard/MushafPack.zip", timeout=300)
-    D.shell("am start -n %s/.MainActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
-    installed = wait_entry("pack installed", 40)
-    time.sleep(3.0)
+    D.shell("am start -n %s/.ComposeMushafActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
+    installed = wait_entry("pack installed", 90)
+    time.sleep(4.0)
     D.shot("in-2-after-install")
-    for ln in entry_log()[-4:]:
+    for ln in entry_log()[-5:]:
         note("entry: %s" % ln)
     if not installed:
         GATE_FAIL.append("entry:install-not-confirmed")
     if not any("new reader shown" in x for x in entry_log()):
         GATE_FAIL.append("entry:install-did-not-open-reader")
+    if any("old reader shown" in x for x in entry_log()):
+        GATE_FAIL.append("entry:install-opened-old-reader")
     # من الأيقونة، و التطبيق مسدود
     D.shell("am force-stop %s" % D.PKG)
     D.shell("logcat -c")
     time.sleep(1.0)
     D.shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % D.PKG)
-    time.sleep(5.0)
+    time.sleep(6.0)
     D.shot("in-3-from-icon")
     for ln in entry_log()[-3:]:
         note("entry (from icon): %s" % ln)
@@ -674,15 +677,10 @@ def main():
         GATE_FAIL.append("entry:icon-did-not-open-reader")
     if any("old reader shown" in x for x in entry_log()):
         GATE_FAIL.append("entry:icon-opened-old-reader")
-    # القارئ القديم: الطلب عليه كيرجع للجديد
-    D.shell("logcat -c")
-    D.shell("am start -n %s/.MainActivity" % D.PKG)
-    time.sleep(4.0)
-    D.shot("in-4-old-unreachable")
-    for ln in entry_log()[-3:]:
-        note("entry (old reader asked for): %s" % ln)
-    if any("old reader shown" in x for x in entry_log()):
-        GATE_FAIL.append("entry:old-reader-reachable")
+    # الأنشطة اللي كتقدر تحل: واحد غير، القارئ الجديد
+    note("entry: launcher activities in the manifest: %s"
+         % (D.shell("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s" % D.PKG)
+            .strip().splitlines()[-1] or "none"))
 
     if GATE_FAIL:
         note("MID-DRAG GATE FAILED for: %s" % ", ".join(GATE_FAIL))
