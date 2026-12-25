@@ -367,6 +367,16 @@ def main():
             if titles:
                 note("gloss %s: window opened at y=%.2f -> %s" % (tag, fy, titles[0]))
                 D.shot("g2-%s-window" % tag)
+                # الآية كاملة فوق بخط المصحف. كنلمسو كلمة منها و كنصورو الشرح تحت.
+                nodes = [n for n in D.nodes(D.dump()) if n["text"]]
+                long_nodes = sorted(nodes, key=lambda n: len(n["text"]), reverse=True)
+                if long_nodes:
+                    target = long_nodes[0]
+                    D.shell("input tap %d %d" % (target["x"], target["y"]))
+                    time.sleep(1.4)
+                    after = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
+                    note("gloss %s: after tapping the ayah, the window shows: %s" % (tag, " | ".join(after[:6])))
+                    D.shot("g5-%s-word-tapped" % tag)
                 return True
             D.shot("g2-%s-after-tap-y%.2f" % (tag, fy))
             D.shell("input keyevent 4")

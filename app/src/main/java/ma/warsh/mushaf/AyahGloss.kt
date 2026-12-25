@@ -5,6 +5,7 @@ import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -96,35 +99,86 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     return state
 }
 
-/** نافذة الشرح: عنوانها السورة و الآية، و تحتها كل كلمة و شرحها. */
+/**
+ * نافذة الشرح: فوق، الآية كاملة بخط المصحف نفسه (نفس خط نص الحزمة اللي كترسم بيه الآيات
+ * ف نوافذ البحث و النظرة). كل كلمة ف الآية كتتلمس، و الشرح كيبان تحت.
+ *
+ * ما كاينش شي ليستة ديال الكلمات: الكلمات هي الآية نفسها، و اللي كيتلمس منها هو اللي كيتشرح.
+ */
 @Composable
 internal fun AyahGlossHost(state: AyahGlossState) {
     if (!state.open) return
     val pal = LocalPalette.current
+    val context = LocalContext.current
     val a = state.ayah ?: return
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.7f).dp
+    // خط المصحف: نفس خط نص الحزمة (UthmanicWarsh)، هو اللي كيترسمو بيه الآيات ف التطبيق.
+    val pageFont = remember(context) {
+        val f = java.io.File(MushafPack.dir(context), "UthmanicWarsh-v-3.0.ttf")
+        if (f.isFile) runCatching { FontFamily(Font(f)) }.getOrNull() else null
+    }
+    var tapped by remember(a) { mutableStateOf<Pair<String, String?>?>(null) }
+    var layout by remember(a) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    // مواضع الكلمات داخل نص الآية: بداية كل كلمة ف النص الكامل.
+    val tokens = remember(a) { a.text.split(Regex("\\s+")).filter { it.isNotEmpty() } }
+    val starts = remember(tokens) {
+        val out = ArrayList<Int>(tokens.size)
+        var i = 0
+        for (t in tokens) {
+            while (i < a.text.length && a.text[i].isWhitespace()) i++
+            out.add(i)
+            i += t.length
+        }
+        out
+    }
     WindowLayer(onDismiss = { state.close() }) { win ->
         WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 18.dp, vertical = 4.dp)) {
                 Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
                     fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                if (state.words.isEmpty()) {
-                    Text("لا توجد كلمات لهذه الآية.", color = pal.muted, fontSize = 15.sp,
-                        fontFamily = AppType.ui, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.45f).verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = a.text,
+                        color = pal.ink,
+                        fontFamily = pageFont,
+                        fontSize = 26.sp,
+                        lineHeight = 52.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(a) {
+                                detectTapGestures { pos ->
+                                    val off = layout?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                                    var index = -1
+                                    for (k in starts.indices) {
+                                        val next = if (k + 1 < starts.size) starts[k + 1] else a.text.length
+                                        if (off >= starts[k] && off < next) { index = k; break }
+                                    }
+                                    if (index >= 0) tapped = state.words.getOrNull(index)
+                                        ?: (tokens[index] to null)
+                                }
+                            },
+                        onTextLayout = { layout = it },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
+                Spacer(Modifier.height(10.dp))
+                val hit = tapped
+                if (hit == null) {
+                    Text("المس كلمة من الآية لترى شرحها.", color = pal.muted, fontSize = 15.sp,
+                        fontFamily = AppType.ui, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         textAlign = TextAlign.Center)
                 } else {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        state.words.forEach { (word, meaning) ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                Text(word, color = pal.strong, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                                    fontFamily = AppType.ui, modifier = Modifier.padding(end = 10.dp))
-                                Text(meaning ?: "لا يوجد شرح لهذه الكلمة.", color = if (meaning == null) pal.muted else pal.ink,
-                                    fontSize = 15.sp, lineHeight = 24.sp, fontFamily = AppType.ui)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
+                    Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.3f).verticalScroll(rememberScrollState())) {
+                        Text(hit.first, color = pal.strong, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                            fontFamily = AppType.ui)
+                        Spacer(Modifier.height(4.dp))
+                        Text(hit.second ?: "لا يوجد شرح لهذه الكلمة.", color = if (hit.second == null) pal.muted else pal.ink,
+                            fontSize = 16.sp, lineHeight = 26.sp, fontFamily = AppType.ui)
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
