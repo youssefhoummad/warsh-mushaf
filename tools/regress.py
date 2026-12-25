@@ -57,64 +57,57 @@ def mid_drag_gate(tag, mid_path, before_path):
 
 
 def row_pitch(path, x0, x1):
-    """ميل السطور داخل عمود من الصورة: مركز كل سطر حبر، و الوسيط ديال الفروق.
+    """ميل السطور داخل عمود من الصورة، بالدور (autocorrelation) ماشي بعدّ الأشرطة.
 
-    العمود كيتحدد بـ x0..x1 (كسر من العرض)، باش نقدر نقيس الصفحة الحية و الصفحة
-    المحضّرة بوحدهم ف نفس الإطار.
+    السطر العربي كيتقطع لأجزاء (الحركات، جسم الحرف، النازل)، فالعدّ كيعطي 20+ «سطر» ف
+    صفحة فيها 15. الدور ديال منحنى الحبر كيعطي الميل الحقيقي، و معامل الارتباط كيقول
+    واش القياس ثابت ولا لا.
     """
+    import numpy as np
     from PIL import Image
-    import statistics
-    im = Image.open(path).convert("L")
-    w, h = im.size
-    px = im.load()
-    y0, y1 = int(h * 0.12), int(h * 0.84)
-    xs = list(range(max(0, int(w * x0)), min(w, int(w * x1)), 2))
-    if not xs:
-        return None, 0
-    samples = sorted(px[x, y] for y in range(y0, y1, 9) for x in xs)
-    bg = samples[len(samples) // 2]
-    prof = [sum(1 for x in xs if abs(px[x, y] - bg) > 35) for y in range(y0, y1)]
-    bands, cur = [], None
-    for i, v in enumerate(prof):
-        if v > 3:
-            cur = [i, i] if cur is None else [cur[0], i]
-        else:
-            if cur is not None and cur[1] - cur[0] >= 4:
-                bands.append(cur)
-            cur = None
-    if cur is not None and cur[1] - cur[0] >= 4:
-        bands.append(cur)
-    centers = [(b[0] + b[1]) / 2.0 for b in bands]
-    gaps = [centers[i + 1] - centers[i] for i in range(len(centers) - 1)]
-    if len(gaps) < 5:
-        return None, len(bands)
-    return statistics.median(gaps), len(bands)
+    a = np.asarray(Image.open(path).convert("L"), dtype=np.float32)
+    h, w = a.shape
+    y0, y1 = int(h * 0.10), int(h * 0.86)
+    band = a[y0:y1, int(w * x0):int(w * x1)]
+    if band.size == 0:
+        return None, 0.0
+    bg = float(np.median(band))
+    prof = (np.abs(band - bg) > 35).sum(axis=1).astype(np.float64)
+    p = prof - prof.mean()
+    if not np.any(p):
+        return None, 0.0
+    ac = np.correlate(p, p, mode="full")[len(p) - 1:]
+    ac = ac / (ac[0] + 1e-9)
+    lo, hi = 70, 260           # الميل المتوقع بين 70 و 260 بكسل
+    k = int(np.argmax(ac[lo:hi])) + lo
+    return float(k), float(ac[k])
 
 
 def pitch_gate(tag, mid_path, at_rest_path):
     """ميل السطور ف الصفحة المحضّرة خاصو يكون نفس ميل الصفحة الحية، و نفس ميل السكون."""
     name = "pitch-" + tag
     try:
-        live, nlive = row_pitch(mid_path, 0.55, 0.98)
-        prep, nprep = row_pitch(mid_path, 0.02, 0.45)
-        rest, nrest = row_pitch(at_rest_path, 0.02, 0.98)
+        live, rlive = row_pitch(mid_path, 0.58, 0.97)
+        prep, rprep = row_pitch(mid_path, 0.03, 0.42)
+        rest, rrest = row_pitch(at_rest_path, 0.05, 0.95)
     except Exception as e:  # noqa: BLE001
         note("pitch gate %s: FAILED - could not measure (%s)" % (tag, e))
         GATE_FAIL.append(name)
         return
+
     def fmt(v):
         return "none" if v is None else "%.1f" % v
-    note("pitch gate %s: live page %s px (%d rows), prepared page %s px (%d rows), at rest %s px (%d rows)"
-         % (tag, fmt(live), nlive, fmt(prep), nprep, fmt(rest), nrest))
-    if live is None or prep is None or rest is None:
-        note("pitch gate %s: FAILED - a column had too few text rows to measure" % tag)
+    note("pitch gate %s: live page %s px (fit %.2f), prepared page %s px (fit %.2f), at rest %s px (fit %.2f)"
+         % (tag, fmt(live), rlive, fmt(prep), rprep, fmt(rest), rrest))
+    if live is None or prep is None or rest is None or min(rlive, rprep, rrest) < 0.5:
+        note("pitch gate %s: FAILED - the frame has too few text rows to measure the pitch with confidence" % tag)
         GATE_FAIL.append(name)
     elif abs(live - prep) > 1.5 or abs(live - rest) > 1.5:
         note("pitch gate %s: FAILED - the row pitch changes during the drag (live %s, prepared %s, at rest %s)"
              % (tag, fmt(live), fmt(prep), fmt(rest)))
         GATE_FAIL.append(name)
     else:
-        note("pitch gate %s: ok - the prepared page keeps the same row pitch as the live page" % tag)
+        note("pitch gate %s: ok - the prepared page keeps the same row pitch as the live page and as the page at rest" % tag)
 
 
 def note(text):
