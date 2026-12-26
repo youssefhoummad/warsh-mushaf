@@ -153,6 +153,10 @@ fun ComposeMushaf(
     var favorites by remember { mutableStateOf(loadFavorites(context)) }
     // فلتر المفضلة في نافذة السور، وعلامات الصفحات والحزب، وحالة إظهار الشريطين، وسجل العطل السابق.
     var favoriteOnly by remember { mutableStateOf(false) }
+    // بطاقة الإرشاد ف نافذة السور: الحالة ف Compose باش تختفي ف الحين، و محفوظة ف التفضيلات
+    // باش ما ترجعش لا ف التشغيل الجاي لا ف صفحة أخرى. (كانت كتقرا من التفضيلات بلا حالة،
+    // فالضغط على × كان كيكتب و ما كيتبدلش والو ف الشاشة.)
+    var surahHintDismissed by remember { mutableStateOf(prefs.getBoolean("surah_hint_dismissed", false)) }
     var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
@@ -516,12 +520,15 @@ fun ComposeMushaf(
                                         options = surahs.filter { !favoriteOnly || it.number in favorites }
                                             .map { it.number to it.name },
                                         favoriteOnly = favoriteOnly,
-                                        showHint = !prefs.getBoolean("surah_hint_dismissed", false),
+                                        showHint = !surahHintDismissed,
                                         selectedSurah = pageMeta.getOrNull(page - 1)?.surah ?: 1,
                                         favorites = favorites,
                                         font = listFont,
                                         onToggleFavorites = { favoriteOnly = !favoriteOnly },
-                                        onDismissHint = { prefs.edit().putBoolean("surah_hint_dismissed", true).apply() },
+                                        onDismissHint = {
+                                            surahHintDismissed = true
+                                            prefs.edit().putBoolean("surah_hint_dismissed", true).apply()
+                                        },
                                         onPick = { number ->
                                             surahs.firstOrNull { it.number == number }?.let { s -> scope.launch { pagerState.scrollToPage(s.page - 1) } }
                                             window = ""

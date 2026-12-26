@@ -785,6 +785,72 @@ def main():
             note("cardanim: after three rapid taps the card is %s" % ("open" if half is not None else "closed"))
             D.shot("card-rapid")
 
+    # 15. بطاقة الإرشاد: × كتسدها، و كتبقى مسدودة من بعد ما تسد التطبيق و تحلو.
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(6.0)
+    if not D.tap_text(["السورة"], 12):
+        GATE_FAIL.append("hint:surah-tab-not-found")
+        note("hint: the surah tab was not found")
+    else:
+        time.sleep(2.0)
+        D.shot("hint-1-card")
+        card = D.find(["وصول أسرع للسور"], 6)
+        note("hint: the card is %s" % ("shown" if card else "not shown"))
+        if card is None:
+            GATE_FAIL.append("hint:card-not-shown")
+        x = D.find(["إخفاء بطاقة الإرشاد"], 6)
+        if x is None:
+            note("hint: the × was not found by its label")
+            GATE_FAIL.append("hint:x-not-found")
+        else:
+            note("hint: the × touch target is %dx%d px" % (x["x2"] - x["x1"], x["y2"] - x["y1"]))
+            D.tap_node(x)
+            time.sleep(1.2)
+            D.shot("hint-2-dismissed")
+            gone = D.find(["وصول أسرع للسور"], 3)
+            note("hint: after tapping × the card is %s" % ("gone" if gone is None else "still there"))
+            if gone is not None:
+                GATE_FAIL.append("hint:x-did-nothing")
+        D.shell("am force-stop %s" % D.PKG)
+        time.sleep(1.0)
+        D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+        time.sleep(6.0)
+        if not D.tap_text(["السورة"], 12):
+            GATE_FAIL.append("hint:surah-tab-not-found-after-relaunch")
+        else:
+            time.sleep(2.0)
+            D.shot("hint-3-after-relaunch")
+            still = D.find(["وصول أسرع للسور"], 4)
+            note("hint: after relaunch the card is %s" % ("still there" if still else "gone"))
+            if still is not None:
+                GATE_FAIL.append("hint:came-back-after-relaunch")
+        D.shell("am force-stop %s" % D.PKG)
+
+    # 16. رؤوس النوافذ: × ف نفس الجهة ف نافذة الانتقال و نافذة السور.
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(6.0)
+    if D.tap_text(["الصفحة"], 12):
+        time.sleep(2.0)
+        D.shot("hdr-1-page-window")
+        nodes = D.nodes(D.dump())
+        close_page = [n for n in nodes if n["desc"] in ("إغلاق", "إغلاق النافذة") or n["text"] == "×"]
+        mark_page = [n for n in nodes if "علامة الصفحة" in n["desc"]]
+        note("hdr: page window close=%s bookmark=%s"
+             % ([ (n["x"], n["x1"], n["x2"]) for n in close_page], [(n["x"], n["x1"], n["x2"]) for n in mark_page]))
+        D.shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.2)
+    else:
+        GATE_FAIL.append("hdr:page-tab-not-found")
+    if D.tap_text(["السورة"], 12):
+        time.sleep(2.0)
+        D.shot("hdr-2-surah-window")
+        D.shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.2)
+    else:
+        GATE_FAIL.append("hdr:surah-tab-not-found")
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)

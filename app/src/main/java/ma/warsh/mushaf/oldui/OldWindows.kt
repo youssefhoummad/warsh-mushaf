@@ -797,10 +797,16 @@ internal fun SurahPickerWindow(
                                             Text("إذا كانت هناك سور تقرأها بشكل مستمر للوصول أسرع إليها اضغط على رقم السورة لإضافتها لقائمة المفضلة.",
                                                 color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.End)
                                         }
-                                        Surface(shape = CircleShape, color = pal.divider, modifier = Modifier.size(27.dp).clickable {
-                                                onDismissHint()
-                                            }) {
-                                            Box(contentAlignment = Alignment.Center) { CloseGlyph(pal.muted, Modifier.size(14.dp)) }
+                                        // الدايرة 27dp كيما هي، و لكن اللي كيتضرب عليه 44dp: مساحة لمس كاملة
+                                        // حول الدايرة (قبل كان غير 27dp، و كان كيبان كأنو مربع صغير مقصوص).
+                                        Box(
+                                            Modifier.size(44.dp).clip(CircleShape).clickable { onDismissHint() }
+                                                .semantics { contentDescription = "إخفاء بطاقة الإرشاد" },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Surface(shape = CircleShape, color = pal.divider, modifier = Modifier.size(27.dp)) {
+                                                Box(contentAlignment = Alignment.Center) { CloseGlyph(pal.muted, Modifier.size(14.dp)) }
+                                            }
                                         }
                                     }
                                 }
@@ -847,7 +853,11 @@ internal fun SurahPickerWindow(
                                                     // نفس قاعدة الصفحة: حجم الاسم نسبة من عرض الشاشة (6.46%).
                                                     val namePx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() } * (37.2f / 576f)
                                                     val nameSp = with(LocalDensity.current) { namePx.toSp() }
-                                                    Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = nameSp, lineHeight = (nameSp.value * 1.24f).sp,
+                                                    // كل اسم بنفس الارتفاع: الخط كيرسم كل سورة بمقاس مختلف
+                                                    // (SurahNameScale.kt)، فكنصحح الحجم لكل اسم. الخط و اللون
+                                                    // و البلاصة كما هوما.
+                                                    val sized = (nameSp.value * ma.warsh.mushaf.SurahNameScale.of(number)).sp
+                                                    Text(MushafPageView.nameFontText(name), color = pal.gold, fontSize = sized, lineHeight = (sized.value * 1.24f).sp,
                                                         fontFamily = surahNameFamily(), textAlign = TextAlign.Center,
                                                         // الكلمة «سورة» كترسمها الخط، فالنص ما فيهاش؛ الوصف كيبقى كامل
                                                         // باش قارئ الشاشة و أدوات الفحص يلقاو «سورة كذا».
@@ -1018,11 +1028,12 @@ internal fun PagePickerWindow(
     val pal = LocalPalette.current
     Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
-            BookmarkGlyph(bookmarked, Modifier.align(Alignment.CenterStart).size(30.dp)
+            // نفس ترتيب باقي النوافذ: × ف اليمين و العلامة المرجعية ف اليسار (كان العكس هنا،
+            // فكانت نافذة الانتقال وحدها مختلفة على نافذة الحزب و نافذة السور).
+            BookmarkGlyph(bookmarked, Modifier.align(Alignment.CenterEnd).size(30.dp)
                 .clickable { onToggleBookmark() }
                 .semantics { contentDescription = if (bookmarked) "إزالة علامة الصفحة" else "حفظ الصفحة" })
-            // زر الإغلاق بلا دائرة، كيما العلامة المرجعية حداك: الجوج زوايا كيتشابهو.
-            Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
+            Box(Modifier.align(Alignment.CenterStart).size(46.dp).clip(CircleShape)
                 .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
         }
         // المحتوى (المعاينة + الدولاب + «الصفحة N» + السورة) متوسّط عموديا بين الشريط العلوي وزر الانتقال،
