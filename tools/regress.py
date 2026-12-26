@@ -925,6 +925,59 @@ def main():
     else:
         GATE_FAIL.append("winopen:surah-tab-not-found")
 
+    # 19. القارئ بلا شريط سفلي: هوامش الصفحة (الاسم و الرقم ف اليمين، السرعة ف اليسار) و دوزان أوتوماتيكي.
+    def page_no():
+        for n in D.nodes(D.dump()):
+            if n["desc"] == "الصفحة" and n["text"].isdigit():
+                return int(n["text"])
+        return None
+
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(7.0)
+    D.shot("rd-1-page-margins")
+    labels = [n["desc"] for n in D.nodes(D.dump()) if n["desc"]]
+    note("reader: margin labels: %s" % (" | ".join(sorted(set(labels))) or "none"))
+    tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
+    note("reader: bottom bar tabs on screen: %s" % (tabs or "none"))
+    if tabs:
+        GATE_FAIL.append("reader:bottom-bar-still-there")
+    for _ in range(3):
+        b = D.find(["أسرع"], 5)
+        if b is not None:
+            D.tap_node(b)
+            time.sleep(0.5)
+    p1 = page_no()
+    D.shot("rd-2-fast")
+    time.sleep(7.5)
+    p2 = page_no()
+    D.shot("rd-3-fast-later")
+    note("reader: fastest step, page %s then %s after 7.5s" % (p1, p2))
+    if p1 is None or p2 is None or p2 <= p1:
+        GATE_FAIL.append("reader:fast-did-not-advance")
+    for _ in range(2):
+        b = D.find(["أبطأ"], 5)
+        if b is not None:
+            D.tap_node(b)
+            time.sleep(0.5)
+    p3 = page_no()
+    D.shot("rd-4-slow")
+    time.sleep(7.5)
+    p4 = page_no()
+    D.shot("rd-5-slow-later")
+    note("reader: slower step, page %s then %s after 7.5s" % (p3, p4))
+    w, h = D.screen()
+    D.shell("input tap %d %d" % (w // 2, int(h * 0.975)))
+    time.sleep(1.2)
+    p5 = page_no()
+    D.shot("rd-6-stopped")
+    time.sleep(11.0)
+    p6 = page_no()
+    note("reader: after the tap page %s, and after 11s page %s" % (p5, p6))
+    if p5 != p6:
+        GATE_FAIL.append("reader:did-not-stop")
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)

@@ -1,0 +1,166 @@
+package com.temzit.quran
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.temzit.quran.oldui.AppType
+import com.temzit.quran.oldui.LocalPalette
+
+/**
+ * هوامش القارئ: اسم السورة و رقم الصفحة ف الهامش الأيمن (جهة البداية)، و زروا سرعة الدوزان
+ * الأوتوماتيكي ف الهامش الأيسر.
+ *
+ * كلشي كيت رسم داخل هامش الصفحة نفسه (5% من العرض من كل جهة، نفس اللي كتخليه الصفحة للأسطر)،
+ * فما كاين حتى شي حاجة فوق نص الآيات. الملف بوحدو: ما كيمسش لا رسم الصفحة لا السطور لا الخط.
+ */
+
+/** هامش الصفحة: نفس النسبة اللي كتستعملها الصفحة (mx = 5% من العرض). */
+internal const val PAGE_MARGIN_FRACTION = 0.05f
+
+/**
+ * حالة الدوزان الأوتوماتيكي: واقف، و خمسة درجات للسرعة.
+ * كل درجة = قداش كتوقف الصفحة قبل ما تدوز للّي من بعدها.
+ */
+internal class AutoScrollState {
+    var active by mutableStateOf(false)
+    var step by mutableIntStateOf(2)
+
+    /** مللي ثانية بين صفحة و صفحة لكل درجة. */
+    fun pageMillis(): Long = when (step) {
+        1 -> 30_000L
+        2 -> 20_000L
+        3 -> 14_000L
+        4 -> 9_000L
+        else -> 6_000L
+    }
+
+    /** أي ضغطة على زر سرعة كتشغّل الدوزان (إلا كان واقف) و كتبدل الدرجة. */
+    fun faster() { active = true; if (step < 5) step++ }
+    fun slower() { active = true; if (step > 1) step-- }
+    fun toggle() { active = !active }
+    fun stop() { active = false }
+}
+
+@Composable
+internal fun rememberAutoScrollState(): AutoScrollState = remember { AutoScrollState() }
+
+/** نص عمودي (مدوّر 90°): اسم السورة كيتقرا من فوق لتحت ف الهامش الضيق. */
+@Composable
+internal fun VerticalText(text: String, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    Layout(
+        content = {
+            Text(text, color = color, fontSize = fontSize, maxLines = 1, softWrap = false,
+                fontFamily = AppType.ui, textAlign = TextAlign.Center)
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity))
+        layout(p.height, p.width) {
+            p.placeWithLayer(0, 0) {
+                rotationZ = 90f
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = p.height.toFloat()
+            }
+        }
+    }
+}
+
+/**
+ * الهوامش فوق الصفحة: الاسم و الرقم ف اليمين، و السرعة ف اليسار.
+ * كل شي كيت رسم ف عرض الهامش بوحدو (5% من عرض الشاشة) و ما كيدخلش على النص.
+ */
+@Composable
+internal fun ReaderMargins(
+    surahName: String,
+    pageNumber: Int,
+    auto: AutoScrollState,
+    onOpenSurah: () -> Unit,
+    onOpenPage: () -> Unit,
+) {
+    val pal = LocalPalette.current
+    val margin = PAGE_MARGIN_FRACTION
+    Box(Modifier.fillMaxSize()) {
+        // الهامش الأيمن = جهة البداية ف RTL.
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterStart),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            VerticalText(surahName, pal.muted, 9.sp,
+                Modifier.clickable { onOpenSurah() }
+                    .androidxSemantics("السورة"))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "$pageNumber",
+                color = pal.muted, fontSize = 9.sp, fontFamily = AppType.ui, maxLines = 1,
+                modifier = Modifier.clickable { onOpenPage() }.androidxSemantics("الصفحة"),
+            )
+        }
+        // الهامش الأيسر: سرعة الدوزان.
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterEnd),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            MarginButton("+", pal.accent, auto.step < 5, "أسرع") { auto.faster() }
+            Text(
+                "${auto.step}",
+                color = if (auto.active) pal.accent else pal.muted,
+                fontSize = 10.sp, fontFamily = AppType.ui, maxLines = 1,
+                modifier = Modifier.height(16.dp),
+            )
+            MarginButton("−", pal.accent, auto.step > 1, "أبطأ") { auto.slower() }
+        }
+    }
+}
+
+/** زر صغير ف الهامش: دايرة 18dp، مساحة اللمس هي عرض الهامش كامل. */
+@Composable
+private fun MarginButton(label: String, color: Color, enabled: Boolean, description: String, onClick: () -> Unit) {
+    val pal = LocalPalette.current
+    Box(
+        Modifier.size(18.dp).clip(CircleShape)
+            .background(if (enabled) pal.surface else Color.Transparent)
+            .clickable(enabled = enabled) { onClick() }
+            .androidxSemantics(description),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) color else pal.muted.copy(alpha = 0.5f),
+            fontSize = 12.sp, fontFamily = AppType.ui, maxLines = 1)
+    }
+}
+
+/** تسمية للفحص و لقارئ الشاشة: كل عنصر ف الهامش عندو سمية. */
+internal fun Modifier.androidxSemantics(description: String): Modifier =
+    this.then(Modifier.semantics { contentDescription = description })
