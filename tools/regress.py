@@ -684,6 +684,38 @@ def main():
              % ("still going" if "repeat pass=3" in after or "playing" in after.split("repeat pass=2")[-1] else "silent"))
     D.shell("am force-stop %s" % D.PKG)
 
+    # 13b. الوظيفة كاملة: مرة واحدة (افتراضي) كتسالي و كتوقف، و مخصص 2 كتدير جوج لفات و من بعد كتوقف.
+    def run_repeat(spec, label, want, secs):
+        D.shell("am force-stop %s" % D.PKG)
+        D.shell("logcat -c")
+        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '%s' %s" % (D.PKG, spec[0], spec[1]))
+        time.sleep(6.0)
+        play = D.find(["تشغيل التلاوة"], 10)
+        if play is None:
+            note("repeat %s: the play button was not found" % label)
+            GATE_FAIL.append("repeat:%s-no-play" % label)
+            return
+        D.tap_node(play)
+        got = None
+        for _ in range(secs):
+            log = D.shell("logcat -d -s AYAH")
+            for ln in log.splitlines():
+                if want in ln:
+                    got = ln.split("AYAH", 1)[1].strip()
+                    break
+            if got:
+                break
+            time.sleep(1.0)
+        lines = [x.split("AYAH", 1)[1].strip() for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x]
+        for ln in lines[-4:]:
+            note("repeat %s: %s" % (label, ln))
+        note("repeat %s: %s" % (label, got or ("did NOT reach %r" % want)))
+        if not got:
+            GATE_FAIL.append("repeat:%s-unproven" % label)
+
+    run_repeat(("2:45", ""), "once", "range finished mode=ONCE passes=1", 40)
+    run_repeat(("2:45", "--es repeat custom"), "custom2", "range finished mode=CUSTOM passes=2", 60)
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)
