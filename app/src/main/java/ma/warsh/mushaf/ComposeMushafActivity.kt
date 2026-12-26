@@ -65,6 +65,7 @@ class ComposeMushafActivity : ComponentActivity() {
         val v = intent?.getStringExtra("gloss")
         if (!v.isNullOrBlank()) AyahGlossProbe.push(v)
         AyahGlossProbe.pushRepeat(intent?.getStringExtra("repeat"))
+        intent?.getStringExtra("animslow")?.toIntOrNull()?.let { RepeatCardProbe.slow = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

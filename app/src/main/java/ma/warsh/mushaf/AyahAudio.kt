@@ -438,51 +438,6 @@ internal fun AyahRepeatButton(active: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * التكرار داخل النافذة: تلاتة اختيارات، و «مخصص» كيبان تحتها عدد المرات بالزيادة و النقصان.
- * الاختيار كيتطبق ف الحين على اللاعب، فكيبقى خدام حتى بلا نافذة.
- */
-@Composable
-internal fun AyahRepeatPanel(
-    mode: AyahRepeatMode,
-    count: Int,
-    onMode: (AyahRepeatMode) -> Unit,
-    onCount: (Int) -> Unit,
-) {
-    val pal = LocalPalette.current
-    Column(
-        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
-            .clip(RoundedCornerShape(14.dp)).background(pal.bottomBar.copy(alpha = 0.6f))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-    ) {
-        for (m in AyahRepeatMode.values()) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onMode(m) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(18.dp).clip(CircleShape)
-                        .background(if (m == mode) pal.accent else Color.Transparent)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(m.label, color = if (m == mode) pal.accent else pal.ink, fontSize = 15.sp,
-                    fontFamily = AppType.ui)
-            }
-            if (m == AyahRepeatMode.CUSTOM && mode == AyahRepeatMode.CUSTOM) {
-                Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 2.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("عدد المرات", color = pal.muted, fontSize = 14.sp, fontFamily = AppType.ui)
-                    Spacer(Modifier.width(8.dp))
-                    StepChip("−") { if (count > 2) onCount(count - 1) }
-                    Text("$count", color = pal.ink, fontSize = 15.sp, fontFamily = AppType.ui,
-                        modifier = Modifier.padding(horizontal = 8.dp))
-                    StepChip("+") { if (count < 20) onCount(count + 1) }
-                }
-            }
-        }
-    }
-}
-
-/**
  * مدى التلاوة داخل النافذة: أربعة اختيارات، و «مخصص» كيبان تحتها من الآية اللي ف النافذة
  * حتى آية كيختارها بالزيادة و النقصان.
  */

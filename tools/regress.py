@@ -719,6 +719,72 @@ def main():
     run_repeat(("2:45", ""), "once", "range finished mode=ONCE passes=1", 40)
     run_repeat(("2:45", "--es repeat custom"), "custom2", "range finished mode=CUSTOM passes=2", 60)
 
+    # 14. حركة كارت التكرار: كيبان و كيتخبى بحركة (فيديو + صور وسط الحركة ببطء 4x، debug فقط).
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44'" % D.PKG)
+    time.sleep(6.0)
+    cb = D.find(["التكرار"], 10)
+    if cb is None:
+        GATE_FAIL.append("cardanim:button-not-found")
+        note("cardanim: the repeat button was not found")
+    else:
+        D.shell("screenrecord --time-limit 10 --bit-rate 4000000 /sdcard/card.mp4 &")
+        time.sleep(1.2)
+        D.tap_node(cb)
+        time.sleep(1.4)
+        D.tap_node(cb)
+        time.sleep(1.2)
+        D.tap_node(cb)
+        time.sleep(2.0)
+        D.shell("pkill -INT screenrecord")
+        time.sleep(1.5)
+        D.adb("pull", "/sdcard/card.mp4", "shots/card.mp4", timeout=120)
+        note("cardanim: video pulled to shots/card.mp4")
+        # ببطء 4x باش الكاميرا تلقط الوسط
+        D.shell("am force-stop %s" % D.PKG)
+        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44' --es animslow 4" % D.PKG)
+        time.sleep(6.0)
+        b2 = D.find(["التكرار"], 10)
+        if b2 is None:
+            GATE_FAIL.append("cardanim:button-not-found-slow")
+        else:
+            D.tap_node(b2)
+            for i in range(3):
+                D.shot("card-in-%d" % i)
+            time.sleep(3.0)
+            D.shot("card-open")
+            D.tap_node(b2)
+            for i in range(3):
+                D.shot("card-out-%d" % i)
+            time.sleep(3.0)
+            D.shot("card-closed")
+            closed = D.find(["مرة واحدة"], 3)
+            note("cardanim: after the second tap the card is %s" % ("closed" if closed is None else "still open"))
+            # اختيار «دائما» كيسد الكارت
+            D.tap_node(b2)
+            time.sleep(3.0)
+            d = D.find(["دائما"], 6)
+            if d is None:
+                GATE_FAIL.append("cardanim:choice-not-found")
+            else:
+                D.tap_node(d)
+                for i in range(2):
+                    D.shot("card-choice-out-%d" % i)
+                time.sleep(3.0)
+                gone = D.find(["مرة واحدة"], 3)
+                note("cardanim: after choosing دائما the card is %s" % ("closed" if gone is None else "still open"))
+                if gone is not None:
+                    GATE_FAIL.append("cardanim:choice-did-not-close")
+            # تلات ضربات سريعة: ما خاصهاش تبقى نصف محلولة
+            D.tap_node(b2)
+            D.tap_node(b2)
+            D.tap_node(b2)
+            time.sleep(3.0)
+            half = D.find(["مرة واحدة"], 3)
+            note("cardanim: after three rapid taps the card is %s" % ("open" if half is not None else "closed"))
+            D.shot("card-rapid")
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)

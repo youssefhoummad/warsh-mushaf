@@ -273,14 +273,14 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                         }
                     }
                 }
-                if (repeatOpen) {
-                    AyahRepeatPanel(
-                        mode = audio.repeatMode,
-                        count = audio.repeatCount,
-                        onMode = { m -> audio.repeatMode = m },
-                        onCount = { v -> audio.repeatCount = v },
-                    )
-                }
+                RepeatCard(
+                    visible = repeatOpen,
+                    mode = audio.repeatMode,
+                    count = audio.repeatCount,
+                    onMode = { m -> audio.repeatMode = m },
+                    onCount = { v -> audio.repeatCount = v },
+                    onDismiss = { repeatOpen = false },
+                )
                 if (rangeOpen) {
                     AyahRangePanel(
                         mode = rangeMode,
