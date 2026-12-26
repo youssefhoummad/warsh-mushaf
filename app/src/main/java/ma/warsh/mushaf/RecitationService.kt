@@ -37,6 +37,9 @@ class RecitationService : Service() {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: ""
         val artist = intent?.getStringExtra(EXTRA_ARTIST) ?: ""
         val playing = intent?.getBooleanExtra(EXTRA_PLAYING, true) ?: true
+        // التكرار كيبان ف ميديا النظام حدا اسم القارئ: «تكرار: دائما» ولا «تكرار: 2 من 3».
+        val repeat = intent?.getStringExtra(EXTRA_REPEAT) ?: ""
+        val sub = if (repeat.isBlank()) artist else "$artist · $repeat"
         val s = session ?: MediaSession(this, "recitation").also { created ->
             created.setCallback(object : MediaSession.Callback() {
                 // Headset and lock-screen buttons act on the same player as the pill in the bar.
@@ -49,7 +52,7 @@ class RecitationService : Service() {
         }
         s.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
             .build())
         s.setPlaybackState(PlaybackState.Builder()
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
@@ -70,7 +73,7 @@ class RecitationService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(this, CHANNEL)
             .setContentTitle(title)
-            .setContentText(artist)
+            .setContentText(sub)
             .setContentIntent(open)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .addAction(Notification.Action.Builder(
@@ -97,6 +100,7 @@ class RecitationService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"
         const val EXTRA_PLAYING = "playing"
+        const val EXTRA_REPEAT = "repeat"
         const val CHANNEL = "recitation"
         const val ID = 42
     }

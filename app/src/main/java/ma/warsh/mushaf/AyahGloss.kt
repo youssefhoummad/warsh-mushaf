@@ -122,6 +122,14 @@ internal object AyahGlossProbe {
         spec = value
         token++
     }
+
+    /** نفس الشي للتكرار: `--es repeat always|custom|once` باش الفحص يجرّب الحلقة بلا ما يضرب على الزر. */
+    var repeat by mutableStateOf<String?>(null)
+
+    fun pushRepeat(value: String?) {
+        if (value.isNullOrBlank()) return
+        repeat = value
+    }
 }
 
 @Composable
@@ -194,6 +202,16 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
     var pageHeightPx by remember { mutableIntStateOf(0) }
     // مدى التلاوة: الآية وحدها افتراضيا، و الترس كيبدلو.
     var rangeOpen by remember { mutableStateOf(false) }
+    // التكرار: الاختيار عايش ف اللاعب (state.audio)، ماشي ف النافذة، فكيبقى من بعد ما كتسد.
+    var repeatOpen by remember { mutableStateOf(false) }
+    // تشخيص: `--es repeat always` كيختار التكرار قبل ما تبدا التلاوة.
+    remember(state.generation) {
+        when (AyahGlossProbe.repeat) {
+            "always" -> audio.repeatMode = AyahRepeatMode.ALWAYS
+            "custom" -> { audio.repeatMode = AyahRepeatMode.CUSTOM; audio.repeatCount = 2 }
+            "once" -> audio.repeatMode = AyahRepeatMode.ONCE
+        }
+    }
     var rangeMode by remember { mutableStateOf(AyahRangeMode.AYAH) }
     var customEnd by remember(state.generation) { mutableIntStateOf(a.number) }
     val lastAyah = remember(a.surah, state.ayat) {
@@ -231,7 +249,7 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                 Box(Modifier.fillMaxWidth()) {
                     Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 44.dp))
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 96.dp))
                     Box(Modifier.align(androidx.compose.ui.Alignment.CenterStart)) {
                         AyahPlayToggle(audio.state) {
                             if (audio.state == AyahAudioState.IDLE) {
@@ -243,11 +261,25 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                             }
                         }
                     }
-                    Box(Modifier.align(androidx.compose.ui.Alignment.CenterEnd)) {
+                    Row(Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        AyahRepeatButton(repeatOpen || audio.repeatMode != AyahRepeatMode.ONCE) {
+                            repeatOpen = !repeatOpen
+                            if (repeatOpen) rangeOpen = false
+                        }
                         AyahRangeGear(rangeOpen || rangeMode != AyahRangeMode.AYAH) {
                             rangeOpen = !rangeOpen
+                            if (rangeOpen) repeatOpen = false
                         }
                     }
+                }
+                if (repeatOpen) {
+                    AyahRepeatPanel(
+                        mode = audio.repeatMode,
+                        count = audio.repeatCount,
+                        onMode = { m -> audio.repeatMode = m },
+                        onCount = { v -> audio.repeatCount = v },
+                    )
                 }
                 if (rangeOpen) {
                     AyahRangePanel(

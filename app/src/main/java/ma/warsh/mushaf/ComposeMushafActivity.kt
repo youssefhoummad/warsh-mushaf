@@ -64,6 +64,7 @@ class ComposeMushafActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         val v = intent?.getStringExtra("gloss")
         if (!v.isNullOrBlank()) AyahGlossProbe.push(v)
+        AyahGlossProbe.pushRepeat(intent?.getStringExtra("repeat"))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -627,6 +627,63 @@ def main():
         note("portrait baseline: FAILED - could not compare (%s)" % e)
         GATE_FAIL.append("portrait")
 
+    # 13. التكرار ف الاستماع: مرة واحدة / دائما / مخصص، و الحلقة كتخدم بلا نافذة.
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44'" % D.PKG)
+    time.sleep(5.0)
+    D.shot("repeat-1-window")
+    n = D.find(["التكرار"], 10)
+    if n is None:
+        GATE_FAIL.append("repeat:button-not-found")
+        note("repeat: the repeat button was not found in the window")
+    else:
+        D.tap_node(n)
+        time.sleep(1.2)
+        D.shot("repeat-2-panel")
+        labels = [x["text"] for x in D.nodes(D.dump()) if x["text"] in ("مرة واحدة", "دائما", "مخصص")]
+        note("repeat: the panel shows: %s" % (" | ".join(labels) or "none"))
+        if len(labels) < 3:
+            GATE_FAIL.append("repeat:three-choices-missing")
+        c = D.find(["مخصص"], 6)
+        if c is not None:
+            D.tap_node(c)
+            time.sleep(1.2)
+            D.shot("repeat-3-custom")
+            cnt = [x["text"] for x in D.nodes(D.dump()) if x["text"] == "عدد المرات" or x["text"] in ("2", "3")]
+            note("repeat: custom shows: %s" % (" | ".join(cnt) or "none"))
+    # الحلقة: دائما، و كنستنى اللفة الثانية ف اللوغ (آية 2:45 كتاخد ~15 ثانية).
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:45' --es repeat always" % D.PKG)
+    time.sleep(6.0)
+    play = D.find(["تشغيل التلاوة"], 10)
+    if play is None:
+        note("repeat: the play button was not found; the loop is unproven")
+        GATE_FAIL.append("repeat:play-not-found")
+    else:
+        D.tap_node(play)
+        looped = False
+        for _ in range(45):
+            log = D.shell("logcat -d -s AYAH")
+            if "repeat pass=2" in log:
+                looped = True
+                break
+            time.sleep(1.0)
+        lines = [x.split("AYAH", 1)[1].strip() for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x]
+        for ln in lines[-6:]:
+            note("repeat: %s" % ln)
+        note("repeat: second pass reached: %s" % ("yes" if looped else "no"))
+        if not looped:
+            GATE_FAIL.append("repeat:no-second-pass")
+        # و النافذة كتسد و التلاوة كتكمل: الحلقة كتعيش مع اللاعب.
+        D.shell("input keyevent KEYCODE_BACK")
+        time.sleep(2.0)
+        D.shot("repeat-4-after-close")
+        after = D.shell("logcat -d -s AYAH")
+        note("repeat: after closing the window the player is %s"
+             % ("still going" if "repeat pass=3" in after or "playing" in after.split("repeat pass=2")[-1] else "silent"))
+    D.shell("am force-stop %s" % D.PKG)
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)

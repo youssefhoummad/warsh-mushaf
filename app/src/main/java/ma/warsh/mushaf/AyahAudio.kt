@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -116,6 +119,16 @@ internal enum class AyahRangeMode(val label: String) {
     CUSTOM("مخصص"),
 }
 
+/**
+ * التكرار ف الاستماع: مرة واحدة (الافتراضي)، دائما، ولا «مخصص» بعدد مرات كيختاره المستخدم.
+ * الحالة عايشة مع اللاعب (AyahPlayer)، فكيبقى التكرار خدام فاش كتسد نافذة الشرح.
+ */
+internal enum class AyahRepeatMode(val label: String) {
+    ONCE("مرة واحدة"),
+    ALWAYS("دائما"),
+    CUSTOM("مخصص"),
+}
+
 /** حالة التشغيل: واقف، كيتنزّل، كيقرا. */
 internal enum class AyahAudioState { IDLE, LOADING, PLAYING }
 
@@ -141,10 +154,18 @@ internal class AyahPlayer(private val context: Context) {
     private var savedToggle: (() -> Unit)? = null
     private var savedStop: (() -> Unit)? = null
 
+    /** التكرار: كيعيش مع اللاعب، فكيبقى كما هو من بعد ما كتسد النافذة. */
+    var repeatMode by mutableStateOf(AyahRepeatMode.ONCE)
+    var repeatCount by mutableIntStateOf(2)
+    private var origin: List<IntArray> = emptyList()
+    private var pass = 1
+
     fun stop() {
         val wasActive = state != AyahAudioState.IDLE || player != null
         generation++
         files = mutableListOf()
+        origin = emptyList()
+        pass = 1
         thread?.interrupt()
         thread = null
         runCatching { player?.stop() }
@@ -161,14 +182,21 @@ internal class AyahPlayer(private val context: Context) {
      * ميديا ديال النظام: نفس الـMediaSession و نفس الإشعار ديال التلاوة ف التطبيق، فكيبان ف شريط
      * الإشعارات و ف شاشة القفل، و منو كيتسد الصوت بنفس زر النافذة.
      */
+    private fun repeatText(): String = when (repeatMode) {
+        AyahRepeatMode.ONCE -> ""
+        AyahRepeatMode.ALWAYS -> "تكرار: دائما"
+        AyahRepeatMode.CUSTOM -> "تكرار: $pass من $repeatCount"
+    }
+
     private fun publishSystem(playing: Boolean) {
-        android.util.Log.i("AYAH", "system media title=$title artist=$artist playing=$playing")
+        android.util.Log.i("AYAH", "system media title=$title artist=$artist playing=$playing repeat=${repeatText()}")
         runCatching {
             context.startService(
                 Intent(context, RecitationService::class.java)
                     .putExtra(RecitationService.EXTRA_TITLE, title)
                     .putExtra(RecitationService.EXTRA_ARTIST, artist)
                     .putExtra(RecitationService.EXTRA_PLAYING, playing)
+                    .putExtra(RecitationService.EXTRA_REPEAT, repeatText())
             )
         }
     }
@@ -201,6 +229,8 @@ internal class AyahPlayer(private val context: Context) {
         val list = mutableListOf<IntArray>()
         for ((s, a) in tracks) for (f in AyahAudio.filesFor(context, s, a)) list.add(intArrayOf(s, f))
         files = list
+        origin = list.toList()
+        pass = 1
         failed = false
         state = AyahAudioState.LOADING
         android.util.Log.i("AYAH", "play reciter=$reciterKey folder=$folder tracks=${tracks.size} files=${list.size} first=${tracks.first()}")
@@ -242,7 +272,21 @@ internal class AyahPlayer(private val context: Context) {
         if (gen != generation) return
         val item = files.firstOrNull()
         if (item == null) {
+            val again = when (repeatMode) {
+                AyahRepeatMode.ONCE -> false
+                AyahRepeatMode.ALWAYS -> true
+                AyahRepeatMode.CUSTOM -> pass < repeatCount
+            }
+            if (again && origin.isNotEmpty()) {
+                pass++
+                files = origin.toMutableList()
+                android.util.Log.i("AYAH", "repeat pass=$pass mode=$repeatMode count=$repeatCount")
+                startNext(gen)
+                return
+            }
+            android.util.Log.i("AYAH", "range finished mode=$repeatMode passes=$pass")
             state = AyahAudioState.IDLE
+            publishSystem(playing = false)
             return
         }
         val surah = item[0]
@@ -370,6 +414,66 @@ internal fun AyahRangeGear(active: Boolean, onClick: () -> Unit) {
             }
             drawCircle(tint, radius = rOuter * 0.62f, center = c, style = Stroke(width = size.width * 0.13f))
             drawCircle(tint, radius = rInner * 0.55f, center = c)
+        }
+    }
+}
+
+/** زر التكرار حدا الترس: كيحل مرة واحدة / دائما / مخصص. */
+@Composable
+internal fun AyahRepeatButton(active: Boolean, onClick: () -> Unit) {
+    val pal = LocalPalette.current
+    val tint = if (active) pal.accent else pal.muted
+    Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(R.drawable.ic_repeat),
+            contentDescription = "التكرار",
+            tint = tint,
+            modifier = Modifier.size(22.dp).clickable(onClick = onClick),
+        )
+    }
+}
+
+/**
+ * التكرار داخل النافذة: تلاتة اختيارات، و «مخصص» كيبان تحتها عدد المرات بالزيادة و النقصان.
+ * الاختيار كيتطبق ف الحين على اللاعب، فكيبقى خدام حتى بلا نافذة.
+ */
+@Composable
+internal fun AyahRepeatPanel(
+    mode: AyahRepeatMode,
+    count: Int,
+    onMode: (AyahRepeatMode) -> Unit,
+    onCount: (Int) -> Unit,
+) {
+    val pal = LocalPalette.current
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(14.dp)).background(pal.bottomBar.copy(alpha = 0.6f))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        for (m in AyahRepeatMode.values()) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onMode(m) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(18.dp).clip(CircleShape)
+                        .background(if (m == mode) pal.accent else Color.Transparent)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(m.label, color = if (m == mode) pal.accent else pal.ink, fontSize = 15.sp,
+                    fontFamily = AppType.ui)
+            }
+            if (m == AyahRepeatMode.CUSTOM && mode == AyahRepeatMode.CUSTOM) {
+                Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 2.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("عدد المرات", color = pal.muted, fontSize = 14.sp, fontFamily = AppType.ui)
+                    Spacer(Modifier.width(8.dp))
+                    StepChip("−") { if (count > 2) onCount(count - 1) }
+                    Text("$count", color = pal.ink, fontSize = 15.sp, fontFamily = AppType.ui,
+                        modifier = Modifier.padding(horizontal = 8.dp))
+                    StepChip("+") { if (count < 20) onCount(count + 1) }
+                }
+            }
         }
     }
 }
