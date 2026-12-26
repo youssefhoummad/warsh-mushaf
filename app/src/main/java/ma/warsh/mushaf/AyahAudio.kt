@@ -423,12 +423,16 @@ internal fun AyahRangeGear(active: Boolean, onClick: () -> Unit) {
 internal fun AyahRepeatButton(active: Boolean, onClick: () -> Unit) {
     val pal = LocalPalette.current
     val tint = if (active) pal.accent else pal.muted
-    Box(Modifier.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick)
+            .semantics { contentDescription = "التكرار" },
+        contentAlignment = Alignment.Center,
+    ) {
         Icon(
             painter = painterResource(R.drawable.ic_repeat),
-            contentDescription = "التكرار",
+            contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(22.dp).clickable(onClick = onClick),
+            modifier = Modifier.size(22.dp),
         )
     }
 }

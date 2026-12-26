@@ -628,10 +628,13 @@ def main():
         GATE_FAIL.append("portrait")
 
     # 13. التكرار ف الاستماع: مرة واحدة / دائما / مخصص، و الحلقة كتخدم بلا نافذة.
+    D.shell("am force-stop %s" % D.PKG)
     D.shell("logcat -c")
     D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44'" % D.PKG)
-    time.sleep(5.0)
+    time.sleep(6.0)
     D.shot("repeat-1-window")
+    note("repeat: descriptions in the window: %s"
+         % " | ".join(sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})))
     n = D.find(["التكرار"], 10)
     if n is None:
         GATE_FAIL.append("repeat:button-not-found")
