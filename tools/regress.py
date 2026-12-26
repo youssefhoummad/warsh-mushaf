@@ -743,7 +743,7 @@ def main():
         note("cardanim: video pulled to shots/card.mp4")
         # ببطء 4x باش الكاميرا تلقط الوسط
         D.shell("am force-stop %s" % D.PKG)
-        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44' --es animslow 4" % D.PKG)
+        D.shell("am start -n %s/.ComposeMushafActivity --es gloss '2:44' --es animslow 8" % D.PKG)
         time.sleep(6.0)
         b2 = D.find(["التكرار"], 10)
         if b2 is None:
@@ -759,6 +759,20 @@ def main():
                 D.shot("card-out-%d" % i)
             time.sleep(3.0)
             D.shot("card-closed")
+            # فرق الصورة: الإطار اللي وسط الحركة خاصو يكون بين المسدود و المحلول
+            try:
+                from PIL import Image, ImageChops
+                import statistics as _st
+                def diff(a, b):
+                    ia = Image.open(os.path.join(D.SHOTS, a + ".png")).convert("L").resize((270, 585))
+                    ib = Image.open(os.path.join(D.SHOTS, b + ".png")).convert("L").resize((270, 585))
+                    px = ImageChops.difference(ia, ib).getdata()
+                    return sum(px) / len(px)
+                for f in ("card-in-0", "card-in-1", "card-in-2", "card-out-0", "card-out-1", "card-out-2"):
+                    note("cardanim: %s vs closed = %.2f, vs open = %.2f"
+                         % (f, diff(f, "card-closed"), diff(f, "card-open")))
+            except Exception as e:  # noqa: BLE001
+                note("cardanim: could not diff the frames (%s)" % e)
             closed = D.find(["مرة واحدة"], 3)
             note("cardanim: after the second tap the card is %s" % ("closed" if closed is None else "still open"))
             # اختيار «دائما» كيسد الكارت
