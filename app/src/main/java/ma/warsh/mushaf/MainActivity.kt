@@ -169,7 +169,12 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)))
         val button = text("تثبيت حزمة المصحف", 21f, WarshPalette.accent, true).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(WarshPalette.surahBadge); shape = GradientDrawable.OVAL }
+            // زر بمستطيل و زوايا مستديرة (كان بيضوي/كبسولة).
+            background = GradientDrawable().apply {
+                setColor(WarshPalette.surahBadge)
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+            }
             setOnClickListener { pickPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
         }
         root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(12) })
