@@ -161,8 +161,6 @@ fun ComposeMushaf(
     var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
-    // الدوزان الأوتوماتيكي: كل درجة كتوقف الصفحة مدة، و من بعد كتدوز للّي من بعدها بحركة.
-    val autoScroll = rememberAutoScrollState()
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
     var barPx by remember { mutableFloatStateOf(0f) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
@@ -238,7 +236,7 @@ fun ComposeMushaf(
     // التلاوة كتكمل فاش كتسد نافذة الشرح، و كتوقف فاش كتسد الشاشة.
     DisposableEffect(Unit) { onDispose { ayahGloss.audio?.stop() } }
     // نافذة الشرح كتحل فوق الشريط السفلي: الشريط كيبان معاها دايما، حتى إلا كان مخفي قبل.
-    LaunchedEffect(ayahGloss.open) { if (ayahGloss.open) { chromeVisible = true; autoScroll.stop() } }
+    LaunchedEffect(ayahGloss.open) { if (ayahGloss.open) chromeVisible = true }
     // تشخيص للـdebug: نافذة الشرح على آية معينة من الـintent (الفحص ف CI).
     LaunchedEffect(AyahGlossProbe.token) {
         if (!com.temzit.quran.BuildConfig.DEBUG) return@LaunchedEffect
@@ -268,28 +266,12 @@ fun ComposeMushaf(
     // تبديل الشريطين: مسار واحد للحالة، يستدعيه مسار Compose ومسار النشاط.
     // التبديل يقع مرة واحدة كل 250 مللي ثانية، فلمسة واحدة لا تقلب الحالة مرتين.
     val toggleChrome: () -> Unit = {
-        // الدوزان الأوتوماتيكي: لمسة على الصفحة كتوقفوه. (اللمسة على كلمة كتحل الشرح و كتوقفو
-        // حتى هو، فما كاين حتى تعارض.)
-        if (autoScroll.active) {
-            autoScroll.stop()
-        } else if (!search.open && window.isEmpty() && !ayahGloss.open) {
+        if (!search.open && window.isEmpty() && !ayahGloss.open) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastToggleAt > 250) {
                 lastToggleAt = now
                 chromeVisible = !chromeVisible
             }
-        }
-    }
-    // المحرك: مادام خدام، كل مدة ديال الدرجة كيدوز للصفحة اللي من بعدها بحركة، و كيوقف
-    // ف آخر المصحف.
-    LaunchedEffect(autoScroll.active, autoScroll.step) {
-        if (!autoScroll.active) return@LaunchedEffect
-        while (autoScroll.active) {
-            kotlinx.coroutines.delay(autoScroll.pageMillis())
-            if (!autoScroll.active) break
-            val next = pagerState.currentPage + 1
-            if (next >= pages.size) { autoScroll.stop(); break }
-            pagerState.animateScrollToPage(next, animationSpec = androidx.compose.animation.core.tween(900))
         }
     }
     DisposableEffect(Unit) {
@@ -361,9 +343,9 @@ fun ComposeMushaf(
                         PlayerBar(playing = playing, title = playerTitle, artist = playerArtist, pal = pal,
                             onToggle = { player.toggle() }, onStop = { player.stop() })
                     }
-                // الشريط السفلي (السورة / الصفحة / الحزب) تحيّد من القارئ: الاسم و الرقم ولّاو ف
-                // هامش الصفحة (ReaderMargins.kt). بلاصتو ما بقاتش محجوزة، فالصفحة كتاخد الشاشة كاملة.
-                if (false) Box(Modifier.fillMaxWidth().height(Dp(81f))) {
+                // بلاصة الشريط السفلي كتبقى محفوظة حتى فاش كيتخبى: الارتفاع ما كيتبدلش،
+                // فالتباعد بين السطور كيبقى هو هو، ظاهر الشريط أو مخفي.
+                Box(Modifier.fillMaxWidth().height(Dp(81f))) {
                 androidx.compose.animation.AnimatedVisibility(visible = chromeVisible,
                     enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                 Column {
@@ -480,21 +462,6 @@ fun ComposeMushaf(
                     // المساحة، فميل السطور كيبقى هو هو وسط السحب (الفرق كان 132 px = 48 dp).
                     NeighbourHost(pagerState, pages, pal, surahs, surahTitleNumbers, markNow,
                         Modifier.fillMaxSize().padding(top = TOP_BAR_SLOT))
-                    // هوامش الصفحة (ReaderMargins.kt): اسم السورة و رقم الصفحة ف الهامش الأيمن،
-                    // و زروا سرعة الدوزان ف الهامش الأيسر. كلشي داخل هامش الصفحة، فوق النص ما كاين والو.
-                    ReaderMargins(
-                        surahName = surahs.firstOrNull {
-                            it.number == (pageMeta.getOrNull(pagerState.currentPage)?.surah ?: 1)
-                        }?.name ?: "",
-                        pageNumber = pagerState.currentPage + 1,
-                        auto = autoScroll,
-                        onOpenSurah = { window = "السورة" },
-                        onOpenPage = { window = "الصفحة" },
-                        onOpenHizb = {
-                            hizbTarget = pageMeta.getOrNull(pagerState.currentPage)?.hizb ?: 1
-                            window = "الحزب"
-                        },
-                    )
                     // البحث و نافذة النظرة: SearchFeature.kt.
                     SearchOverlay(
                         state = search,

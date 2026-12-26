@@ -58,13 +58,13 @@ internal class AutoScrollState {
     var active by mutableStateOf(false)
     var step by mutableIntStateOf(2)
 
-    /** مللي ثانية بين صفحة و صفحة لكل درجة. */
-    fun pageMillis(): Long = when (step) {
-        1 -> 30_000L
-        2 -> 20_000L
-        3 -> 14_000L
-        4 -> 9_000L
-        else -> 6_000L
+    /** سرعة الدوزان ف الأفقي: بكسل ف الثانية لكل درجة. */
+    fun pxPerSecond(): Float = when (step) {
+        1 -> 14f
+        2 -> 24f
+        3 -> 38f
+        4 -> 58f
+        else -> 85f
     }
 
     /** أي ضغطة على زر سرعة كتشغّل الدوزان (إلا كان واقف) و كتبدل الدرجة. */
@@ -108,9 +108,12 @@ internal fun ReaderMargins(
     surahName: String,
     pageNumber: Int,
     auto: AutoScrollState,
-    onOpenSurah: () -> Unit,
-    onOpenPage: () -> Unit,
-    onOpenHizb: () -> Unit,
+    showSpeed: Boolean,
+    // ف الأفقي ما كاينش نظام النوافذ (النوافذ عمودية بوحدها)، فهادولي كيكونو null و الهامش
+    // كيبقى عرض بوحدو بلا شي إيماءة ميتة.
+    onOpenSurah: (() -> Unit)? = null,
+    onOpenPage: (() -> Unit)? = null,
+    onOpenHizb: (() -> Unit)? = null,
 ) {
     val pal = LocalPalette.current
     val margin = PAGE_MARGIN_FRACTION
@@ -122,7 +125,7 @@ internal fun ReaderMargins(
             verticalArrangement = Arrangement.Center,
         ) {
             VerticalText(surahName, pal.muted, 9.sp,
-                Modifier.clickable { onOpenSurah() }
+                Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
                     .androidxSemantics("السورة"))
             Spacer(Modifier.height(10.dp))
             // رقم الصفحة: ضغطة كتحل نافذة الصفحة، و ضغطة طويلة كتحل نافذة الحزب
@@ -131,12 +134,18 @@ internal fun ReaderMargins(
                 "$pageNumber",
                 color = pal.muted, fontSize = 9.sp, fontFamily = AppType.ui, maxLines = 1,
                 modifier = Modifier
-                    .combinedClickable(onClick = onOpenPage, onLongClick = onOpenHizb)
+                    .then(
+                        if (onOpenPage != null) Modifier.combinedClickable(
+                            onClick = onOpenPage,
+                            onLongClick = onOpenHizb ?: onOpenPage,
+                        ) else Modifier
+                    )
                     .androidxSemantics("الصفحة"),
             )
         }
-        // الهامش الأيسر: سرعة الدوزان.
-        Column(
+        // الهامش الأيسر: سرعة الدوزان — ف الأفقي وحده. ف العمودي الصفحة كتعمر الشاشة و
+        // ما كاينش دوزان، فالهامش كيبقى خاوي.
+        if (showSpeed) Column(
             Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterEnd),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

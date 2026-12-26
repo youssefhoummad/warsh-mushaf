@@ -77,6 +77,31 @@ internal fun LandscapeReader(
 
     var barsVisible by remember { mutableStateOf(true) }
     var currentPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
+    // الدوزان الأوتوماتيكي ف الأفقي: النص كيزحف سطر بسطر، بلا حدود الصفحة.
+    val autoScroll = rememberAutoScrollState()
+    var stripRef by remember { mutableStateOf<LandscapeStripView?>(null) }
+    LaunchedEffect(autoScroll.active, autoScroll.step) {
+        if (!autoScroll.active) return@LaunchedEffect
+        val speed = autoScroll.pxPerSecond()
+        var last = 0L
+        var logAt = 0L
+        while (autoScroll.active) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = (now - last) / 1_000_000_000f
+                    val moved = stripRef?.scrollByPx(speed * dt) ?: true
+                    if (!moved) autoScroll.stop()
+                }
+                last = now
+                // تشخيص للـdebug: الفحص كيقرا الموضع من logcat و يتأكد بلي النص كيزحف فعلا.
+                if (BuildConfig.DEBUG && now - logAt > 900_000_000L) {
+                    logAt = now
+                    android.util.Log.d("AUTOSCROLL", "off=" + (stripRef?.offsetPx() ?: -1) +
+                        " step=" + autoScroll.step + " speed=" + speed)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(currentPage) { onPageSelected(currentPage) }
 
@@ -86,7 +111,9 @@ internal fun LandscapeReader(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { ctx ->
                     LandscapeStripView(ctx).also { strip ->
-                        strip.onTap = { barsVisible = !barsVisible }
+                        stripRef = strip
+                        // لمسة على الصفحة كتوقف الدوزان (و إلا كانت واقفة كتخبي/توري الشريط العلوي).
+                        strip.onTap = { if (autoScroll.active) autoScroll.stop() else barsVisible = !barsVisible }
                         strip.onPageChanged = { p -> currentPage = p }
                         strip.onOffsetSaved = { px -> onOffsetSaved(px) }
                         strip.configure(
@@ -112,14 +139,13 @@ internal fun LandscapeReader(
                     }
                 },
             )
-            if (barsVisible) {
-                LandscapeBar(
-                    surah = pageMeta.getOrNull(currentPage - 1)?.surahName.orEmpty(),
-                    page = currentPage.toString(),
-                    hizb = pageMeta.getOrNull(currentPage - 1)?.hizb?.toString().orEmpty(),
-                    pal = pal,
-                )
-            }
+            // هوامش الصفحة ف الأفقي: الاسم و الرقم ف اليمين، و سرعة الدوزان ف اليسار.
+            ReaderMargins(
+                surahName = pageMeta.getOrNull(currentPage - 1)?.surahName.orEmpty(),
+                pageNumber = currentPage,
+                auto = autoScroll,
+                showSpeed = true,
+            )
         }
     }
 }
@@ -242,6 +268,17 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         }
     }
 
+    /** الموضع الحالي بالبكسل (تشخيص الفحص ف الـdebug). */
+    fun offsetPx(): Int = offsetY.toInt()
+
+    /** الدوزان الأوتوماتيكي: كيزيد الموضع بشوية، و كيرجع false فاش كنوصلو لآخر المصحف. */
+    fun scrollByPx(delta: Float): Boolean {
+        val max = maxOffset().toFloat()
+        if (offsetY >= max) return false
+        setOffset(offsetY + delta)
+        return offsetY < max
+    }
+
     private fun setOffset(px: Float) {
         val next = px.coerceIn(0f, maxOffset().toFloat())
         if (next == offsetY) return
@@ -337,30 +374,4 @@ private fun bindPage(
         MushafRepository.pageTypeface(context, pd.number),
         MushafRepository.basmalaTypeface(context, pd.number),
     )
-}
-
-/** الشريط السفلي: رقيق، نفس التقسيم (السورة، الصفحة، الحزب)، بلا أزرار. */
-@Composable
-private fun LandscapeBar(surah: String, page: String, hizb: String, pal: Palette) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .background(pal.bottomBar),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BarCell(surah, "السورة", pal)
-        BarCell(page, "الصفحة", pal)
-        BarCell(hizb, "الحزب", pal)
-    }
-}
-
-@Composable
-private fun BarCell(value: String, label: String, pal: Palette) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = pal.barMuted, fontSize = 10.sp)
-        Box(Modifier.width(6.dp))
-        Text(value, color = pal.ink, fontSize = 13.sp)
-    }
 }

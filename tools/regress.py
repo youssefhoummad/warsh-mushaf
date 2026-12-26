@@ -605,6 +605,74 @@ def main():
     D.shell("input tap %d %d" % (int(w * 0.5), int(h * 0.5)))
     time.sleep(1.2)
     D.shot("l04-landscape-bars-hidden")
+
+    # 9b. الدوزان الأوتوماتيكي ف الأفقي وحده: زر «أسرع»/«أبطأ» ف الهامش الأيسر، النص كيزحف
+    # سطر بسطر. الدليل ماشي تصوير بوحدو (الفرق بين جوج إطارات كيقدر يكون ضويس): كل ثانية
+    # كيتكتب الموضع ف logcat بالوسم AUTOSCROLL (debug)، و الفحص كيقارن المواضع.
+    def auto_offsets():
+        out = []
+        for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines():
+            if "off=" in ln:
+                try:
+                    out.append(int(ln.split("off=", 1)[1].split()[0]))
+                except Exception:
+                    pass
+        return out
+
+    tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
+    note("landscape: bottom bar tabs on screen: %s" % (tabs or "none"))
+    if tabs:
+        GATE_FAIL.append("landscape:bottom-bar-still-there")
+    labels = sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
+    note("landscape: margin labels: %s" % (" | ".join(labels) or "none"))
+    if "أسرع" not in labels:
+        GATE_FAIL.append("landscape:no-speed-control")
+    sw, sh = D.screen()
+    cw, ch = max(sw, sh), min(sw, sh)
+    # أقصى سرعة: تلات ضغطات على «أسرع» (1 ← 5)
+    for _ in range(3):
+        b = D.find(["أسرع"], 5)
+        if b is not None:
+            D.tap_node(b)
+            time.sleep(0.4)
+    D.shell("logcat -c")
+    time.sleep(1.2)
+    D.shot("l06-landscape-speed5-a")
+    o1 = auto_offsets()
+    time.sleep(7.0)
+    D.shot("l07-landscape-speed5-b")
+    o2 = auto_offsets()
+    note("landscape: speed 5 offsets %s -> %s" % (o1[-3:], o2[-3:]))
+    if not o1 or not o2 or max(o2) <= max(o1):
+        GATE_FAIL.append("landscape:auto-scroll-did-not-move")
+    # أبطأ سرعة: جوج ضغطات على «أبطأ» (5 ← 1)، نفس المدة، مسافة أقل
+    for _ in range(2):
+        b = D.find(["أبطأ"], 5)
+        if b is not None:
+            D.tap_node(b)
+            time.sleep(0.4)
+    D.shell("logcat -c")
+    time.sleep(1.2)
+    o3 = auto_offsets()
+    time.sleep(7.0)
+    D.shot("l08-landscape-speed1")
+    o4 = auto_offsets()
+    fast = (max(o2) - max(o1)) if (o1 and o2) else 0
+    slow = (max(o4) - max(o3)) if (o3 and o4) else 0
+    note("landscape: 7s of travel, speed 5 = %d px, speed 1 = %d px" % (fast, slow))
+    if fast <= slow:
+        GATE_FAIL.append("landscape:speed-levels-not-distinct")
+    # لمسة على الصفحة كتوقف الدوزان: الموضع ما كيتحركش من بعد
+    D.shell("input tap %d %d" % (cw // 2, ch // 2))
+    time.sleep(1.0)
+    D.shell("logcat -c")
+    time.sleep(6.0)
+    o5 = auto_offsets()
+    D.shot("l09-landscape-stopped")
+    note("landscape: after the tap, offsets over 6s: %s" % (o5[-3:] or "none"))
+    if o5 and max(o5) != min(o5):
+        GATE_FAIL.append("landscape:did-not-stop")
+
     D.shell("settings put system user_rotation 0")
     time.sleep(3)
     D.shot("l05-back-to-portrait")
@@ -925,58 +993,22 @@ def main():
     else:
         GATE_FAIL.append("winopen:surah-tab-not-found")
 
-    # 19. القارئ بلا شريط سفلي: هوامش الصفحة (الاسم و الرقم ف اليمين، السرعة ف اليسار) و دوزان أوتوماتيكي.
-    def page_no():
-        for n in D.nodes(D.dump()):
-            if n["desc"] == "الصفحة" and n["text"].isdigit():
-                return int(n["text"])
-        return None
-
+    # 19. العمودي ما تبدلش: الشريط السفلي ف بلاصتو، ما كاينش لا هوامش لا دوزان.
     D.shell("am force-stop %s" % D.PKG)
     D.shell("logcat -c")
     D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
     time.sleep(7.0)
-    D.shot("rd-1-page-margins")
-    labels = [n["desc"] for n in D.nodes(D.dump()) if n["desc"]]
-    note("reader: margin labels: %s" % (" | ".join(sorted(set(labels))) or "none"))
+    D.shot("rd-1-portrait-unchanged")
     tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
-    note("reader: bottom bar tabs on screen: %s" % (tabs or "none"))
-    if tabs:
-        GATE_FAIL.append("reader:bottom-bar-still-there")
-    for _ in range(3):
-        b = D.find(["أسرع"], 5)
-        if b is not None:
-            D.tap_node(b)
-            time.sleep(0.5)
-    p1 = page_no()
-    D.shot("rd-2-fast")
-    time.sleep(7.5)
-    p2 = page_no()
-    D.shot("rd-3-fast-later")
-    note("reader: fastest step, page %s then %s after 7.5s" % (p1, p2))
-    if p1 is None or p2 is None or p2 <= p1:
-        GATE_FAIL.append("reader:fast-did-not-advance")
-    for _ in range(2):
-        b = D.find(["أبطأ"], 5)
-        if b is not None:
-            D.tap_node(b)
-            time.sleep(0.5)
-    p3 = page_no()
-    D.shot("rd-4-slow")
-    time.sleep(7.5)
-    p4 = page_no()
-    D.shot("rd-5-slow-later")
-    note("reader: slower step, page %s then %s after 7.5s" % (p3, p4))
-    w, h = D.screen()
-    D.shell("input tap %d %d" % (w // 2, int(h * 0.975)))
-    time.sleep(1.2)
-    p5 = page_no()
-    D.shot("rd-6-stopped")
-    time.sleep(11.0)
-    p6 = page_no()
-    note("reader: after the tap page %s, and after 11s page %s" % (p5, p6))
-    if p5 != p6:
-        GATE_FAIL.append("reader:did-not-stop")
+    note("portrait: bottom bar tabs on screen: %s" % (tabs or "none"))
+    if not tabs:
+        GATE_FAIL.append("portrait:bottom-bar-missing")
+    labels = sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
+    note("portrait: margin labels: %s" % (" | ".join(labels) or "none"))
+    if "أسرع" in labels or "أبطأ" in labels:
+        GATE_FAIL.append("portrait:auto-scroll-controls-should-not-exist")
+    time.sleep(1.0)
+    D.shot("rd-2-portrait-unchanged")
 
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
