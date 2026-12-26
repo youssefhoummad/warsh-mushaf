@@ -14,6 +14,8 @@ import kotlin.system.exitProcess
 class MushafApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // خط أسماء السور كيتحمّل ف الخلفية دابا، ماشي أول مرة كتحل نافذة السور.
+        SurahNameFont.preload(this)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { CrashLog.write(this@MushafApplication, thread, error) }

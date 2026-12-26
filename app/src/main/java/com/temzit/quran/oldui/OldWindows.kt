@@ -278,9 +278,14 @@ internal fun shownOnce(name: String): Modifier {
 internal fun surahNameFamily(): androidx.compose.ui.text.font.FontFamily {
     val ctx = LocalContext.current
     return remember(ctx) {
-        val tf = runCatching {
+        // واجد من بداية التطبيق (SurahNameFont.preload)؛ إلا ما كانش، كنحمّلوه ف الحين.
+        val preloaded = com.temzit.quran.SurahNameFont.get()
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val tf = preloaded ?: runCatching {
             android.graphics.Typeface.createFromAsset(ctx.assets, MushafPageView.SURAH_NAME_FONT)
         }.getOrNull()
+        com.temzit.quran.WindowOpenTiming.stage(
+            "font", if (preloaded != null) "already preloaded, took" else "loaded in", t0)
         if (tf != null) androidx.compose.ui.text.font.FontFamily(tf)
         else androidx.compose.ui.text.font.FontFamily.Default
     }
@@ -795,7 +800,7 @@ internal fun SurahPickerWindow(
                             // (14dp of the window's own padding plus 8dp here, plus half the button).
                             // زر الإغلاق بلا دائرة، كيما القلب حداك.
                             Box(Modifier.align(Alignment.CenterStart).padding(end = 8.dp).size(46.dp).clip(CircleShape)
-                                .clickable { onClose() }, contentAlignment = Alignment.Center) {
+                                .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) {
                                 CloseGlyph(pal.strong, Modifier.size(20.dp))
                             }
                         }
@@ -955,7 +960,7 @@ internal fun HizbPickerWindow(
                                 }
                                 // زر الإغلاق بلا دائرة، كيما الإشارة المرجعية حداك: الجوج زوايا كيتشابهو.
                                 Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
-                                    .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
+                                    .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
                             // العجلة في الوسط: فراغ مرن فوقها وآخر تحتها، فيتوسطها الفراغ بين الرأس والأزرار.
                             Spacer(Modifier.weight(1f))
@@ -1049,7 +1054,7 @@ internal fun PagePickerWindow(
                 .clickable { onToggleBookmark() }
                 .semantics { contentDescription = if (bookmarked) "إزالة علامة الصفحة" else "حفظ الصفحة" })
             Box(Modifier.align(Alignment.CenterStart).size(46.dp).clip(CircleShape)
-                .clickable { onClose() }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
+                .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
         }
         // المحتوى (المعاينة + الدولاب + «الصفحة N» + السورة) متوسّط عموديا بين الشريط العلوي وزر الانتقال،
         // والدولاب كيجي ف وسط النافذة. القياسات والألوان ديال الدولاب ما تمسّاتش.
@@ -1787,7 +1792,7 @@ internal fun SettingsWindow(
             Text("الإعدادات", Modifier.align(Alignment.Center), color = pal.gold, fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui)
             // زر الإغلاق بلا خلفية، كيما باقي النوافذ.
-            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape).clickable { onClose() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape).clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) {
                 CloseGlyph(pal.strong, Modifier.size(22.dp))
             }
         }
