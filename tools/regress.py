@@ -888,6 +888,43 @@ def main():
     D.shell("input keyevent KEYCODE_BACK")
     time.sleep(1.0)
 
+    # 18. زمن فتح نافذة السور، و تبديل المحتوى داخل نفس النافذة (السورة ← الصفحة ← الحزب).
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("logcat -c")
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(7.0)
+    if D.tap_text(["السورة"], 12):
+        time.sleep(2.5)
+        log = D.shell("logcat -d -s WINOPEN")
+        for ln in [x.split("WINOPEN", 1)[1].strip() for x in log.splitlines() if "WINOPEN" in x][-6:]:
+            note("winopen first: %s" % ln)
+        D.shot("win-1-surah")
+        # تبديل المحتوى: الصفحة داخل نفس النافذة
+        if D.tap_text(["الصفحة"], 10):
+            time.sleep(0.12)
+            D.shot("win-2-swap-mid")
+            time.sleep(2.0)
+            D.shot("win-3-page")
+            log2 = D.shell("logcat -d -s WINOPEN")
+            for ln in [x.split("WINOPEN", 1)[1].strip() for x in log2.splitlines() if "WINOPEN" in x][-4:]:
+                note("winopen swap: %s" % ln)
+            if D.tap_text(["الحزب"], 10):
+                time.sleep(2.0)
+                D.shot("win-4-hizb")
+        # الزمن الدافي: نفس النافذة مرة أخرى بعد ما تحلات
+        D.shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+        if D.tap_text(["السورة"], 12):
+            time.sleep(2.0)
+            log3 = D.shell("logcat -d -s WINOPEN")
+            for ln in [x.split("WINOPEN", 1)[1].strip() for x in log3.splitlines() if "WINOPEN" in x][-3:]:
+                note("winopen warm: %s" % ln)
+            D.shot("win-5-surah-warm")
+            D.shell("input keyevent KEYCODE_BACK")
+            time.sleep(1.0)
+    else:
+        GATE_FAIL.append("winopen:surah-tab-not-found")
+
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
     time.sleep(5.0)

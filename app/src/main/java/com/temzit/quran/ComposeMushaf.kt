@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -356,6 +357,7 @@ fun ComposeMushaf(
                                 selected = selected,
                                 onClick = {
                                     tab = name
+                                    WindowOpenTiming.tap(name)
                                     val next = if (window == name) "" else name
                                     // كل مرة كتحل النافذة كتبدا من الصفحة/الحزب اللي هو دابا.
                                     if (next == "الصفحة") pageTarget = page
@@ -480,7 +482,27 @@ fun ComposeMushaf(
                                 // أين ينتهي الشريط بالضبط: ارتفاعه المقيس ناقص ما خصّصه الـ Scaffold أصلا للمحتوى،
                                 // فلا تنزل النافذة مرتين و لا تبقى فجوة تبان فيها الصفحة.
                                 bottomPad = windowBottomPad(inner, barPx, LocalDensity.current)) {
-                                when (window) {
+                                // نفس القشرة، المحتوى بوحدو كيتبدل: السورة ← الصفحة ← الحزب كيتعوضو
+                                // بحركة داخل نافذة واحدة كت بقى ف بلاصتها (ماشي سد و حل).
+                                val pickers = setOf("السورة", "الصفحة", "الحزب")
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = window,
+                                    transitionSpec = {
+                                        if (initialState in pickers && targetState in pickers) {
+                                            val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(190, easing = ease)) +
+                                                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(190, easing = ease)) { it / 10 })
+                                                .let { enter -> enter.togetherWith(
+                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140, easing = ease)) +
+                                                        androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(140, easing = ease)) { -it / 10 }
+                                                ) }
+                                        } else {
+                                            androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
+                                        }
+                                    },
+                                    label = "window-content",
+                                ) { win ->
+                                when (win) {
                                     "الإعدادات" -> {
                                         val saved = remember(downloadsTick) { player.downloads() }
                                         SettingsWindow(
@@ -586,6 +608,7 @@ fun ComposeMushaf(
                                         onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },
                                         onClose = { window = "" },
                                     )
+                                }
                                 }
                             }
                         }

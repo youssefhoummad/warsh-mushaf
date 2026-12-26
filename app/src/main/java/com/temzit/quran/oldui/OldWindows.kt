@@ -261,6 +261,18 @@ internal val LocalDark = compositionLocalOf { false }
 
 // One destination of the bar: the number (or the surah's name) over its caption. Shared by the bottom bar and the rail,
 // so both read the same.
+/** كيسجل أول إطار ديال النافذة مرة وحدة، باش يبان الوقت الحقيقي بين الضغط و الظهور. */
+@Composable
+internal fun shownOnce(name: String): Modifier {
+    val done = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    return Modifier.onGloballyPositioned {
+        if (!done.value) {
+            done.value = true
+            com.temzit.quran.WindowOpenTiming.shown(name)
+        }
+    }
+}
+
 /** خط أسماء السور من assets، كيتحمل مرة وحدة و يبقى. */
 @Composable
 internal fun surahNameFamily(): androidx.compose.ui.text.font.FontFamily {
@@ -768,7 +780,8 @@ internal fun SurahPickerWindow(
                     Column(Modifier.fillMaxWidth().fillMaxHeight()
                             // 18dp above the header for the close button, nothing below the list: the list's own 8dp
                             // of bottom padding is the whole gap between the last row and the bar.
-                            .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 0.dp)) {
+                            .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 0.dp)
+                            .then(shownOnce("السورة"))) {
                         Box(Modifier.fillMaxWidth().height(56.dp)) {
                             Text("السُّوَر", Modifier.align(Alignment.Center), color = pal.strong, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Surface(shape = CircleShape, color = pal.surface,
@@ -930,7 +943,8 @@ internal fun HizbPickerWindow(
     val context = androidx.compose.ui.platform.LocalContext.current
     // Laid out left to right on every phone.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)) {
+                        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)
+                            .then(shownOnce("الحزب"))) {
                             Box(Modifier.fillMaxWidth().height(56.dp)) {
                                 // Reference mark for this hizb: saves it (the wheel then shows the mark beside its name). 48 dp touch target.
                                 Box(Modifier.align(Alignment.CenterStart).size(48.dp).clip(CircleShape)
@@ -1026,7 +1040,8 @@ internal fun PagePickerWindow(
     onClose: () -> Unit,
 ) {
     val pal = LocalPalette.current
-    Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)
+        .then(shownOnce("الصفحة"))) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             // نفس ترتيب باقي النوافذ: × ف اليمين و العلامة المرجعية ف اليسار (كان العكس هنا،
             // فكانت نافذة الانتقال وحدها مختلفة على نافذة الحزب و نافذة السور).
