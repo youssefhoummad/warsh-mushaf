@@ -627,6 +627,14 @@ def main():
         note("portrait baseline: FAILED - could not compare (%s)" % e)
         GATE_FAIL.append("portrait")
 
+    # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
+    D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
+    time.sleep(5.0)
+    D.shot("icon-app-info")
+    D.shell("input keyevent KEYCODE_HOME")
+    time.sleep(3.0)
+    D.shot("icon-home")
+
     # 11. مسار الدخول: بلا حزمة ← شاشة التثبيت ← تثبيت ← القارئ الجديد، و من بعد من الأيقونة.
     def entry_log():
         return [x.split("ENTRY", 1)[1].strip() for x in D.shell("logcat -d -s ENTRY").splitlines() if "ENTRY" in x]
