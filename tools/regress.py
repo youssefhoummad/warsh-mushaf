@@ -446,9 +446,9 @@ def main():
         for ln in [x for x in D.shell("logcat -d -s AYAH").splitlines() if "AYAH" in x][:40]:
             note("gloss forced audio: %s" % ln.split("AYAH", 1)[1].strip())
         # ميديا ديال النظام: الإشعار خاصو يكون موجود و هو كيقرا
-        notif = D.shell("dumpsys notification --noredact | grep -c 'ma.warsh.mushaf'")
+        notif = D.shell("dumpsys notification --noredact | grep -c 'com.temzit.quran'")
         note("gloss forced: notification entries mentioning the app: %s" % notif.strip().splitlines()[-1:] or notif)
-        media = D.shell("dumpsys media_session | grep -i 'ma.warsh.mushaf' | head -3")
+        media = D.shell("dumpsys media_session | grep -i 'com.temzit.quran' | head -3")
         note("gloss forced: media session lines: %s" % (media.strip() or "none"))
         # السحب بين الآيتين: داخل مساحة نص الآية
         title_y = None
@@ -864,6 +864,29 @@ def main():
         time.sleep(1.2)
     else:
         GATE_FAIL.append("hdr:surah-tab-not-found")
+
+    # 17. اسم التطبيق «مصحف»: معلومات التطبيق (نفس اللي كيوريه اللانشر)، و المهام الأخيرة.
+    D.shell("am force-stop %s" % D.PKG)
+    D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)
+    time.sleep(4.0)
+    D.shot("name-1-app-info")
+    labels = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
+    note("name: app info shows: %s" % (" | ".join(labels[:3]) or "none"))
+    note("name: installed package(s): %s"
+         % (D.shell("pm list packages | grep temzit").strip().replace("\n", " | ") or "none"))
+    if not any(t.strip() == "مصحف" for t in labels):
+        GATE_FAIL.append("name:app-info-label")
+    if any("ورش" in t or "تجربة" in t for t in labels):
+        GATE_FAIL.append("name:old-name-still-there")
+    D.shell("am start -n %s/.ComposeMushafActivity" % D.PKG)
+    time.sleep(5.0)
+    D.shell("input keyevent KEYCODE_APP_SWITCH")
+    time.sleep(3.0)
+    D.shot("name-2-recents")
+    rec = [n["text"] for n in D.nodes(D.dump()) if n["text"]]
+    note("name: recents shows: %s" % (" | ".join(rec[:4]) or "none"))
+    D.shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.0)
 
     # 12. شكل الأيقونة على الجهاز: معلومات التطبيق كتوريه كيفما كتوريه اللانشر، و من بعد الشاشة الرئيسية.
     D.shell("am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:%s" % D.PKG)

@@ -12,7 +12,7 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "ma.warsh.mushaf"
+    namespace = "com.temzit.quran"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
@@ -22,12 +22,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ma.warsh.mushaf"
+        applicationId = "com.temzit.quran"
         minSdk = 24
         targetSdk = 36
         // كل بناء كيفوت بيه رقم جديد، باش يبان من شاشة «الإصدار» أشمن نسخة مثبّتة على الهاتف.
-        versionCode = 117
-        versionName = "1.52.67"
+        versionCode = 118
+        versionName = "1.52.68"
     }
 
     signingConfigs {
@@ -54,7 +54,7 @@ android {
         // نسخة تجربة مستقلة: applicationId مختلف باش تتركب حدا النسخة العادية بلا ما تمسها،
         // و موقعة بمفتاح الـ debug ديال أندرويد.
         // اللاحقة كتتطبق غير ملي كنبنيها بيدينا بـ -PseparateDebug؛ بلاها (و هادا اللي كيديرو
-        // الـ CI) الـ applicationId كيبقى ma.warsh.mushaf باش المحاكي يلقى التطبيق.
+        // الـ CI) الـ applicationId كيبقى com.temzit.quran باش المحاكي يلقى التطبيق.
         debug {
             if (project.hasProperty("separateDebug")) {
                 applicationIdSuffix = ".debug"
