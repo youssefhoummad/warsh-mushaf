@@ -200,7 +200,7 @@ def launch():
 
 def pick_pack(filename):
     """The installer button opens the system file picker; navigate to Downloads and tap the file."""
-    if not tap_text(["ثبّت حزمة المصحف"], 20):
+    if not tap_text(["تثبيت حزمة المصحف"], 20):
         raise RuntimeError("installer button not found")
     time.sleep(2.5)
     # Drawer -> Downloads, when the picker opens on Recents.
@@ -235,11 +235,11 @@ def s_installer():
     launch()
     # The emulator sometimes throws a launcher ANR dialog over the installer screen.
     for _ in range(15):
-        if find(["ثبّت حزمة المصحف"], 4) is not None:
+        if find(["تثبيت حزمة المصحف"], 4) is not None:
             break
         dismiss_anr()
         time.sleep(1)
-    if find(["ثبّت حزمة المصحف"], 20) is None:
+    if find(["تثبيت حزمة المصحف"], 20) is None:
         raise RuntimeError("installer screen did not appear")
     shot("01-installer-no-pack")
 

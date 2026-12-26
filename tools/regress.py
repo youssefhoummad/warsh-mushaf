@@ -649,11 +649,14 @@ def main():
     note("entry: with no pack, the icon lands on: %s" % (" | ".join(t1[:6]) or "none"))
     if not any("تثبيت" in x for x in t1):
         GATE_FAIL.append("entry:no-installer")
-    # التثبيت من نفس المسار اللي كيدير المستعمل (الزر و منتقي الملفات)، غير بلا منتقي:
+    # التثبيت من نفس المسار اللي كيدير المستعمل بالضبط: زر «تثبيت حزمة المصحف» و منتقي الملفات.
     if os.path.isfile("good.zip"):
-        D.adb("push", "good.zip", "/sdcard/MushafPack.zip", timeout=300)
-    D.shell("am start -n %s/.ComposeMushafActivity --es pack /sdcard/MushafPack.zip" % D.PKG)
-    installed = wait_entry("pack installed", 90)
+        D.adb("push", "good.zip", "/sdcard/Download/MushafPack.zip", timeout=300)
+    try:
+        D.pick_pack("MushafPack.zip")
+    except Exception as e:  # noqa: BLE001
+        note("entry: the installer button or the picker failed: %s" % e)
+    installed = wait_entry("pack installed", 120)
     time.sleep(4.0)
     D.shot("in-2-after-install")
     for ln in entry_log()[-5:]:
