@@ -490,6 +490,10 @@ fun ComposeMushaf(
                         auto = autoScroll,
                         onOpenSurah = { window = "السورة" },
                         onOpenPage = { window = "الصفحة" },
+                        onOpenHizb = {
+                            hizbTarget = pageMeta.getOrNull(pagerState.currentPage)?.hizb ?: 1
+                            window = "الحزب"
+                        },
                     )
                     // البحث و نافذة النظرة: SearchFeature.kt.
                     SearchOverlay(

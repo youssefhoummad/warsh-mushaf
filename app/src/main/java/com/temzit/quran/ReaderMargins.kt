@@ -1,7 +1,9 @@
 package com.temzit.quran
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,6 +102,7 @@ internal fun VerticalText(text: String, color: Color, fontSize: androidx.compose
  * الهوامش فوق الصفحة: الاسم و الرقم ف اليمين، و السرعة ف اليسار.
  * كل شي كيت رسم ف عرض الهامش بوحدو (5% من عرض الشاشة) و ما كيدخلش على النص.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReaderMargins(
     surahName: String,
@@ -107,6 +110,7 @@ internal fun ReaderMargins(
     auto: AutoScrollState,
     onOpenSurah: () -> Unit,
     onOpenPage: () -> Unit,
+    onOpenHizb: () -> Unit,
 ) {
     val pal = LocalPalette.current
     val margin = PAGE_MARGIN_FRACTION
@@ -121,10 +125,14 @@ internal fun ReaderMargins(
                 Modifier.clickable { onOpenSurah() }
                     .androidxSemantics("السورة"))
             Spacer(Modifier.height(10.dp))
+            // رقم الصفحة: ضغطة كتحل نافذة الصفحة، و ضغطة طويلة كتحل نافذة الحزب
+            // (هو المدخل الوحيد اللي بقى للحزب من بعد ما تحيّد الشريط السفلي).
             Text(
                 "$pageNumber",
                 color = pal.muted, fontSize = 9.sp, fontFamily = AppType.ui, maxLines = 1,
-                modifier = Modifier.clickable { onOpenPage() }.androidxSemantics("الصفحة"),
+                modifier = Modifier
+                    .combinedClickable(onClick = onOpenPage, onLongClick = onOpenHizb)
+                    .androidxSemantics("الصفحة"),
             )
         }
         // الهامش الأيسر: سرعة الدوزان.
