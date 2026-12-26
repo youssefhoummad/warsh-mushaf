@@ -35,6 +35,18 @@ def ink_bounds(path):
     return w, cols[0], cols[-1]
 
 
+def band_ink(path, lo=0.15, hi=0.85, xlo=0.10, xhi=0.90):
+    """قداش من بيكسل حبر ف وسط الإطار: بوابه على صفحة خاوية (حاضن بطول 0 كيعطي شاشة بيضا)."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
+    y0, y1, x0, x1 = int(h * lo), int(h * hi), int(w * xlo), int(w * xhi)
+    samples = sorted(px[x, y] for y in range(y0, y1, 9) for x in range(x0, x1, 9))
+    bg = samples[len(samples) // 2]
+    return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
+
+
 def mid_drag_gate(tag, mid_path, before_path):
     """البلاصة اللي كتدخل خاصها تكون فيها حبر، و الصفحة خاصها تكون تحركات فعلا."""
     name = tag or "forward"
@@ -579,6 +591,11 @@ def main():
     D.shell("settings put system user_rotation 1")
     time.sleep(4)
     D.shot("l01-landscape-305")
+    # بوابه: الصفحة خاصها تكون مرسومة ف الوسط. إلا كان الحاضن بطول 0، الإطار كيولي بيض و الفحص كيفشل.
+    land_ink = band_ink(os.path.join(D.SHOTS, "l01-landscape-305.png"))
+    note("landscape: ink in the strip band: %d" % land_ink)
+    if land_ink < 2000:
+        GATE_FAIL.append("landscape:blank-strip")
     w, h = D.screen()
     if w < h:
         w, h = h, w          # الدوران كيقلب المقاس، و wm size كيبقى كيعطي المقاس الأصلي

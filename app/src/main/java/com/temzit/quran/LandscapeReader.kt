@@ -106,47 +106,47 @@ internal fun LandscapeReader(
     LaunchedEffect(currentPage) { onPageSelected(currentPage) }
 
     Box(Modifier.fillMaxSize().background(pal.bg)) {
-        Column(Modifier.fillMaxSize()) {
-            AndroidView(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                factory = { ctx ->
-                    LandscapeStripView(ctx).also { strip ->
-                        stripRef = strip
-                        // لمسة على الصفحة كتوقف الدوزان (و إلا كانت واقفة كتخبي/توري الشريط العلوي).
-                        strip.onTap = { if (autoScroll.active) autoScroll.stop() else barsVisible = !barsVisible }
-                        strip.onPageChanged = { p -> currentPage = p }
-                        strip.onOffsetSaved = { px -> onOffsetSaved(px) }
-                        strip.configure(
-                            pageCount = pages.size,
-                            pageWidthPx = pageWidthPx,
-                            pageHeightPx = pageHeightPx,
-                            startPage = currentPage,
-                            startOffsetPx = startOffsetPx,
-                        ) { view, index ->
-                            bindPage(view, pages[index], context, pal, surahs, surahTitleNumbers)
-                        }
-                    }
-                },
-                update = { strip ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                LandscapeStripView(ctx).also { strip ->
+                    stripRef = strip
+                    // لمسة على الصفحة كتوقف الدوزان.
+                    strip.onTap = { if (autoScroll.active) autoScroll.stop() else barsVisible = !barsVisible }
+                    // سحبة بالإصبع كتوقف الدوزان حتى هي: اللي كيسحب بيدو بغا يشد الصفحة.
+                    strip.onUserMove = { if (autoScroll.active) autoScroll.stop() }
+                    strip.onPageChanged = { p -> currentPage = p }
+                    strip.onOffsetSaved = { px -> onOffsetSaved(px) }
                     strip.configure(
                         pageCount = pages.size,
                         pageWidthPx = pageWidthPx,
                         pageHeightPx = pageHeightPx,
-                        startPage = null,
-                        startOffsetPx = 0,
+                        startPage = currentPage,
+                        startOffsetPx = startOffsetPx,
                     ) { view, index ->
                         bindPage(view, pages[index], context, pal, surahs, surahTitleNumbers)
                     }
-                },
-            )
-            // هوامش الصفحة ف الأفقي: الاسم و الرقم ف اليمين، و سرعة الدوزان ف اليسار.
-            ReaderMargins(
-                surahName = pageMeta.getOrNull(currentPage - 1)?.surahName.orEmpty(),
-                pageNumber = currentPage,
-                auto = autoScroll,
-                showSpeed = true,
-            )
-        }
+                }
+            },
+            update = { strip ->
+                strip.configure(
+                    pageCount = pages.size,
+                    pageWidthPx = pageWidthPx,
+                    pageHeightPx = pageHeightPx,
+                    startPage = null,
+                    startOffsetPx = 0,
+                ) { view, index ->
+                    bindPage(view, pages[index], context, pal, surahs, surahTitleNumbers)
+                }
+            },
+        )
+        // هوامش الصفحة فوق الرسم: الاسم و الرقم ف اليمين، و سرعة الدوزان ف اليسار.
+        ReaderMargins(
+            surahName = pageMeta.getOrNull(currentPage - 1)?.surahName.orEmpty(),
+            pageNumber = currentPage,
+            auto = autoScroll,
+            showSpeed = true,
+        )
     }
 }
 
@@ -171,6 +171,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     var onPageChanged: ((Int) -> Unit)? = null
     var onOffsetSaved: ((Int) -> Unit)? = null
     var onTap: (() -> Unit)? = null
+    var onUserMove: (() -> Unit)? = null
     private var savedOffset = -1
 
     private val scroller = OverScroller(context)
@@ -178,11 +179,13 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+            onUserMove?.invoke()
             setOffset(offsetY + dy)
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+            onUserMove?.invoke()
             // إشارة السرعة معكوسة: VelocityTracker كيعطي سرعة موجبة ملي الإصبع كيمشي لتحت،
             // و حنا كنزيدو ف التمرير ملي كيمشي لفوق. بلا القلب، السحبة لتحت كترجع للور.
             // بلا سقف على السرعة: نفس احتكاك OverScroller ديال أندرويد.
