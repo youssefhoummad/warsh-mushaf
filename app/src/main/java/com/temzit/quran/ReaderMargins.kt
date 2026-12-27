@@ -158,7 +158,8 @@ internal fun ReaderMargins(
             verticalArrangement = Arrangement.Center,
         ) {
             // الاسم بنفس خط الزخرفة: nameFontText كيعطي المفتاح اللي كيشعل الرسمة المزخرفة.
-            VerticalText(MushafPageView.nameFontText(surahName), pal.ink, 13.sp, nameFont,
+            // الاسم بوحدو كيكبر (طلب المستعمل): 17sp. الرقم كيبقى 14sp.
+            VerticalText(MushafPageView.nameFontText(surahName), pal.ink, 17.sp, nameFont,
                 Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
                     .androidxSemantics("السورة"))
             Spacer(Modifier.height(26.dp))
