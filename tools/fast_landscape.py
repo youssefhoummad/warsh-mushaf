@@ -58,16 +58,29 @@ def band_ink(path, lo=0.15, hi=0.85, xlo=0.10, xhi=0.90):
     return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
 
 
+def is_portrait():
+    """الدوران من الصورة نفسها (1080x2340 = عمودي)، ماشي من نص dumpsys اللي كيتبدل بين النسخ."""
+    import struct
+    path = D.shot("_rot")
+    with open(path, "rb") as f:
+        head = f.read(33)
+    w, h = struct.unpack(">II", head[16:24])
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    return h > w
+
+
 def rotate(to_landscape):
-    """يدور الشاشة و يتأكد بلي الدوران وقع فعلا (SurfaceOrientation)، ماشي غير يكتب الإعداد."""
+    """يدور الشاشة و يتأكد بلي الدوران وقع فعلا، بالصورة."""
     D.shell("settings put system accelerometer_rotation 0")
     D.shell("settings put system user_rotation %d" % (1 if to_landscape else 0))
-    want = ("1", "3") if to_landscape else ("0", "2")
-    for _ in range(12):
-        time.sleep(1.5)
-        out = D.shell("dumpsys input | grep -m1 SurfaceOrientation")
-        if any(("SurfaceOrientation: %s" % w) in out for w in want):
-            time.sleep(1.0)
+    for _ in range(14):
+        time.sleep(1.2)
+        D.dismiss_anr()
+        if is_portrait() != to_landscape:
+            time.sleep(0.8)
             return True
     return False
 
@@ -156,7 +169,16 @@ def main():
         D.adb("push", zip_path, "/data/local/tmp/good.zip", timeout=600)
         D.shell("run-as %s sh -c 'mkdir -p files; cat /data/local/tmp/good.zip > files/pack.zip'" % D.PKG, timeout=600)
         D.shell("am start -n %s/.ComposeMushafActivity --es pack /data/user/0/%s/files/pack.zip" % (D.PKG, D.PKG))
-        if D.find(["الحزب"], 240) is None:
+        # الحزمة كتاخد شي دقيقة، و اللانشر كيدير ANR فوق التطبيق ف هاد الوقت: كنحيّدوه
+        # و كنعاودو نشوفو، بدل ما نبقاو نستنّاو 4 دقايق على شاشة محجوبة.
+        installed = False
+        for _ in range(30):
+            D.dismiss_anr()
+            D.clear_dialogs()
+            if D.find(["الحزب"], 6) is not None:
+                installed = True
+                break
+        if not installed:
             txt = [n["text"] for n in D.nodes(D.dump()) if n["text"]][:12]
             note("the pack did not install from the zip; the screen says: %s" % (" | ".join(txt) or "nothing"))
     elif os.path.isdir(D.PACK_UNZ):
