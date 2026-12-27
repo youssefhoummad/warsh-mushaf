@@ -13,6 +13,10 @@ on:
         description: 'Run the extra page/hizb/dark/mid-drag check (1 by default, 0 to skip)'
         required: false
         default: '1'
+      fast:
+        description: 'landscape = only the landscape reader check (minutes instead of an hour)'
+        required: false
+        default: ''
   push:
     branches: [main]
   pull_request:
@@ -78,6 +82,7 @@ jobs:
         env:
           ADB_KB_APK: ${{ github.workspace }}/ADBKeyboard.apk
           REGRESS: ${{ github.event.inputs.regress }}
+          FAST: ${{ github.event.inputs.fast }}
         with:
           api-level: 34
           arch: x86_64

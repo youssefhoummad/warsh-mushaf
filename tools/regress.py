@@ -646,39 +646,47 @@ def main():
         GATE_FAIL.append("landscape:no-speed-control")
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
-    # أقصى سرعة: تلات ضغطات على «أسرع» (1 ← 5)
-    for _ in range(3):
+    # حجم الزروا: من uiautomator بالبكسل، ماشي بالعين.
+    for label in ("أسرع", "أبطأ"):
+        n = D.find([label], 5)
+        if n is None:
+            continue
+        wpx, hpx = n["x2"] - n["x1"], n["y2"] - n["y1"]
+        note("landscape: %s button %dx%d px" % (label, wpx, hpx))
+        if wpx < 70 or hpx < 100:
+            GATE_FAIL.append("landscape:small-" + label)
+    # أقصى سرعة: 15 ضغطة على «أسرع» (5 ← 20)
+    for _ in range(15):
         b = D.find(["أسرع"], 5)
         if b is not None:
             D.tap_node(b)
-            time.sleep(0.4)
+            time.sleep(0.35)
     D.shell("logcat -c")
     time.sleep(1.2)
-    D.shot("l06-landscape-speed5-a")
     o1 = auto_offsets()
-    time.sleep(7.0)
-    D.shot("l07-landscape-speed5-b")
+    time.sleep(3.0)
+    D.shot("l06-landscape-speed20-a")
     o2 = auto_offsets()
-    note("landscape: speed 5 offsets %s -> %s" % (o1[-3:], o2[-3:]))
+    note("landscape: level 20 offsets %s -> %s" % (o1[-2:], o2[-2:]))
     if not o1 or not o2 or max(o2) <= max(o1):
         GATE_FAIL.append("landscape:auto-scroll-did-not-move")
-    # أبطأ سرعة: جوج ضغطات على «أبطأ» (5 ← 1)، نفس المدة، مسافة أقل
-    for _ in range(2):
+    # درجة متوسطة: 10 ضغطات على «أبطأ» (20 ← 10)
+    for _ in range(10):
         b = D.find(["أبطأ"], 5)
         if b is not None:
             D.tap_node(b)
-            time.sleep(0.4)
+            time.sleep(0.35)
     D.shell("logcat -c")
     time.sleep(1.2)
     o3 = auto_offsets()
-    time.sleep(7.0)
-    D.shot("l08-landscape-speed1")
+    time.sleep(3.0)
+    D.shot("l08-landscape-speed10")
     o4 = auto_offsets()
-    fast = (max(o2) - max(o1)) if (o1 and o2) else 0
-    slow = (max(o4) - max(o3)) if (o3 and o4) else 0
-    note("landscape: 7s of travel, speed 5 = %d px, speed 1 = %d px" % (fast, slow))
-    if fast <= slow:
-        GATE_FAIL.append("landscape:speed-levels-not-distinct")
+    top = (max(o2) - max(o1)) if (o1 and o2) else 0
+    mid = (max(o4) - max(o3)) if (o3 and o4) else 0
+    note("landscape: 3s of travel, level 20 = %d px, level 10 = %d px" % (top, mid))
+    if top <= mid * 2:
+        GATE_FAIL.append("landscape:top-speed-not-much-faster")
     # لمسة على الصفحة كتوقف الدوزان: الموضع ما كيتحركش من بعد
     D.shell("input tap %d %d" % (cw // 2, ch // 2))
     time.sleep(1.0)

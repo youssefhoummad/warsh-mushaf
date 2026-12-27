@@ -31,6 +31,15 @@ if [ -f good.zip ]; then
   ls pack_unz | head
 fi
 
+# FAST=landscape: غير الأفقي، ف دقايق. بلا walk و بلا regress كامل.
+if [ "${FAST:-}" = "landscape" ]; then
+  python3 tools/fast_landscape.py "$APK" 2>&1 | tee shots/fast.log
+  STATUS=${PIPESTATUS[0]}
+  adb logcat -d -s AUTOSCROLL:D > shots/autoscroll.txt 2>/dev/null || true
+  adb logcat -d -t 300 > shots/logcat.txt 2>/dev/null || true
+  exit "$STATUS"
+fi
+
 python3 tools/drive.py "$APK" 2>&1 | tee shots/drive.log
 STATUS=${PIPESTATUS[0]}
 # Extra check: do the page and hizb windows really move the reader, dark status bar, mid-drag page, close button.

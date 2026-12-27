@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,24 +51,32 @@ import com.temzit.quran.oldui.LocalPalette
 internal const val PAGE_MARGIN_FRACTION = 0.05f
 
 /**
+ * عمود السرعة أوسع من هامش الاسم: الزر خاصو يبان و يتلمس. البلاصة الخاوية ف كل جهة =
+ * 5% ديال الشاشة (برا الصفحة) + 5% ديال عرض الصفحة (الهامش الداخلي)، يعني شي 9.5%،
+ * فـ9% كتبقى كاملة داخل الهامش و ما كتغطيش حتى حرف.
+ */
+internal const val SPEED_COLUMN_FRACTION = 0.09f
+
+/** أقصى درجة ف الدوزان: 20. */
+internal const val MAX_STEP = 20
+
+/**
  * حالة الدوزان الأوتوماتيكي: واقف، و خمسة درجات للسرعة.
  * كل درجة = قداش كتوقف الصفحة قبل ما تدوز للّي من بعدها.
  */
 internal class AutoScrollState {
     var active by mutableStateOf(false)
-    var step by mutableIntStateOf(2)
+    // كتبدا من 5: قريبة من قراية عادية، و من تما 15 درجة فوق و 4 تحت.
+    var step by mutableIntStateOf(5)
 
-    /** سرعة الدوزان ف الأفقي: بكسل ف الثانية لكل درجة. */
-    fun pxPerSecond(): Float = when (step) {
-        1 -> 14f
-        2 -> 24f
-        3 -> 38f
-        4 -> 58f
-        else -> 85f
-    }
+    /**
+     * سرعة الدوزان ف الأفقي: بكسل ف الثانية. كل درجة كتزيد 40 بكسل/ثانية:
+     * 1 = 14 (بطيئة بزاف)، 5 = 174، 10 = 374، 20 = 774 (شي تلاتة سطور ف الثانية).
+     */
+    fun pxPerSecond(): Float = 14f + (step - 1) * 40f
 
     /** أي ضغطة على زر سرعة كتشغّل الدوزان (إلا كان واقف) و كتبدل الدرجة. */
-    fun faster() { active = true; if (step < 5) step++ }
+    fun faster() { active = true; if (step < MAX_STEP) step++ }
     fun slower() { active = true; if (step > 1) step-- }
     fun toggle() { active = !active }
     fun stop() { active = false }
@@ -146,35 +154,38 @@ internal fun ReaderMargins(
         // الهامش الأيسر: سرعة الدوزان — ف الأفقي وحده. ف العمودي الصفحة كتعمر الشاشة و
         // ما كاينش دوزان، فالهامش كيبقى خاوي.
         if (showSpeed) Column(
-            Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterEnd),
+            Modifier.fillMaxHeight().fillMaxWidth(SPEED_COLUMN_FRACTION).align(Alignment.CenterEnd),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MarginButton("+", pal.accent, auto.step < 5, "أسرع") { auto.faster() }
+            MarginButton("+", pal.accent, auto.step < MAX_STEP, "أسرع") { auto.faster() }
             Text(
                 "${auto.step}",
                 color = if (auto.active) pal.accent else pal.muted,
-                fontSize = 10.sp, fontFamily = AppType.ui, maxLines = 1,
-                modifier = Modifier.height(16.dp),
+                fontSize = 14.sp, fontFamily = AppType.ui, maxLines = 1,
+                modifier = Modifier.height(22.dp),
             )
             MarginButton("−", pal.accent, auto.step > 1, "أبطأ") { auto.slower() }
         }
     }
 }
 
-/** زر صغير ف الهامش: دايرة 18dp، مساحة اللمس هي عرض الهامش كامل. */
+/**
+ * زر ف الهامش: مستطيل مدوّر كيعمر عرض العمود (9% = شي 32dp) و 38dp فالطول، و العلامة 20sp.
+ * مساحة اللمس هي الزر كامل، ماشي الدايرة الصغيرة اللي كانت قبل (18dp).
+ */
 @Composable
 private fun MarginButton(label: String, color: Color, enabled: Boolean, description: String, onClick: () -> Unit) {
     val pal = LocalPalette.current
     Box(
-        Modifier.size(18.dp).clip(CircleShape)
-            .background(if (enabled) pal.surface else Color.Transparent)
+        Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (enabled) pal.surface else pal.surface.copy(alpha = 0.4f))
             .clickable(enabled = enabled) { onClick() }
             .androidxSemantics(description),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (enabled) color else pal.muted.copy(alpha = 0.5f),
-            fontSize = 12.sp, fontFamily = AppType.ui, maxLines = 1)
+            fontSize = 20.sp, fontFamily = AppType.ui, maxLines = 1)
     }
 }
 
