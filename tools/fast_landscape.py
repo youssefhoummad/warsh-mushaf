@@ -194,14 +194,21 @@ def main():
         prefs(['    <int name="last_page" value="%d" />\n' % number,
                '    <string name="theme_mode">%s</string>\n' % theme])
         D.launch()
-        ok = D.find(["الحزب"], 120) is not None
+        # «السورة» كاينة ف الجوج: ف العمودي ف الشريط السفلي، و ف الأفقي ف الهامش.
+        # (كان كيتسنّى «الحزب»، اللي ما كايناش ف الأفقي، فكان كيقول القارئ ما حلش.)
+        ok = D.find(["السورة"], 120) is not None
         settle()
         return ok
 
     def shown_surah():
+        # الاسم كيتقرا من الهامش الأيسر (x صغير) و ف وسط الشاشة رأسيا؛ النص ديال العقدة
+        # اللي عندها الوصف كيبقى خاوي حيت الاسم مرسوم داخل Layout، فكنقراو اللي كاين.
+        sw, sh = D.screen()
+        w, h = max(sw, sh), min(sw, sh)
         for n in D.nodes(D.dump()):
-            if n["desc"] == "السورة":
-                return n["text"]
+            t = n["text"]
+            if t and not t.isdigit() and n["x"] < w * 0.12 and h * 0.2 < n["y"] < h * 0.8:
+                return t
         return None
 
     # 0. اسم السورة ف الأفقي كيتبع السورة اللي كتبان فوق الشاشة، ماشي السورة اللي كتبدا فيها
