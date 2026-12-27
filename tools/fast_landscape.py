@@ -82,6 +82,18 @@ def tap_many(label, times, pause=0.35):
     return hit
 
 
+def level_now():
+    """الدرجة من اللوغ اللي كيكتبو المحرك (step=): هي الحقيقة، ماشي رقم ف الشاشة."""
+    st = None
+    for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines():
+        if "step=" in ln:
+            try:
+                st = int(ln.split("step=", 1)[1].split()[0])
+            except Exception:
+                pass
+    return st
+
+
 def travel(tag, seconds=3.0):
     """مسافة الزحف ف مدة معروفة، من المواضع اللي كيكتبها التطبيق."""
     settle(1)
@@ -101,13 +113,20 @@ def main():
         os.remove(NOTES)
 
     D.adb("install", "-r", apk, timeout=300)
-    # الحزمة: نسخة مباشرة ف مجلد التطبيق، بلا منتقي الملفات (نفس مسار s_pack_direct).
-    if os.path.isdir(D.PACK_UNZ):
+    # الحزمة: الزيب كيتدفع كملف واحد و التطبيق كيحلها بيدو (--es pack، مسار الـdebug).
+    # دفع الشجرة المحلولة (آلاف الملفات) كان كياخد نص ساعة ف الـemulator.
+    zip_path = os.environ.get("PACK_ZIP", "good.zip")
+    if os.path.isfile(zip_path):
+        D.adb("push", zip_path, "/sdcard/Download/good.zip", timeout=600)
+        D.shell("am start -n %s/.ComposeMushafActivity --es pack /sdcard/Download/good.zip" % D.PKG)
+        if D.find(["الحزب"], 300) is None:
+            note("the pack did not install from the zip")
+    elif os.path.isdir(D.PACK_UNZ):
         D.adb("push", D.PACK_UNZ, "/data/local/tmp/pack", timeout=900)
         D.shell("run-as %s mkdir -p files/mushaf_pack" % D.PKG)
         D.shell("run-as %s sh -c 'cp -r /data/local/tmp/pack/. files/mushaf_pack/'" % D.PKG, timeout=600)
     else:
-        note("no unpacked pack at %s: the app would open on the installer" % D.PACK_UNZ)
+        note("no pack: neither %s nor %s" % (zip_path, D.PACK_UNZ))
 
     prefs(['    <int name="last_page" value="305" />\n',
            '    <string name="theme_mode">light</string>\n'])
@@ -150,18 +169,17 @@ def main():
         if wpx < 70 or hpx < 100:
             FAIL.append("landscape:small-%s" % label)
 
-    # الدرجة 5 (البداية): مسافة 3 ثواني
+    # باش نقيسو الدرجة 5 و المحرك خدام: ضغطة «أسرع» (5←6) و ضغطة «أبطأ» (6←5).
+    tap_many("أسرع", 1)
+    tap_many("أبطأ", 1)
+    note("landscape: level before the first measurement: %s" % level_now())
     m5, last5 = travel("l06-landscape-step5", 3.0)
     note("landscape: 3s at the starting level moved %d px (last offset %s)" % (m5, last5))
 
     # لأقصى درجة: 15 ضغطة على «أسرع» (5 ← 20)
     taps = tap_many("أسرع", 15)
     time.sleep(0.5)
-    # الرقم اللي كيبان ف العمود الأيسر (RTL: CenterEnd = اليسار) هو الدرجة.
-    level = None
-    digits = [n for n in D.nodes(D.dump()) if n["text"].isdigit() and 1 <= int(n["text"]) <= 20]
-    if digits:
-        level = int(min(digits, key=lambda n: n["x"])["text"])
+    level = level_now()
     note("landscape: %d taps on أسرع, level now %s" % (taps, level))
     if level is not None and level < 20:
         FAIL.append("landscape:level-did-not-reach-20")
@@ -173,6 +191,7 @@ def main():
     # لدرجة متوسطة: 10 ضغطات على «أبطأ» (20 ← 10)
     taps = tap_many("أبطأ", 10)
     time.sleep(0.5)
+    note("landscape: level after the slower taps: %s" % level_now())
     m10, last10 = travel("l08-landscape-step10", 3.0)
     note("landscape: after %d taps on أبطأ, 3s moved %d px (last offset %s)" % (taps, m10, last10))
     if not (m5 < m10 < m20):

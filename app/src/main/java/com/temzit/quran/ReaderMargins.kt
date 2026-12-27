@@ -1,6 +1,7 @@
 package com.temzit.quran
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -32,6 +33,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -158,14 +160,14 @@ internal fun ReaderMargins(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MarginButton("+", pal.accent, auto.step < MAX_STEP, "أسرع") { auto.faster() }
+            MarginButton("+", auto.step < MAX_STEP, "أسرع") { auto.faster() }
             Text(
                 "${auto.step}",
-                color = if (auto.active) pal.accent else pal.muted,
-                fontSize = 14.sp, fontFamily = AppType.ui, maxLines = 1,
-                modifier = Modifier.height(22.dp),
+                color = if (auto.active) pal.gold else pal.muted,
+                fontSize = 16.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium,
+                maxLines = 1, modifier = Modifier.height(26.dp),
             )
-            MarginButton("−", pal.accent, auto.step > 1, "أبطأ") { auto.slower() }
+            MarginButton("−", auto.step > 1, "أبطأ") { auto.slower() }
         }
     }
 }
@@ -175,17 +177,19 @@ internal fun ReaderMargins(
  * مساحة اللمس هي الزر كامل، ماشي الدايرة الصغيرة اللي كانت قبل (18dp).
  */
 @Composable
-private fun MarginButton(label: String, color: Color, enabled: Boolean, description: String, onClick: () -> Unit) {
+private fun MarginButton(label: String, enabled: Boolean, description: String, onClick: () -> Unit) {
     val pal = LocalPalette.current
     Box(
-        Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (enabled) pal.surface else pal.surface.copy(alpha = 0.4f))
+        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (enabled) pal.surfaceHigh else pal.surfaceHigh.copy(alpha = 0.5f))
+            // حد رقيق بالذهبي: بلا حد الزر كيذوب ف لون الورقة و كيبان غير الرمز الصغير.
+            .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) { onClick() }
             .androidxSemantics(description),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (enabled) color else pal.muted.copy(alpha = 0.5f),
-            fontSize = 20.sp, fontFamily = AppType.ui, maxLines = 1)
+        Text(label, color = if (enabled) pal.accent else pal.muted.copy(alpha = 0.5f),
+            fontSize = 24.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
