@@ -200,22 +200,24 @@ def main():
     r5 = rate("l06-landscape-step5")
     note("landscape: level 5 measured %s px/s" % r5)
 
-    # لأقصى درجة: 15 ضغطة على «أسرع» (5 ← 20)
-    taps = tap_many("أسرع", 15)
+    # لدرجة 10 قبل 20: القياس ف وسط المصحف. (القياس من بعد 20 كان كيوصل لآخر المصحف،
+    # فالدوزان كيوقف بيدو و ما كيبقاش شي سطر فاللوغ — و هادشي ماشي عيب ف التطبيق.)
+    taps = tap_many("أسرع", 5)
+    time.sleep(0.5)
+    note("landscape: %d taps on أسرع, level now %s" % (taps, level_now()))
+    r10 = rate("l08-landscape-step10")
+    note("landscape: level 10 measured %s px/s" % r10)
+
+    # لأقصى درجة: 10 ضغطات زيادة (10 ← 20)
+    taps = tap_many("أسرع", 10)
     time.sleep(0.5)
     level = level_now()
-    note("landscape: %d taps on أسرع, level now %s" % (taps, level))
+    note("landscape: %d more taps on أسرع, level now %s" % (taps, level))
     if level is not None and level < 20:
         FAIL.append("landscape:level-did-not-reach-20")
     r20 = rate("l07-landscape-step20")
     note("landscape: level 20 measured %s px/s" % r20)
 
-    # لدرجة متوسطة: 10 ضغطات على «أبطأ» (20 ← 10)
-    taps = tap_many("أبطأ", 10)
-    time.sleep(0.5)
-    note("landscape: level after the slower taps: %s" % level_now())
-    r10 = rate("l08-landscape-step10")
-    note("landscape: level 10 measured %s px/s" % r10)
     # 174 / 374 / 774 px/s هي النظرية؛ التطبيق كيقيس وقت الإطار، فالتسامح 20%.
     for name, got, want in (("5", r5, 174), ("10", r10, 374), ("20", r20, 774)):
         if got is None:
