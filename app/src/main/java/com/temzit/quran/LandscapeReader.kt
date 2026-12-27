@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.temzit.quran.oldui.Palette
@@ -102,6 +103,10 @@ internal fun LandscapeReader(
             }
         }
     }
+    // خط أسماء السور، نفس اللي كيرسم بيه الزخرفة ف الصفحة (كيتحمّل ف بداية التطبيق).
+    val nameFamily = remember {
+        SurahNameFont.get()?.let { tf -> runCatching { FontFamily(tf) }.getOrNull() }
+    }
     var topPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
     var topRow by remember { mutableIntStateOf(0) }
     // آخر سورة بدات ف سطر فوق اللي كاينة فوق الشاشة؛ إلا ما كانتش، السورة اللي كتبدا فيها الصفحة.
@@ -118,8 +123,11 @@ internal fun LandscapeReader(
             androidx.compose.runtime.withFrameNanos { now ->
                 if (last != 0L) {
                     val dt = (now - last) / 1_000_000_000f
-                    val moved = stripRef?.scrollByPx(speed * dt) ?: true
-                    if (!moved) autoScroll.stop()
+                    // الإصبع فوق الشاشة: الزحف كيتوقف حتال ما يتسنّد، و من بعد كيكمل من نفس الموضع.
+                    if (!autoScroll.paused) {
+                        val moved = stripRef?.scrollByPx(speed * dt) ?: true
+                        if (!moved) autoScroll.stop()
+                    }
                 }
                 last = now
                 // تشخيص للـdebug: الفحص كيقرا الموضع من logcat و يتأكد بلي النص كيزحف فعلا.
@@ -141,10 +149,12 @@ internal fun LandscapeReader(
             factory = { ctx ->
                 LandscapeStripView(ctx).also { strip ->
                     stripRef = strip
-                    // لمسة على الصفحة كتوقف الدوزان.
-                    strip.onTap = { if (autoScroll.active) autoScroll.stop() else barsVisible = !barsVisible }
-                    // سحبة بالإصبع كتوقف الدوزان حتى هي: اللي كيسحب بيدو بغا يشد الصفحة.
-                    strip.onUserMove = { if (autoScroll.active) autoScroll.stop() }
+                    // لمسة على الصفحة ما كتوقفش الدوزان: هو بغا يتبقى كيدور و هو كيتبع القراية
+                    // بإصبعو. الإيقاف غير بزر «إيقاف».
+                    strip.onTap = { }
+                    // الإصبع كيوقّف الزحف مؤقتا حتال ما يتسنّد، باش السحب ما يتخانقش مع الزحف.
+                    strip.onUserMove = { if (autoScroll.active) autoScroll.paused = true }
+                    strip.onTouchEnd = { autoScroll.paused = false }
                     strip.onPageChanged = { p -> currentPage = p }
                     // الموضع فوق الشاشة (صفحة، سطر) باش اسم السورة يتبع اللي كيتقرا.
                     strip.onPosition = { p, row -> topPage = p; topRow = row }
@@ -178,6 +188,7 @@ internal fun LandscapeReader(
             pageNumber = currentPage,
             auto = autoScroll,
             showSpeed = true,
+            nameFont = nameFamily,
         )
     }
 }
@@ -208,6 +219,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     var onOffsetSaved: ((Int) -> Unit)? = null
     var onTap: (() -> Unit)? = null
     var onUserMove: (() -> Unit)? = null
+    var onTouchEnd: (() -> Unit)? = null
     private var savedOffset = -1
 
     private val scroller = OverScroller(context)
@@ -215,13 +227,11 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         override fun onDown(e: MotionEvent): Boolean = true
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-            onUserMove?.invoke()
             setOffset(offsetY + dy)
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-            onUserMove?.invoke()
             // إشارة السرعة معكوسة: VelocityTracker كيعطي سرعة موجبة ملي الإصبع كيمشي لتحت،
             // و حنا كنزيدو ف التمرير ملي كيمشي لفوق. بلا القلب، السحبة لتحت كترجع للور.
             // بلا سقف على السرعة: نفس احتكاك OverScroller ديال أندرويد.
@@ -375,7 +385,13 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) scroller.forceFinished(true)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            scroller.forceFinished(true)
+            onUserMove?.invoke()
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            onTouchEnd?.invoke()
+        }
         detector.onTouchEvent(event)
         return true
     }

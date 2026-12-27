@@ -287,18 +287,44 @@ def main():
     if r5 is not None and r10 is not None and r20 is not None and not (r5 < r10 < r20):
         FAIL.append("landscape:levels-not-ordered")
 
-    # لمسة على الصفحة كتوقف
+    # لمسة على الصفحة ما كتوقفش الدوزان (هو بغا يتبع القراية بإصبعو و هو كيدور)
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
     D.shell("input tap %d %d" % (cw // 2, ch // 2))
-    time.sleep(1.0)
-    D.shell("logcat -c")
-    time.sleep(4.0)
-    after = offsets()
-    D.shot("l09-landscape-stopped")
-    note("landscape: after the tap, offsets over 4s: %s" % (after[-3:] or "none"))
-    if after and max(after) != min(after):
-        FAIL.append("landscape:did-not-stop")
+    time.sleep(0.8)
+    r_tap = rate("l09-tap-does-not-stop")
+    note("landscape: after a tap on the page, %s px/s (it should still be moving)" % r_tap)
+    if r_tap is None or r_tap < 50:
+        FAIL.append("landscape:tap-stopped-it")
+
+    # زر «إيقاف» كيوقف
+    stop = D.find(["إيقاف"], 6)
+    if stop is None:
+        FAIL.append("landscape:no-stop-button")
+    else:
+        D.tap_node(stop)
+        time.sleep(1.0)
+        D.shell("logcat -c")
+        time.sleep(4.0)
+        after = offsets()
+        D.shot("l09-landscape-stopped")
+        note("landscape: after the stop button, offsets over 4s: %s" % (after[-3:] or "none"))
+        if after and max(after) != min(after):
+            FAIL.append("landscape:stop-button-did-not-stop")
+
+    # زر «تشغيل» كيرجع يشغل من نفس الموضع
+    play = D.find(["تشغيل"], 6)
+    if play is None:
+        FAIL.append("landscape:no-play-button")
+    else:
+        D.tap_node(play)
+        r_play = rate("l09b-play-again")
+        note("landscape: after the play button, %s px/s" % r_play)
+        if r_play is None or r_play < 50:
+            FAIL.append("landscape:play-button-did-not-start")
+        stop = D.find(["إيقاف"], 6)
+        if stop is not None:
+            D.tap_node(stop)
 
     # رجوع للعمودي: خاصو يبقى بحال ما كان
     if not rotate(False):

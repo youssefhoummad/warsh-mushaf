@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -69,6 +70,8 @@ internal const val MAX_STEP = 20
  */
 internal class AutoScrollState {
     var active by mutableStateOf(false)
+    // السحب بالإصبع كيوقّف الزحف مؤقتا (بلا ما يطفي الدوزان)، و من بعد ما يتسنّد كيرجع.
+    var paused by mutableStateOf(false)
     // كتبدا من 5: قريبة من قراية عادية، و من تما 15 درجة فوق و 4 تحت.
     var step by mutableIntStateOf(5)
 
@@ -82,6 +85,7 @@ internal class AutoScrollState {
     fun faster() { active = true; if (step < MAX_STEP) step++ }
     fun slower() { active = true; if (step > 1) step-- }
     fun toggle() { active = !active }
+    fun play() { active = true }
     fun stop() { active = false }
 }
 
@@ -90,11 +94,17 @@ internal fun rememberAutoScrollState(): AutoScrollState = remember { AutoScrollS
 
 /** نص عمودي (مدوّر 90°): اسم السورة كيتقرا من فوق لتحت ف الهامش الضيق. */
 @Composable
-internal fun VerticalText(text: String, color: Color, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+internal fun VerticalText(
+    text: String,
+    color: Color,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontFamily: FontFamily? = null,
+    modifier: Modifier = Modifier,
+) {
     Layout(
         content = {
             Text(text, color = color, fontSize = fontSize, maxLines = 1, softWrap = false,
-                fontFamily = AppType.ui, textAlign = TextAlign.Center)
+                fontFamily = fontFamily ?: AppType.ui, textAlign = TextAlign.Center)
         },
         modifier = modifier,
     ) { measurables, constraints ->
@@ -120,6 +130,8 @@ internal fun ReaderMargins(
     pageNumber: Int,
     auto: AutoScrollState,
     showSpeed: Boolean,
+    // خط أسماء السور (surah-name.ttf) إلا كان واجد: نفس خط الزخرفة فالورقة.
+    nameFont: FontFamily? = null,
     // ف الأفقي ما كاينش نظام النوافذ (النوافذ عمودية بوحدها)، فهادولي كيكونو null و الهامش
     // كيبقى عرض بوحدو بلا شي إيماءة ميتة.
     onOpenSurah: (() -> Unit)? = null,
@@ -135,25 +147,21 @@ internal fun ReaderMargins(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            VerticalText(surahName, pal.ink, 11.sp,
+            // الاسم بنفس خط الزخرفة: nameFontText كيعطي المفتاح اللي كيشعل الرسمة المزخرفة.
+            VerticalText(MushafPageView.nameFontText(surahName), pal.ink, 11.sp, nameFont,
                 Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
                     .androidxSemantics("السورة"))
             Spacer(Modifier.height(10.dp))
             // رقم الصفحة: ضغطة كتحل نافذة الصفحة، و ضغطة طويلة كتحل نافذة الحزب
             // (هو المدخل الوحيد اللي بقى للحزب من بعد ما تحيّد الشريط السفلي).
-            Text(
-                "$pageNumber",
-                color = pal.ink, fontSize = 12.sp, fontFamily = AppType.ui,
-                fontWeight = FontWeight.Medium, maxLines = 1,
-                modifier = Modifier
-                    .then(
-                        if (onOpenPage != null) Modifier.combinedClickable(
-                            onClick = onOpenPage,
-                            onLongClick = onOpenHizb ?: onOpenPage,
-                        ) else Modifier
-                    )
-                    .androidxSemantics("الصفحة"),
-            )
+            // الرقم كيتقرا من فوق لتحت، بنفس اتجاه الاسم (كان أفقيا و الاسم مدوّر).
+            VerticalText("$pageNumber", pal.ink, 12.sp, null,
+                Modifier.then(
+                    if (onOpenPage != null) Modifier.combinedClickable(
+                        onClick = onOpenPage,
+                        onLongClick = onOpenHizb ?: onOpenPage,
+                    ) else Modifier
+                ).androidxSemantics("الصفحة"))
         }
         // الهامش الأيسر: سرعة الدوزان — ف الأفقي وحده. ف العمودي الصفحة كتعمر الشاشة و
         // ما كاينش دوزان، فالهامش كيبقى خاوي.
@@ -173,6 +181,41 @@ internal fun ReaderMargins(
             )
             Spacer(Modifier.height(18.dp))
             MarginButton("−", auto.step > 1, "أبطأ") { auto.slower() }
+            // زرين صريحين: واحد كيشغّل الدوزان و واحد كيوقفو، بلا ما تعتمد على +/− و لا على
+            // لمسة ف الصفحة.
+            Spacer(Modifier.height(16.dp))
+            GlyphButton(play = true, enabled = !auto.active, "تشغيل") { auto.play() }
+            Spacer(Modifier.height(12.dp))
+            GlyphButton(play = false, enabled = auto.active, "إيقاف") { auto.stop() }
+        }
+    }
+}
+
+/** زر التشغيل (مثلث) و الإيقاف (مربع)، مرسومين بيدنا: ما كاينش خطر ديال رمز ناقص فالخط. */
+@Composable
+private fun GlyphButton(play: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
+    val pal = LocalPalette.current
+    Box(
+        Modifier.size(46.dp).clip(CircleShape)
+            .background(if (enabled) pal.surfaceHigh else pal.surfaceHigh.copy(alpha = 0.5f))
+            .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, CircleShape)
+            .clickable(enabled = enabled) { onClick() }
+            .androidxSemantics(description),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
+            val ink = if (enabled) pal.accent else pal.muted.copy(alpha = 0.5f)
+            if (play) {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width, size.height / 2f)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                drawPath(path, ink)
+            } else {
+                drawRect(ink, size = androidx.compose.ui.geometry.Size(size.width, size.height))
+            }
         }
     }
 }
