@@ -373,9 +373,9 @@ def main():
         D.tap_node(play)
         r_play = rate("l09b-play-again")
         note("landscape: after the play button, %s px/s" % r_play)
-    evts = [ln.split("AUTOSCROLL", 1)[1].strip() for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines()
-            if "evt=" in ln]
-    note("landscape: scroll events: %s" % (" | ".join(evts[-8:]) or "none"))
+        evts = [ln.split("AUTOSCROLL", 1)[1].strip()
+                for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines() if "evt=" in ln]
+        note("landscape: scroll events: %s" % (" | ".join(evts[-8:]) or "none"))
         if r_play is None or r_play < 50:
             FAIL.append("landscape:play-button-did-not-start")
         stop = D.find(["إيقاف"], 6)
