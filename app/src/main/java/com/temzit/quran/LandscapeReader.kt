@@ -97,7 +97,8 @@ internal fun LandscapeReader(
                 if (BuildConfig.DEBUG && now - logAt > 900_000_000L) {
                     logAt = now
                     android.util.Log.d("AUTOSCROLL", "off=" + (stripRef?.offsetPx() ?: -1) +
-                        " step=" + autoScroll.step + " speed=" + speed)
+                        " step=" + autoScroll.step + " speed=" + speed +
+                        " t=" + (now / 1_000_000L))
                 }
             }
         }

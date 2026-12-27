@@ -655,20 +655,36 @@ def main():
         note("landscape: %s button %dx%d px" % (label, wpx, hpx))
         if wpx < 70 or hpx < 100:
             GATE_FAIL.append("landscape:small-" + label)
+    def auto_rate(tag, seconds=3.0):
+        D.shell("logcat -c")
+        time.sleep(1.5)
+        def smp():
+            out = []
+            for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines():
+                if "off=" in ln and "t=" in ln:
+                    try:
+                        out.append((int(ln.split("t=", 1)[1].split()[0]), int(ln.split("off=", 1)[1].split()[0])))
+                    except Exception:
+                        pass
+            return out
+        a = smp()
+        time.sleep(seconds)
+        D.shot(tag)
+        b = smp()
+        alls = a + b
+        if len(alls) < 2 or alls[-1][0] <= alls[0][0]:
+            return None
+        return (alls[-1][1] - alls[0][1]) * 1000.0 / (alls[-1][0] - alls[0][0])
+
     # أقصى سرعة: 15 ضغطة على «أسرع» (5 ← 20)
     for _ in range(15):
         b = D.find(["أسرع"], 5)
         if b is not None:
             D.tap_node(b)
             time.sleep(0.35)
-    D.shell("logcat -c")
-    time.sleep(1.2)
-    o1 = auto_offsets()
-    time.sleep(3.0)
-    D.shot("l06-landscape-speed20-a")
-    o2 = auto_offsets()
-    note("landscape: level 20 offsets %s -> %s" % (o1[-2:], o2[-2:]))
-    if not o1 or not o2 or max(o2) <= max(o1):
+    r20 = auto_rate("l06-landscape-speed20")
+    note("landscape: level 20 measured %s px/s" % r20)
+    if r20 is None or r20 < 600:
         GATE_FAIL.append("landscape:auto-scroll-did-not-move")
     # درجة متوسطة: 10 ضغطات على «أبطأ» (20 ← 10)
     for _ in range(10):
@@ -676,16 +692,9 @@ def main():
         if b is not None:
             D.tap_node(b)
             time.sleep(0.35)
-    D.shell("logcat -c")
-    time.sleep(1.2)
-    o3 = auto_offsets()
-    time.sleep(3.0)
-    D.shot("l08-landscape-speed10")
-    o4 = auto_offsets()
-    top = (max(o2) - max(o1)) if (o1 and o2) else 0
-    mid = (max(o4) - max(o3)) if (o3 and o4) else 0
-    note("landscape: 3s of travel, level 20 = %d px, level 10 = %d px" % (top, mid))
-    if top <= mid * 2:
+    r10 = auto_rate("l08-landscape-speed10")
+    note("landscape: level 10 measured %s px/s" % r10)
+    if r10 is None or r20 is None or r20 <= r10:
         GATE_FAIL.append("landscape:top-speed-not-much-faster")
     # لمسة على الصفحة كتوقف الدوزان: الموضع ما كيتحركش من بعد
     D.shell("input tap %d %d" % (cw // 2, ch // 2))

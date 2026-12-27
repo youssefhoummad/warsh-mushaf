@@ -94,17 +94,37 @@ def level_now():
     return st
 
 
-def travel(tag, seconds=3.0):
-    """مسافة الزحف ف مدة معروفة، من المواضع اللي كيكتبها التطبيق."""
+def samples():
+    """(وقت, موضع) لكل سطر من التطبيق: القياس كيتحسب على وقت التطبيق، ماشي على عدد السطور."""
+    out = []
+    for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines():
+        if "off=" in ln and "t=" in ln:
+            try:
+                off = int(ln.split("off=", 1)[1].split()[0])
+                t = int(ln.split("t=", 1)[1].split()[0])
+                out.append((t, off))
+            except Exception:
+                pass
+    return out
+
+
+def rate(tag, seconds=3.0):
+    """السرعة المقيسة: بكسل ف الثانية بين أول و آخر سطر ف المدة."""
     settle(1)
     D.shell("logcat -c")
-    time.sleep(1.2)
-    a = offsets()
+    time.sleep(1.5)
+    a = samples()
     time.sleep(seconds)
     D.shot(tag)
-    b = offsets()
-    moved = (max(b) - max(a)) if (a and b) else 0
-    return moved, (b[-1] if b else None)
+    b = samples()
+    alls = a + b
+    if len(alls) < 2:
+        return None
+    t0, o0 = alls[0]
+    t1, o1 = alls[-1]
+    if t1 <= t0:
+        return None
+    return (o1 - o0) * 1000.0 / (t1 - t0)
 
 
 def main():
@@ -177,8 +197,8 @@ def main():
     tap_many("أسرع", 1)
     tap_many("أبطأ", 1)
     note("landscape: level before the first measurement: %s" % level_now())
-    m5, last5 = travel("l06-landscape-step5", 3.0)
-    note("landscape: 3s at the starting level moved %d px (last offset %s)" % (m5, last5))
+    r5 = rate("l06-landscape-step5")
+    note("landscape: level 5 measured %s px/s" % r5)
 
     # لأقصى درجة: 15 ضغطة على «أسرع» (5 ← 20)
     taps = tap_many("أسرع", 15)
@@ -187,18 +207,22 @@ def main():
     note("landscape: %d taps on أسرع, level now %s" % (taps, level))
     if level is not None and level < 20:
         FAIL.append("landscape:level-did-not-reach-20")
-    m20, last20 = travel("l07-landscape-step20", 3.0)
-    note("landscape: 3s at level 20 moved %d px (last offset %s)" % (m20, last20))
-    if m20 <= m5 * 2:
-        FAIL.append("landscape:top-speed-not-much-faster")
+    r20 = rate("l07-landscape-step20")
+    note("landscape: level 20 measured %s px/s" % r20)
 
     # لدرجة متوسطة: 10 ضغطات على «أبطأ» (20 ← 10)
     taps = tap_many("أبطأ", 10)
     time.sleep(0.5)
     note("landscape: level after the slower taps: %s" % level_now())
-    m10, last10 = travel("l08-landscape-step10", 3.0)
-    note("landscape: after %d taps on أبطأ, 3s moved %d px (last offset %s)" % (taps, m10, last10))
-    if not (m5 < m10 < m20):
+    r10 = rate("l08-landscape-step10")
+    note("landscape: level 10 measured %s px/s" % r10)
+    # 174 / 374 / 774 px/s هي النظرية؛ التطبيق كيقيس وقت الإطار، فالتسامح 20%.
+    for name, got, want in (("5", r5, 174), ("10", r10, 374), ("20", r20, 774)):
+        if got is None:
+            FAIL.append("landscape:no-measurement-level-" + name)
+        elif not (want * 0.8 <= got <= want * 1.2):
+            FAIL.append("landscape:level-%s-speed-off" % name)
+    if r5 is not None and r10 is not None and r20 is not None and not (r5 < r10 < r20):
         FAIL.append("landscape:levels-not-ordered")
 
     # لمسة على الصفحة كتوقف
