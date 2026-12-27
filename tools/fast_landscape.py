@@ -58,6 +58,20 @@ def band_ink(path, lo=0.15, hi=0.85, xlo=0.10, xhi=0.90):
     return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
 
 
+def rotate(to_landscape):
+    """يدور الشاشة و يتأكد بلي الدوران وقع فعلا (SurfaceOrientation)، ماشي غير يكتب الإعداد."""
+    D.shell("settings put system accelerometer_rotation 0")
+    D.shell("settings put system user_rotation %d" % (1 if to_landscape else 0))
+    want = ("1", "3") if to_landscape else ("0", "2")
+    for _ in range(12):
+        time.sleep(1.5)
+        out = D.shell("dumpsys input | grep -m1 SurfaceOrientation")
+        if any(("SurfaceOrientation: %s" % w) in out for w in want):
+            time.sleep(1.0)
+            return True
+    return False
+
+
 def settle(rounds=3):
     """حيّد أي حوار ديال النظام (ANR ديال اللانشر، إذن الإشعارات) قبل ما نقراو الشاشة.
 
@@ -170,10 +184,14 @@ def main():
 
     # 0. اسم السورة ف الأفقي كيتبع السورة اللي كتبان فوق الشاشة، ماشي السورة اللي كتبدا فيها
     # الصفحة. صفحة 604 فيها الإخلاص و الفلق و الناس.
-    D.shell("settings put system accelerometer_rotation 0")
-    D.shell("settings put system user_rotation 1")
+    # الدوران كيتدار من بعد ما يحل التطبيق: قبل، كان كيضيع ف التشغيل (fullUser كياخد
+    # الدوران ديال الشاشة فاش كيتخلق، و إلا كان الجهاز مازال ما دارش، كيحل عمودي).
     if not open_page(604):
         note("reader did not open on page 604")
+        return 1
+    if not rotate(True):
+        note("could not rotate to landscape")
+        FAIL.append("landscape:did-not-rotate")
         return 1
     time.sleep(2)
     D.shot("l10-surah-top")
@@ -199,6 +217,10 @@ def main():
     # 1. القارئ ف الأفقي: صفحة 305
     if not open_page(305):
         note("reader did not open on page 305")
+        return 1
+    if not rotate(True):
+        note("could not rotate to landscape for page 305")
+        FAIL.append("landscape:did-not-rotate")
         return 1
     time.sleep(2)
     D.shot("p0-portrait-305")
@@ -279,8 +301,10 @@ def main():
         FAIL.append("landscape:did-not-stop")
 
     # رجوع للعمودي: خاصو يبقى بحال ما كان
-    D.shell("settings put system user_rotation 0")
-    time.sleep(3)
+    if not rotate(False):
+        note("could not rotate back to portrait")
+        FAIL.append("portrait:did-not-rotate")
+    time.sleep(2)
     settle()
     D.shot("rd-1-portrait-unchanged")
     tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
