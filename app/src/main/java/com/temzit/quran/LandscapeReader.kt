@@ -250,6 +250,10 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     var onUserMove: (() -> Unit)? = null
     var onTouchEnd: (() -> Unit)? = null
     private var savedOffset = -1
+    // الحفظ ف التفضيلات كان كيوقع مع كل إطار ديال الدوزان (60 مرة ف الثانية): كتابة على
+    // الديسك ف كل إطار، و التطبيق كيتخنق. دابا كل 700 مللي ثانية، و فورا فاش كيتسنّد
+    // الإصبع ولا كيتبدل الصفحة.
+    private var lastSaveAt = 0L
 
     private val scroller = OverScroller(context)
     private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -385,6 +389,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         val c = centreIndex()
         if (c != current) {
             current = c
+            saveOffset(true)
             onPageChanged?.invoke(current + 1)
             ensureWindow()
             requestLayout()
@@ -392,11 +397,14 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     }
 
     /** الموضع داخل الصفحة، محفوظ باش الدوران يرجع لنفس السطر (الصفحة هي الأصل). */
-    private fun saveOffset() {
+    private fun saveOffset(force: Boolean = false) {
         if (pageHeight <= 0) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!force && now - lastSaveAt < 700) return
         val within = (offsetY - current * pageHeight).toInt().coerceIn(0, pageHeight - 1)
         if (within == savedOffset) return
         savedOffset = within
+        lastSaveAt = now
         onOffsetSaved?.invoke(within)
     }
 
@@ -422,6 +430,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
             onUserMove?.invoke()
         }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            saveOffset(true)
             onTouchEnd?.invoke()
         }
         detector.onTouchEvent(event)
