@@ -58,9 +58,21 @@ def band_ink(path, lo=0.15, hi=0.85, xlo=0.10, xhi=0.90):
     return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
 
 
+def settle(rounds=3):
+    """حيّد أي حوار ديال النظام (ANR ديال اللانشر، إذن الإشعارات) قبل ما نقراو الشاشة.
+
+    بلا هادشي الـdump كيرجع خاوي و النقرات كتمشي ف الحوار — صرات ف أول تشغيل سريع.
+    """
+    for _ in range(rounds):
+        D.dismiss_anr()
+        D.clear_dialogs()
+        time.sleep(0.6)
+
+
 def tap_many(label, times, pause=0.35):
     hit = 0
     for _ in range(times):
+        D.dismiss_anr()
         n = D.find([label], 5)
         if n is None:
             break
@@ -72,6 +84,7 @@ def tap_many(label, times, pause=0.35):
 
 def travel(tag, seconds=3.0):
     """مسافة الزحف ف مدة معروفة، من المواضع اللي كيكتبها التطبيق."""
+    settle(1)
     D.shell("logcat -c")
     time.sleep(1.2)
     a = offsets()
@@ -109,12 +122,14 @@ def main():
     D.shell("settings put system accelerometer_rotation 0")
     D.shell("settings put system user_rotation 1")
     time.sleep(4)
+    settle()
     D.shot("l01-landscape-305")
     ink = band_ink(os.path.join(D.SHOTS, "l01-landscape-305.png"))
     note("landscape: ink in the strip band: %d" % ink)
     if ink < 2000:
         FAIL.append("landscape:blank-strip")
 
+    settle(1)
     tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
     note("landscape: bottom bar tabs on screen: %s" % (tabs or "none"))
     if tabs:
@@ -179,6 +194,7 @@ def main():
     # رجوع للعمودي: خاصو يبقى بحال ما كان
     D.shell("settings put system user_rotation 0")
     time.sleep(3)
+    settle()
     D.shot("rd-1-portrait-unchanged")
     tabs = [n["text"] for n in D.nodes(D.dump()) if n["text"] in ("الحزب", "الصفحة", "السورة")]
     note("portrait: bottom bar tabs on screen: %s" % (tabs or "none"))
