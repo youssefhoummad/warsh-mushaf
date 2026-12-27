@@ -80,6 +80,35 @@ internal fun LandscapeReader(
     // الدوزان الأوتوماتيكي ف الأفقي: النص كيزحف سطر بسطر، بلا حدود الصفحة.
     val autoScroll = rememberAutoScrollState()
     var stripRef by remember { mutableStateOf<LandscapeStripView?>(null) }
+    // السورة اللي كتبان فوق الشاشة، ماشي غير السورة اللي كتبدا فيها الصفحة: الصفحة الأخيرة
+    // فيها تلات سور (الإخلاص، الفلق، الناس)، و الاسم خاصو يتبدل مع الدوزان.
+    // كل سورة كتاخد سطر زخرفة براسها (BANNER_OWN_ROW)، فكنحسبو رقم السطر ديال كل بداية.
+    val surahRows: Map<Int, List<Pair<Int, String>>> = remember(pages, surahs) {
+        pages.associate { pd ->
+            val entries = headerEntries(pd, surahs)
+            if (entries.isEmpty()) pd.number to emptyList<Pair<Int, String>>()
+            else {
+                val banners = entries.map { it.first }.toSet()
+                val rowOf = HashMap<Int, Int>()
+                var r = 0
+                for (i in pd.lines.indices) {
+                    if (MushafPageView.BANNER_OWN_ROW && i in banners) r++
+                    rowOf[i] = r
+                    r++
+                }
+                // سطر الزخرفة هو اللي قبل سطر البسملة (BANNER_OWN_ROW): الاسم كيتبدل ملي
+                // توصل الزخرفة لفوق الشاشة، ماشي من بعد سطر كامل.
+                pd.number to entries.map { (line, s) -> ((rowOf[line] ?: 1) - 1).coerceAtLeast(0) to s.name }
+            }
+        }
+    }
+    var topPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
+    var topRow by remember { mutableIntStateOf(0) }
+    // آخر سورة بدات ف سطر فوق اللي كاينة فوق الشاشة؛ إلا ما كانتش، السورة اللي كتبدا فيها الصفحة.
+    val shownName = remember(topPage, topRow, surahRows, pageMeta) {
+        surahRows[topPage].orEmpty().lastOrNull { it.first <= topRow }?.second
+            ?: pageMeta.getOrNull(topPage - 1)?.surahName.orEmpty()
+    }
     LaunchedEffect(autoScroll.active, autoScroll.step) {
         if (!autoScroll.active) return@LaunchedEffect
         val speed = autoScroll.pxPerSecond()
@@ -117,6 +146,8 @@ internal fun LandscapeReader(
                     // سحبة بالإصبع كتوقف الدوزان حتى هي: اللي كيسحب بيدو بغا يشد الصفحة.
                     strip.onUserMove = { if (autoScroll.active) autoScroll.stop() }
                     strip.onPageChanged = { p -> currentPage = p }
+                    // الموضع فوق الشاشة (صفحة، سطر) باش اسم السورة يتبع اللي كيتقرا.
+                    strip.onPosition = { p, row -> topPage = p; topRow = row }
                     strip.onOffsetSaved = { px -> onOffsetSaved(px) }
                     strip.configure(
                         pageCount = pages.size,
@@ -143,7 +174,7 @@ internal fun LandscapeReader(
         )
         // هوامش الصفحة فوق الرسم: الاسم و الرقم ف اليمين، و سرعة الدوزان ف اليسار.
         ReaderMargins(
-            surahName = pageMeta.getOrNull(currentPage - 1)?.surahName.orEmpty(),
+            surahName = shownName,
             pageNumber = currentPage,
             auto = autoScroll,
             showSpeed = true,
@@ -170,6 +201,10 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
     private var offsetY = 0f
 
     var onPageChanged: ((Int) -> Unit)? = null
+    /** (رقم الصفحة, رقم السطر فوق الشاشة): كيتنادى غير ملي كيتبدل واحد منهم. */
+    var onPosition: ((Int, Int) -> Unit)? = null
+    private var lastPosPage = -1
+    private var lastPosRow = -1
     var onOffsetSaved: ((Int) -> Unit)? = null
     var onTap: (() -> Unit)? = null
     var onUserMove: (() -> Unit)? = null
@@ -235,6 +270,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         }
         ensureWindow()
         scrollTo(0, offsetY.toInt())
+        reportPosition()
         requestLayout()
         invalidate()
     }
@@ -283,6 +319,19 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         return offsetY < max
     }
 
+    /** رقم السطر (0..14) اللي كاين فوق الشاشة، من الموضع ف الصفحة. الصفحة 15 سطر دايما. */
+    private fun reportPosition() {
+        if (pageHeight <= 0) return
+        val page = (offsetY / pageHeight).toInt().coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+        val within = offsetY - page * pageHeight
+        val row = (within / (pageHeight / 15f)).toInt().coerceIn(0, 14)
+        if (page != lastPosPage || row != lastPosRow) {
+            lastPosPage = page
+            lastPosRow = row
+            onPosition?.invoke(page + 1, row)
+        }
+    }
+
     private fun setOffset(px: Float) {
         val next = px.coerceIn(0f, maxOffset().toFloat())
         if (next == offsetY) return
@@ -290,6 +339,7 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         offsetY = next
         // scrollTo كيحرك الرسم بلا ما يعاود يقيس و لا يرتّب شي حاجة: التمرير ما كيلمسش الصفحات.
         scrollTo(0, offsetY.toInt())
+        reportPosition()
         val c = centreIndex()
         if (c != current) {
             current = c

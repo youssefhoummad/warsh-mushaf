@@ -152,19 +152,56 @@ def main():
     else:
         note("no pack: neither %s nor %s" % (zip_path, D.PACK_UNZ))
 
-    prefs(['    <int name="last_page" value="305" />\n',
-           '    <string name="theme_mode">light</string>\n'])
-    D.launch()
-    if D.find(["الحزب"], 120) is None:
-        note("reader did not open")
+    def open_page(number, theme="light"):
+        D.shell("am force-stop %s" % D.PKG)
+        time.sleep(1)
+        prefs(['    <int name="last_page" value="%d" />\n' % number,
+               '    <string name="theme_mode">%s</string>\n' % theme])
+        D.launch()
+        ok = D.find(["الحزب"], 120) is not None
+        settle()
+        return ok
+
+    def shown_surah():
+        for n in D.nodes(D.dump()):
+            if n["desc"] == "السورة":
+                return n["text"]
+        return None
+
+    # 0. اسم السورة ف الأفقي كيتبع السورة اللي كتبان فوق الشاشة، ماشي السورة اللي كتبدا فيها
+    # الصفحة. صفحة 604 فيها الإخلاص و الفلق و الناس.
+    D.shell("settings put system accelerometer_rotation 0")
+    D.shell("settings put system user_rotation 1")
+    if not open_page(604):
+        note("reader did not open on page 604")
+        return 1
+    time.sleep(2)
+    D.shot("l10-surah-top")
+    names = [shown_surah()]
+    sw, sh = D.screen()
+    cw, ch = max(sw, sh), min(sw, sh)
+    for _ in range(5):
+        D.shell("input swipe %d %d %d %d 400" % (cw // 2, int(ch * 0.82), cw // 2, int(ch * 0.18)))
+        time.sleep(1.0)
+        names.append(shown_surah())
+    D.shot("l11-surah-bottom")
+    note("landscape: surah name while scrolling page 604: %s" % names)
+    seen = []
+    for n in names:
+        if n and n not in seen:
+            seen.append(n)
+    note("landscape: distinct names seen: %s" % seen)
+    if len(seen) < 2:
+        FAIL.append("landscape:surah-name-did-not-follow")
+    if not names[-1] or "الناس" not in names[-1]:
+        FAIL.append("landscape:surah-name-did-not-end-on-an-nas")
+
+    # 1. القارئ ف الأفقي: صفحة 305
+    if not open_page(305):
+        note("reader did not open on page 305")
         return 1
     time.sleep(2)
     D.shot("p0-portrait-305")
-
-    # الدوران للأفقي
-    D.shell("settings put system accelerometer_rotation 0")
-    D.shell("settings put system user_rotation 1")
-    time.sleep(4)
     settle()
     D.shot("l01-landscape-305")
     ink = band_ink(os.path.join(D.SHOTS, "l01-landscape-305.png"))
@@ -190,8 +227,9 @@ def main():
             continue
         wpx, hpx = n["x2"] - n["x1"], n["y2"] - n["y1"]
         note("landscape: %s button %dx%d px" % (label, wpx, hpx))
-        if wpx < 70 or hpx < 100:
-            FAIL.append("landscape:small-%s" % label)
+        # دايرة 46dp ≈ 126px، و مربعة تقريبا. أصغر من 100px كترجع للزر الصغير القديم.
+        if not (100 <= wpx <= 170 and 100 <= hpx <= 170 and abs(wpx - hpx) <= 24):
+            FAIL.append("landscape:button-shape-%s" % label)
 
     # باش نقيسو الدرجة 5 و المحرك خدام: ضغطة «أسرع» (5←6) و ضغطة «أبطأ» (6←5).
     tap_many("أسرع", 1)

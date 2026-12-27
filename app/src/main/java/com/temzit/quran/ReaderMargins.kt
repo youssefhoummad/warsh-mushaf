@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -135,7 +135,7 @@ internal fun ReaderMargins(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            VerticalText(surahName, pal.muted, 9.sp,
+            VerticalText(surahName, pal.ink, 11.sp,
                 Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
                     .androidxSemantics("السورة"))
             Spacer(Modifier.height(10.dp))
@@ -143,7 +143,8 @@ internal fun ReaderMargins(
             // (هو المدخل الوحيد اللي بقى للحزب من بعد ما تحيّد الشريط السفلي).
             Text(
                 "$pageNumber",
-                color = pal.muted, fontSize = 9.sp, fontFamily = AppType.ui, maxLines = 1,
+                color = pal.ink, fontSize = 12.sp, fontFamily = AppType.ui,
+                fontWeight = FontWeight.Medium, maxLines = 1,
                 modifier = Modifier
                     .then(
                         if (onOpenPage != null) Modifier.combinedClickable(
@@ -162,35 +163,38 @@ internal fun ReaderMargins(
             verticalArrangement = Arrangement.Center,
         ) {
             MarginButton("+", auto.step < MAX_STEP, "أسرع") { auto.faster() }
+            // بلاصة خاوية بين الزر و الرقم: كانو لاصقين.
+            Spacer(Modifier.height(18.dp))
             Text(
                 "${auto.step}",
                 color = if (auto.active) pal.gold else pal.muted,
                 fontSize = 16.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium,
                 maxLines = 1, modifier = Modifier.height(26.dp),
             )
+            Spacer(Modifier.height(18.dp))
             MarginButton("−", auto.step > 1, "أبطأ") { auto.slower() }
         }
     }
 }
 
 /**
- * زر ف الهامش: مستطيل مدوّر كيعمر عرض العمود (9% = شي 32dp) و 38dp فالطول، و العلامة 20sp.
- * مساحة اللمس هي الزر كامل، ماشي الدايرة الصغيرة اللي كانت قبل (18dp).
+ * زر ف الهامش: دايرة 46dp، أضيق من المستطيل اللي كان قبل (كان كيعمر العمود كامل = 64dp)،
+ * و العلامة 22sp بحد ذهبي رقيق. مساحة اللمس هي الدايرة كاملة (46dp).
  */
 @Composable
 private fun MarginButton(label: String, enabled: Boolean, description: String, onClick: () -> Unit) {
     val pal = LocalPalette.current
     Box(
-        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.size(46.dp).clip(CircleShape)
             .background(if (enabled) pal.surfaceHigh else pal.surfaceHigh.copy(alpha = 0.5f))
             // حد رقيق بالذهبي: بلا حد الزر كيذوب ف لون الورقة و كيبان غير الرمز الصغير.
-            .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, RoundedCornerShape(14.dp))
+            .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, CircleShape)
             .clickable(enabled = enabled) { onClick() }
             .androidxSemantics(description),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (enabled) pal.accent else pal.muted.copy(alpha = 0.5f),
-            fontSize = 24.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium, maxLines = 1)
+            fontSize = 22.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 

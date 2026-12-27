@@ -754,7 +754,7 @@ private fun NeighbourHost(pagerState: PagerState, pages: List<PageData>, pal: Pa
 }
 
 /** بدايات السور ف الصفحة، بالترتيب: أسطر البسملة اللي كتوافق كل سورة كتبدا فيها. */
-private fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
+internal fun headerEntries(pd: PageData, surahs: List<SurahInfo>): List<Pair<Int, SurahInfo>> {
     val starts = surahs.filter { it.page == pd.number }
     if (starts.isEmpty()) return emptyList()
     val basmalas = pd.lines.indices.filter { pd.lines[it] == MushafPageView.BASMALA }
