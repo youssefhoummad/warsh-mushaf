@@ -110,6 +110,8 @@ internal fun LandscapeReader(
     var topPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
     var topRow by remember { mutableIntStateOf(0) }
     var atEnd by remember { mutableStateOf(false) }
+    // الهوامش كيبانو و كيتخباو بلمسة على الصفحة، و الدوزان كيكمل.
+    var controlsVisible by remember { mutableStateOf(true) }
     // آخر سورة بدات ف سطر فوق اللي كاينة فوق الشاشة؛ إلا ما كانتش، السورة اللي كتبدا فيها الصفحة.
     val shownName = remember(topPage, topRow, atEnd, surahRows, pageMeta) {
         // فوق الشاشة: آخر سورة بدات ف سطر فوق اللي كاينة. ف آخر المصحف (ما بقاتش بلاصة
@@ -153,9 +155,9 @@ internal fun LandscapeReader(
             factory = { ctx ->
                 LandscapeStripView(ctx).also { strip ->
                     stripRef = strip
-                    // لمسة على الصفحة ما كتوقفش الدوزان: هو بغا يتبقى كيدور و هو كيتبع القراية
-                    // بإصبعو. الإيقاف غير بزر «إيقاف».
-                    strip.onTap = { }
+                    // لمسة على الصفحة كتخبي/توري الهوامش، و الدوزان كيكمل. الإيقاف غير بزر
+                    // الدوزان و آخر المصحف.
+                    strip.onTap = { controlsVisible = !controlsVisible }
                     // الإصبع كيوقّف الزحف مؤقتا حتال ما يتسنّد، باش السحب ما يتخانقش مع الزحف.
                     strip.onUserMove = { if (autoScroll.active) autoScroll.paused = true }
                     strip.onTouchEnd = { autoScroll.paused = false }
@@ -192,6 +194,7 @@ internal fun LandscapeReader(
             pageNumber = currentPage,
             auto = autoScroll,
             showSpeed = true,
+            visible = controlsVisible,
             nameFont = nameFamily,
         )
     }

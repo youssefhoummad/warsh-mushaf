@@ -272,14 +272,15 @@ def main():
             FAIL.append("landscape:missing-%s" % need)
 
     # حجم الزروا: العرض و الطول بالبكسل (uiautomator)، ماشي بالعين.
-    for label in ("أسرع", "أبطأ"):
+    for label in ("أسرع", "أبطأ", "تشغيل"):
         n = D.find([label], 5)
         if n is None:
             continue
         wpx, hpx = n["x2"] - n["x1"], n["y2"] - n["y1"]
         note("landscape: %s button %dx%d px" % (label, wpx, hpx))
-        # دايرة 46dp ≈ 126px، و مربعة تقريبا. أصغر من 100px كترجع للزر الصغير القديم.
-        if not (100 <= wpx <= 170 and 100 <= hpx <= 170 and abs(wpx - hpx) <= 24):
+        # + و − ولاو 38dp ≈ 105px، و زر الدوزان 46dp ≈ 126px. الجوج دوائر.
+        lo = 90 if label in ("أسرع", "أبطأ") else 110
+        if not (lo <= wpx <= 150 and lo <= hpx <= 150 and abs(wpx - hpx) <= 24):
             FAIL.append("landscape:button-shape-%s" % label)
 
     # باش نقيسو الدرجة 5 و المحرك خدام: ضغطة «أسرع» (5←6) و ضغطة «أبطأ» (6←5).
@@ -316,13 +317,29 @@ def main():
     if r5 is not None and r10 is not None and r20 is not None and not (r5 < r10 < r20):
         FAIL.append("landscape:levels-not-ordered")
 
-    # لمسة على الصفحة ما كتوقفش الدوزان (هو بغا يتبع القراية بإصبعو و هو كيدور)
+    # لمسة على الصفحة: كتخبي الهوامش، الدوزان كيكمل، و لمسة أخرى كترجعهم.
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
+
+    def labels():
+        return sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
+
+    before = labels()
     D.shell("input tap %d %d" % (cw // 2, ch // 2))
-    time.sleep(0.8)
+    time.sleep(1.0)
+    hidden = labels()
     r_tap = rate("l09-tap-does-not-stop")
+    D.shell("input tap %d %d" % (cw // 2, ch // 2))
+    time.sleep(1.0)
+    shown = labels()
+    note("landscape: labels before %s / after a tap %s / after another tap %s" % (before, hidden, shown))
     note("landscape: after a tap on the page, %s px/s (it should still be moving)" % r_tap)
+    if "أسرع" not in before:
+        FAIL.append("landscape:controls-not-visible-at-start")
+    if "أسرع" in hidden:
+        FAIL.append("landscape:tap-did-not-hide-the-controls")
+    if "أسرع" not in shown:
+        FAIL.append("landscape:tap-did-not-bring-them-back")
     if r_tap is None or r_tap < 50:
         FAIL.append("landscape:tap-stopped-it")
 
@@ -342,7 +359,7 @@ def main():
             FAIL.append("landscape:stop-button-did-not-stop")
 
     # زر «تشغيل» كيرجع يشغل من نفس الموضع
-    play = D.find(["تشغيل"], 6)
+    play = D.find(["تشغيل"], 8)
     if play is None:
         FAIL.append("landscape:no-play-button")
     else:

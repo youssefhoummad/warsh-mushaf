@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.TransformOrigin
@@ -111,9 +114,11 @@ internal fun VerticalText(
         val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity))
         layout(p.height, p.width) {
             p.placeWithLayer(0, 0) {
-                rotationZ = 90f
+                // كان 90 (الراس كيتمايل ليمن). دابا -90: النص كيتقرا من فوق لتحت بالاتجاه
+                // الآخر، بحال اللي طلب.
+                rotationZ = -90f
                 transformOrigin = TransformOrigin(0f, 0f)
-                translationX = p.height.toFloat()
+                translationY = p.width.toFloat()
             }
         }
     }
@@ -130,6 +135,8 @@ internal fun ReaderMargins(
     pageNumber: Int,
     auto: AutoScrollState,
     showSpeed: Boolean,
+    // كلشي كيبان و كيتخبى بلمسة على الصفحة.
+    visible: Boolean = true,
     // خط أسماء السور (surah-name.ttf) إلا كان واجد: نفس خط الزخرفة فالورقة.
     nameFont: FontFamily? = null,
     // ف الأفقي ما كاينش نظام النوافذ (النوافذ عمودية بوحدها)، فهادولي كيكونو null و الهامش
@@ -140,7 +147,9 @@ internal fun ReaderMargins(
 ) {
     val pal = LocalPalette.current
     val margin = PAGE_MARGIN_FRACTION
-    Box(Modifier.fillMaxSize()) {
+    if (!visible) return
+    // كلشي ف الهامش بشفافية 60%: ما كيغلبش على نص المصحف.
+    Box(Modifier.fillMaxSize().alpha(0.6f)) {
         // الهامش الأيمن = جهة البداية ف RTL.
         Column(
             Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterStart),
@@ -148,14 +157,14 @@ internal fun ReaderMargins(
             verticalArrangement = Arrangement.Center,
         ) {
             // الاسم بنفس خط الزخرفة: nameFontText كيعطي المفتاح اللي كيشعل الرسمة المزخرفة.
-            VerticalText(MushafPageView.nameFontText(surahName), pal.ink, 11.sp, nameFont,
+            VerticalText(MushafPageView.nameFontText(surahName), pal.ink, 13.sp, nameFont,
                 Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
                     .androidxSemantics("السورة"))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(26.dp))
             // رقم الصفحة: ضغطة كتحل نافذة الصفحة، و ضغطة طويلة كتحل نافذة الحزب
             // (هو المدخل الوحيد اللي بقى للحزب من بعد ما تحيّد الشريط السفلي).
             // الرقم كيتقرا من فوق لتحت، بنفس اتجاه الاسم (كان أفقيا و الاسم مدوّر).
-            VerticalText("$pageNumber", pal.ink, 12.sp, null,
+            VerticalText("$pageNumber", pal.ink, 14.sp, null,
                 Modifier.then(
                     if (onOpenPage != null) Modifier.combinedClickable(
                         onClick = onOpenPage,
@@ -170,52 +179,12 @@ internal fun ReaderMargins(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MarginButton("+", auto.step < MAX_STEP, "أسرع") { auto.faster() }
-            // بلاصة خاوية بين الزر و الرقم: كانو لاصقين.
-            Spacer(Modifier.height(18.dp))
-            Text(
-                "${auto.step}",
-                color = if (auto.active) pal.gold else pal.muted,
-                fontSize = 16.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium,
-                maxLines = 1, modifier = Modifier.height(26.dp),
-            )
-            Spacer(Modifier.height(18.dp))
-            MarginButton("−", auto.step > 1, "أبطأ") { auto.slower() }
-            // زرين صريحين: واحد كيشغّل الدوزان و واحد كيوقفو، بلا ما تعتمد على +/− و لا على
-            // لمسة ف الصفحة.
-            Spacer(Modifier.height(16.dp))
-            GlyphButton(play = true, enabled = !auto.active, "تشغيل") { auto.play() }
-            Spacer(Modifier.height(12.dp))
-            GlyphButton(play = false, enabled = auto.active, "إيقاف") { auto.stop() }
-        }
-    }
-}
-
-/** زر التشغيل (مثلث) و الإيقاف (مربع)، مرسومين بيدنا: ما كاينش خطر ديال رمز ناقص فالخط. */
-@Composable
-private fun GlyphButton(play: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
-    val pal = LocalPalette.current
-    Box(
-        Modifier.size(46.dp).clip(CircleShape)
-            .background(if (enabled) pal.surfaceHigh else pal.surfaceHigh.copy(alpha = 0.5f))
-            .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, CircleShape)
-            .clickable(enabled = enabled) { onClick() }
-            .androidxSemantics(description),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.foundation.Canvas(Modifier.size(15.dp)) {
-            val ink = if (enabled) pal.accent else pal.muted.copy(alpha = 0.5f)
-            if (play) {
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, size.height / 2f)
-                    lineTo(0f, size.height)
-                    close()
-                }
-                drawPath(path, ink)
-            } else {
-                drawRect(ink, size = androidx.compose.ui.geometry.Size(size.width, size.height))
-            }
+            MarginButton("+", auto.step < MAX_STEP, "أسرع", size = 38.dp, glyph = 18.sp) { auto.faster() }
+            Spacer(Modifier.height(20.dp))
+            // وسط الهامش: زر الدوزان الواحد (تشغيل / إيقاف). رقم الدرجة تحيّد.
+            ToggleButton(auto)
+            Spacer(Modifier.height(20.dp))
+            MarginButton("−", auto.step > 1, "أبطأ", size = 38.dp, glyph = 18.sp) { auto.slower() }
         }
     }
 }
@@ -225,10 +194,17 @@ private fun GlyphButton(play: Boolean, enabled: Boolean, description: String, on
  * و العلامة 22sp بحد ذهبي رقيق. مساحة اللمس هي الدايرة كاملة (46dp).
  */
 @Composable
-private fun MarginButton(label: String, enabled: Boolean, description: String, onClick: () -> Unit) {
+private fun MarginButton(
+    label: String,
+    enabled: Boolean,
+    description: String,
+    size: androidx.compose.ui.unit.Dp = 46.dp,
+    glyph: androidx.compose.ui.unit.TextUnit = 22.sp,
+    onClick: () -> Unit,
+) {
     val pal = LocalPalette.current
     Box(
-        Modifier.size(46.dp).clip(CircleShape)
+        Modifier.size(size).clip(CircleShape)
             .background(if (enabled) pal.surfaceHigh else pal.surfaceHigh.copy(alpha = 0.5f))
             // حد رقيق بالذهبي: بلا حد الزر كيذوب ف لون الورقة و كيبان غير الرمز الصغير.
             .border(1.dp, if (enabled) pal.accent.copy(alpha = 0.45f) else pal.divider, CircleShape)
@@ -237,8 +213,45 @@ private fun MarginButton(label: String, enabled: Boolean, description: String, o
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (enabled) pal.accent else pal.muted.copy(alpha = 0.5f),
-            fontSize = 22.sp, fontFamily = AppType.ui, fontWeight = FontWeight.Medium, maxLines = 1)
+            fontSize = glyph, fontFamily = AppType.ui, fontWeight = FontWeight.Medium, maxLines = 1)
     }
+}
+
+/**
+ * زر الدوزان الواحد: ضغطة كتشغّل، و ضغطة أخرى كتوقف. الأيقونة كتتبدل مع الحالة.
+ * الرسم مؤقت (مثلث / مربع) حتال ما يوصل الرسم اللي غادي يعطينا: كيتبدل غير ف ToggleIcon.
+ */
+@Composable
+private fun ToggleButton(auto: AutoScrollState) {
+    val pal = LocalPalette.current
+    val running = auto.active
+    Box(
+        Modifier.size(46.dp).clip(CircleShape)
+            .background(pal.surfaceHigh)
+            .border(1.dp, pal.accent.copy(alpha = 0.45f), CircleShape)
+            .clickable { if (running) auto.stop() else auto.play() }
+            .androidxSemantics(if (running) "إيقاف" else "تشغيل"),
+        contentAlignment = Alignment.Center,
+    ) {
+        ToggleIcon(running)
+    }
+}
+
+/**
+ * رسم المستعمل: Tabler square-rounded-chevrons-down، نسختين كما عطاهم (24x24).
+ * واقف = المخطط، خدام = المعمّر. اللون ديال التطبيق كيتحط بالـtint، ماشي برسم جديد.
+ */
+@Composable
+private fun ToggleIcon(running: Boolean) {
+    val pal = LocalPalette.current
+    androidx.compose.foundation.Image(
+        painter = painterResource(
+            if (running) R.drawable.ic_autoscroll_running else R.drawable.ic_autoscroll_stopped
+        ),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(pal.accent),
+        modifier = Modifier.size(22.dp),
+    )
 }
 
 /** تسمية للفحص و لقارئ الشاشة: كل عنصر ف الهامش عندو سمية. */
