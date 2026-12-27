@@ -103,9 +103,18 @@ internal fun LandscapeReader(
             }
         }
     }
-    // خط أسماء السور، نفس اللي كيرسم بيه الزخرفة ف الصفحة (كيتحمّل ف بداية التطبيق).
+    // خط اسم السورة ف الهامش = نفس خط الزخرفة ف الصفحة (surah-name.ttf).
+    // كان كيتاخد غير من SurahNameFont.get() اللي كيتحمّل ف الخلفية: إلا ما كانش واجد ف
+    // أول تركيب، كان كيبقى الخط العادي ديال التطبيق طول الجلسة، و هادا علاش ما كانش
+    // كيبان بخط السور. دابا كيتحمّل من الـassets ف الحين إلا كان ناقص، و إلا ما لقيناهش
+    // كيتاخد خط المصحف ديال الصفحة، ماشي خط الواجهة.
     val nameFamily = remember {
-        SurahNameFont.get()?.let { tf -> runCatching { FontFamily(tf) }.getOrNull() }
+        val banner = SurahNameFont.get() ?: runCatching {
+            android.graphics.Typeface.createFromAsset(context.assets, MushafPageView.SURAH_NAME_FONT)
+        }.getOrNull()
+        val tf = banner ?: runCatching { MushafRepository.pageTypeface(context, startPage) }.getOrNull()
+        android.util.Log.d("MARGINNAME", "banner=" + (banner != null) + " page=" + startPage)
+        tf?.let { runCatching { FontFamily(it) }.getOrNull() }
     }
     var topPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
     var topRow by remember { mutableIntStateOf(0) }

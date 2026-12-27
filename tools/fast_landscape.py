@@ -267,6 +267,10 @@ def main():
         FAIL.append("landscape:bottom-bar-still-there")
     labels = sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
     note("landscape: margin labels: %s" % (" | ".join(labels) or "none"))
+    fam = [ln.split("MARGINNAME", 1)[1].strip() for ln in D.shell("logcat -d -s MARGINNAME").splitlines() if "MARGINNAME" in ln]
+    note("landscape: surah-name typeface: %s" % (fam[-1] if fam else "no log line"))
+    if not fam or "banner=true" not in fam[-1]:
+        FAIL.append("landscape:name-not-in-the-banner-face")
     for need in ("أسرع", "أبطأ"):
         if need not in labels:
             FAIL.append("landscape:missing-%s" % need)
