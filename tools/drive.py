@@ -44,12 +44,19 @@ def shot(name):
 
 
 def dump():
-    for _ in range(3):
-        shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
-        xml = adb("exec-out", "cat", "/sdcard/ui.xml")
-        if "<hierarchy" in xml:
-            return xml
-        time.sleep(0.5)
+    """شجرة الـaccessibility، و إلا ما نجحش الـdump كنرجعو خاوية.
+
+    الـdump كيحتاج سكون، و إلا بقات الشاشة كتتحرك كيرجع بخطأ و كيخلي الملف القديم ف بلاصتو،
+    فكنا كنقراو شجرة قديمة و كنحسبو عليها. دابا كنحيدو الملف قبل كل محاولة.
+    """
+    for _ in range(5):
+        shell("rm -f /sdcard/ui.xml")
+        out = shell("uiautomator dump /sdcard/ui.xml 2>&1")
+        if "dumped to" in out or "UI hierchary dumped" in out:
+            xml = adb("exec-out", "cat", "/sdcard/ui.xml")
+            if "<hierarchy" in xml:
+                return xml
+        time.sleep(0.6)
     return ""
 
 

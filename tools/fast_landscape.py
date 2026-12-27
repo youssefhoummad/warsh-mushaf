@@ -325,62 +325,87 @@ def main():
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
 
-    def labels():
-        # الـdump كيرجع أحيانا الشجرة القديمة: كنقراو مرتين، و الثانية هي اللي كتحسب.
-        D.nodes(D.dump())
-        time.sleep(1.5)
-        return sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
+    def col_ink(path):
+        """حبر عمود الأزرار ف اليمين: الهوامش مخبية = شبه خاوي، ظاهرة = فيه حبر.
 
-    before = labels()
+        ما كنعتمدوش على شجرة الـaccessibility هنا: uiautomator كيعجز يوصل لسكون و الصفحة
+        كتزحف، فكيرجع الشجرة القديمة، و بالتالي كيقول «الأزرار باينين» حتى من بعد ما تخباو.
+        الصورة هي الحقيقة.
+        """
+        from PIL import Image
+        im = Image.open(path).convert("L")
+        w, h = im.size
+        px = im.load()
+        x0 = int(w * 0.90)
+        xs = list(range(x0, w, 3))
+        ys = list(range(0, h, 3))
+        vals = [px[x, y] for y in ys for x in xs]
+        vals.sort()
+        bg = vals[len(vals) // 2]
+        return sum(1 for v in vals if abs(v - bg) > 12)
+
+    ink_before = col_ink(D.shot("l09-controls-visible"))
     D.shell("input tap %d %d" % (cw // 2, ch // 2))
-    time.sleep(1.0)
-    hidden = labels()
-    r_tap = rate("l09-tap-does-not-stop")
+    time.sleep(1.2)
+    ink_hidden = col_ink(D.shot("l09-tap-does-not-stop"))
+    r_tap = rate("l09-tap-rate")
     D.shell("input tap %d %d" % (cw // 2, ch // 2))
-    time.sleep(1.0)
-    shown = labels()
-    note("landscape: labels before %s / after a tap %s / after another tap %s" % (before, hidden, shown))
+    time.sleep(1.2)
+    ink_shown = col_ink(D.shot("l09b-controls-back"))
+    note("landscape: button-column ink visible %d / after a tap %d / after another tap %d"
+         % (ink_before, ink_hidden, ink_shown))
     note("landscape: after a tap on the page, %s px/s (it should still be moving)" % r_tap)
-    if "أسرع" not in before:
+    if ink_before < 200:
         FAIL.append("landscape:controls-not-visible-at-start")
-    if "أسرع" in hidden:
+    if ink_hidden > ink_before * 0.35:
         FAIL.append("landscape:tap-did-not-hide-the-controls")
-    if "أسرع" not in shown:
+    if ink_shown < ink_before * 0.6:
         FAIL.append("landscape:tap-did-not-bring-them-back")
     if r_tap is None or r_tap < 50:
         FAIL.append("landscape:tap-stopped-it")
 
-    # زر «إيقاف» كيوقف
-    stop = D.find(["إيقاف"], 6)
-    if stop is None:
-        FAIL.append("landscape:no-stop-button")
+    # زر الدوزان الواحد: الموضع كيتحسب من زرّي + و − (اللي كيبقاو ف نفس البلاصة)، ماشي من
+    # الكلمة اللي كيبدل بيها الزر وصفو، حيت الشجرة كتكون قديمة و الصفحة كتزحف.
+    plus = D.find(["أسرع"], 8)
+    minus = D.find(["أبطأ"], 8)
+    if plus is not None and minus is not None:
+        tx = (plus["x"] + minus["x"]) // 2
+        ty = (plus["y"] + minus["y"]) // 2
     else:
-        D.tap_node(stop)
-        time.sleep(1.0)
-        D.shell("logcat -c")
-        time.sleep(4.0)
-        after = offsets()
-        D.shot("l09-landscape-stopped")
-        note("landscape: after the stop button, offsets over 4s: %s" % (after[-3:] or "none"))
-        if after and max(after) != min(after):
-            FAIL.append("landscape:stop-button-did-not-stop")
+        tx, ty = int(cw * 0.96), ch // 2
+    note("landscape: toggle at %d,%d" % (tx, ty))
 
-    # زر «تشغيل» كيرجع يشغل من نفس الموضع
-    play = D.find(["تشغيل"], 8)
-    if play is None:
-        FAIL.append("landscape:no-play-button")
-    else:
-        D.tap_node(play)
-        r_play = rate("l09b-play-again")
-        note("landscape: after the play button, %s px/s" % r_play)
-        evts = [ln.split("AUTOSCROLL", 1)[1].strip()
-                for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines() if "evt=" in ln]
-        note("landscape: scroll events: %s" % (" | ".join(evts[-8:]) or "none"))
-        if r_play is None or r_play < 50:
-            FAIL.append("landscape:play-button-did-not-start")
-        stop = D.find(["إيقاف"], 6)
-        if stop is not None:
-            D.tap_node(stop)
+    # ضغطة كتوقف
+    D.shell("input tap %d %d" % (tx, ty))
+    time.sleep(1.0)
+    evts = [ln.split("AUTOSCROLL", 1)[1].strip()
+            for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines() if "evt=" in ln]
+    note("landscape: scroll events after the first toggle tap: %s" % (" | ".join(evts[-4:]) or "none"))
+    D.shell("logcat -c")
+    time.sleep(4.0)
+    after = offsets()
+    D.shot("l09-landscape-stopped")
+    note("landscape: after the first toggle tap, offsets over 4s: %s" % (after[-3:] or "none"))
+    if not after:
+        FAIL.append("landscape:no-offset-log-after-stop")
+    elif max(after) != min(after):
+        FAIL.append("landscape:toggle-did-not-stop")
+
+    # ضغطة أخرى كترجع تشغل من نفس الموضع
+    D.shell("input tap %d %d" % (tx, ty))
+    time.sleep(1.0)
+    evts = [ln.split("AUTOSCROLL", 1)[1].strip()
+            for ln in D.shell("logcat -d -s AUTOSCROLL").splitlines() if "evt=" in ln]
+    note("landscape: scroll events after the second toggle tap: %s" % (" | ".join(evts[-4:]) or "none"))
+    r_play = rate("l09b-play-again")
+    note("landscape: after the second toggle tap, %s px/s" % r_play)
+    if r_play is None or r_play < 50:
+        FAIL.append("landscape:toggle-did-not-start-again")
+    # كنوقفوه باش الصورة اللي من بعد ما تبقاش كتزحف، و كنقراو وصف الزر و الشاشة ساكنة
+    D.shell("input tap %d %d" % (tx, ty))
+    time.sleep(1.0)
+    still = sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
+    note("landscape: toggle description while stopped: %s" % (still or "none"))
 
     # رجوع للعمودي: خاصو يبقى بحال ما كان
     if not rotate(False):
