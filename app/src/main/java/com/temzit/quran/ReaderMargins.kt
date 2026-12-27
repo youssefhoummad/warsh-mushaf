@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -126,6 +129,37 @@ internal fun VerticalText(
 }
 
 /**
+ * نص أفقي كيصغّر حتى يدخل ف عرض الهامش: الهامش ف الأفقي ضيق (5% من العرض)، و الاسم الطويل
+ * بحال «الإنشقاق» ما كيدخلش ب 17sp. كيبدا من الحجم الكبير و كينقص نصف نقطة كل مرة حتى
+ * يدخل، و ما كينزلش تحت الحد الأدنى.
+ */
+@Composable
+internal fun FitText(
+    text: String,
+    color: Color,
+    maxSp: Float,
+    minSp: Float,
+    fontFamily: FontFamily? = null,
+    modifier: Modifier = Modifier,
+) {
+    var size by remember(text, maxSp) { mutableStateOf(maxSp.sp) }
+    Text(
+        text,
+        color = color,
+        fontSize = size,
+        maxLines = 1,
+        softWrap = false,
+        fontFamily = fontFamily ?: AppType.ui,
+        textAlign = TextAlign.Center,
+        onTextLayout = { r ->
+            // didOverflowWidth كتضرب غير إلا كان النص محصور ف عرض الهامش.
+            if (r.didOverflowWidth && size.value > minSp) size = (size.value - 0.5f).sp
+        },
+        modifier = modifier,
+    )
+}
+
+/**
  * الهوامش فوق الصفحة: الاسم و الرقم ف اليمين، و السرعة ف اليسار.
  * كل شي كيت رسم ف عرض الهامش بوحدو (5% من عرض الشاشة) و ما كيدخلش على النص.
  */
@@ -140,6 +174,8 @@ internal fun ReaderMargins(
     visible: Boolean = true,
     // خط أسماء السور (surah-name.ttf) إلا كان واجد: نفس خط الزخرفة فالورقة.
     nameFont: FontFamily? = null,
+    // ف الأفقي: الاسم ف فوق الهامش و الرقم ف التحت، بجوج أفقيين و ماشي مدوّرين (طلب المستعمل).
+    horizontal: Boolean = false,
     // ف الأفقي ما كاينش نظام النوافذ (النوافذ عمودية بوحدها)، فهادولي كيكونو null و الهامش
     // كيبقى عرض بوحدو بلا شي إيماءة ميتة.
     onOpenSurah: (() -> Unit)? = null,
@@ -152,7 +188,28 @@ internal fun ReaderMargins(
     // كلشي ف الهامش بشفافية 60%: ما كيغلبش على نص المصحف.
     Box(Modifier.fillMaxSize().alpha(0.6f)) {
         // الهامش الأيمن = جهة البداية ف RTL.
-        Column(
+        if (horizontal) Column(
+            // الشريطان كيدوزو فوق الصفحة، فالاسم و الرقم كيبقاو برا مساحتهم باش ما يتغطاوش.
+            Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterStart)
+                .statusBarsPadding().navigationBarsPadding()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // الاسم ف فوق الهامش، أفقي، و بحجم كيدخل ف العرض.
+            FitText(MushafPageView.nameFontText(surahName), pal.ink, 17f, 6.5f, nameFont,
+                Modifier.then(if (onOpenSurah != null) Modifier.clickable { onOpenSurah() } else Modifier)
+                    .androidxSemantics("السورة"))
+            // الرقم ف التحت، أفقي، 14sp.
+            Text("$pageNumber", color = pal.ink, fontSize = 14.sp, maxLines = 1,
+                softWrap = false, fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                modifier = Modifier.then(
+                    if (onOpenPage != null) Modifier.combinedClickable(
+                        onClick = onOpenPage,
+                        onLongClick = onOpenHizb ?: onOpenPage,
+                    ) else Modifier
+                ).androidxSemantics("الصفحة"))
+        } else Column(
             Modifier.fillMaxHeight().fillMaxWidth(margin).align(Alignment.CenterStart),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

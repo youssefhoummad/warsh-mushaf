@@ -200,14 +200,27 @@ def main():
         settle()
         return ok
 
-    def shown_surah():
-        # الاسم كيتقرا من الهامش الأيسر (x صغير) و ف وسط الشاشة رأسيا؛ النص ديال العقدة
-        # اللي عندها الوصف كيبقى خاوي حيت الاسم مرسوم داخل Layout، فكنقراو اللي كاين.
+    def margin_nodes():
+        """عقد الهامش (الاسم و الرقم): أي نص قريب من حافة، ف أي جهة كانت.
+
+        الجهة كتبدل مع اتجاه الواجهة (RTL على تليفونه، LTR ف المحاكي قبل ما يتوحّد)، فما
+        كنفترضوش لا يمين لا يسار.
+        """
         sw, sh = D.screen()
         w, h = max(sw, sh), min(sw, sh)
+        out = []
         for n in D.nodes(D.dump()):
-            t = n["text"]
-            if t and not t.isdigit() and n["x"] < w * 0.12 and h * 0.2 < n["y"] < h * 0.8:
+            t = (n["text"] or "").strip()
+            if not t:
+                continue
+            if n["x"] < w * 0.15 or n["x"] > w * 0.85:
+                out.append(n)
+        return out
+
+    def shown_surah():
+        for n in margin_nodes():
+            t = (n["text"] or "").strip()
+            if t and not t.isdigit():
                 return t
         return None
 
@@ -422,6 +435,83 @@ def main():
     note("portrait: margin labels: %s" % (" | ".join(labels) or "none"))
     if "أسرع" in labels or "أبطأ" in labels:
         FAIL.append("portrait:auto-scroll-controls-should-not-exist")
+
+    # الشريطان: نفس لون المحتوى اللي حداكرهم، ف الجوج الاتجاهات و الجوج الموضات.
+    def check_bars(tag, shot):
+        from PIL import Image
+        im = Image.open(os.path.join(D.SHOTS, shot + ".png")).convert("L")
+        w, h = im.size
+        px = im.load()
+
+        def median(y):
+            v = sorted(px[x, y] for x in range(0, w, 17))
+            return v[len(v) // 2]
+
+        top, near_top = median(3), median(int(h * 0.05))
+        bot, near_bot = median(h - 4), median(int(h * 0.95))
+        note("%s: bars top %d vs content %d / bottom %d vs content %d"
+             % (tag, top, near_top, bot, near_bot))
+        if abs(top - near_top) > 16:
+            FAIL.append("%s:status-bar-not-the-content-colour" % tag)
+        if abs(bot - near_bot) > 16:
+            FAIL.append("%s:nav-bar-not-the-content-colour" % tag)
+
+    # الهامش ف الأفقي: الاسم فوق، الرقم تحت، بجوج أفقيين، و بجوج مقروءين.
+    def check_margin(tag, shot):
+        from PIL import Image
+        nodes = margin_nodes()
+        names = [n for n in nodes if (n["text"] or "").strip() and not n["text"].strip().isdigit()]
+        nums = [n for n in nodes if (n["text"] or "").strip().isdigit()]
+        sw, sh = D.screen()
+        w, h = max(sw, sh), min(sw, sh)
+        if not names or not nums:
+            note("%s: margin nodes name=%s number=%s"
+                 % (tag, [n["text"] for n in names], [n["text"] for n in nums]))
+            FAIL.append("%s:margin-text-missing" % tag)
+            return
+        name, num = names[0], nums[0]
+        note("%s: name %r at %d,%d %dx%d / number %r at %d,%d %dx%d"
+             % (tag, name["text"], name["x"], name["y"], name["x2"] - name["x1"], name["y2"] - name["y1"],
+                num["text"], num["x"], num["y"], num["x2"] - num["x1"], num["y2"] - num["y1"]))
+        if name["y"] >= num["y"]:
+            FAIL.append("%s:name-not-above-the-number" % tag)
+        if name["y"] > h * 0.45:
+            FAIL.append("%s:name-not-at-the-top" % tag)
+        if num["y"] < h * 0.55:
+            FAIL.append("%s:number-not-at-the-bottom" % tag)
+        for what, n in (("name", name), ("number", num)):
+            if (n["x2"] - n["x1"]) <= (n["y2"] - n["y1"]):
+                FAIL.append("%s:%s-still-rotated" % (tag, what))
+        im = Image.open(os.path.join(D.SHOTS, shot + ".png")).convert("L")
+        px = im.load()
+        for what, n in (("name", name), ("number", num)):
+            vals = [px[x, y] for y in range(n["y1"], n["y2"], 2) for x in range(n["x1"], n["x2"], 2)]
+            if not vals:
+                continue
+            vals.sort()
+            lo, mid = vals[len(vals) // 20], vals[len(vals) // 2]
+            note("%s: %s ink %d vs paper %d" % (tag, what, lo, mid))
+            if abs(mid - lo) < 40:
+                FAIL.append("%s:%s-not-readable" % (tag, what))
+
+    check_bars("light-portrait", "rd-1-portrait-unchanged")
+
+    # الوضع الداكن: نفس الهامش، و الشريطان بلون المحتوى (طلب المستعمل: صورتين، فاتحة و داكنة).
+    if not open_page(305, theme="dark"):
+        note("dark: the reader did not open")
+        FAIL.append("dark:reader-did-not-open")
+    else:
+        rotate(True)
+        time.sleep(2)
+        settle()
+        D.shot("l12-dark-landscape")
+        check_margin("dark-landscape", "l12-dark-landscape")
+        check_bars("dark-landscape", "l12-dark-landscape")
+        rotate(False)
+        time.sleep(2)
+        settle()
+        D.shot("rd-3-portrait-dark")
+        check_bars("dark-portrait", "rd-3-portrait-dark")
 
     note("fast landscape: %s" % ("ok" if not FAIL else "FAILED " + ", ".join(FAIL)))
     return 0 if not FAIL else 1

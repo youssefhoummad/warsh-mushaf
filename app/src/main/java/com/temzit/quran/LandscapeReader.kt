@@ -217,6 +217,7 @@ internal fun LandscapeReader(
             showSpeed = true,
             visible = controlsVisible,
             nameFont = nameFamily,
+            horizontal = true,
         )
     }
 }

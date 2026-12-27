@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -214,17 +216,21 @@ fun ComposeMushaf(
     // كيتاخد هنا قبل أي سطر من القارئ العمودي؛ إلا كانت الشاشة عمودية كيدوز نفس المسار
     // كيما كان، بلا شي تبديل.
     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-        LandscapeReader(
-            pages = pages,
-            surahs = surahs,
-            pageMeta = pageMeta,
-            pal = pal,
-            startPage = startPage,
-            startOffsetPx = prefs.getInt("landscape_offset", 0),
-            onOffsetSaved = { px -> prefs.edit().putInt("landscape_offset", px).apply() },
-            surahTitleNumbers = surahTitleNumbers,
-            onPageSelected = onPageSelected,
-        )
+        // الهامش كيقرا اللون من LocalPalette: بلا هاد السطر كان كيرجع للوحة الفاتحة، فاسم
+        // السورة و الرقم كانو كيتكتبو بالحبر الغامق فوق ورقة غامقة = ما كاينينش ف الوضع الداكن.
+        CompositionLocalProvider(LocalPalette provides pal, LocalLayoutDirection provides LayoutDirection.Rtl) {
+            LandscapeReader(
+                pages = pages,
+                surahs = surahs,
+                pageMeta = pageMeta,
+                pal = pal,
+                startPage = startPage,
+                startOffsetPx = prefs.getInt("landscape_offset", 0),
+                onOffsetSaved = { px -> prefs.edit().putInt("landscape_offset", px).apply() },
+                surahTitleNumbers = surahTitleNumbers,
+                onPageSelected = onPageSelected,
+            )
+        }
         return
     }
     // مقاس مساحة الصفحة بالبكسل، للضغط المطوّل على سطر عنوان السورة.
@@ -281,20 +287,21 @@ fun ComposeMushaf(
     // زر الرجوع: كل ميزة عندها زر الرجوع ديالها ف ملفها؛ هنا غير نافذة القارئ.
     BackHandler(enabled = window.isNotEmpty()) { window = "" }
 
-    // أيقونات شريطي الحالة والتنقل تتبع المظهر، وشريط التنقل يأخذ لون الشريط السفلي (كما في التطبيق السابق).
+    // شريطا النظام: نفس خلفية التطبيق، و المحتوى كيدوز تحتهم (قاعدة كل تطبيقاته).
+    // كان شريط التنقل كياخد لون الشريط السفلي، فكان كيبان شريط بلون آخر تحت الصفحة.
     SideEffect {
         (rootView.context as? Activity)?.window?.let { w ->
+            WindowCompat.setDecorFitsSystemWindows(w, false)
             WindowCompat.getInsetsController(w, rootView).apply {
-                // أيقونات شريط الحالة: داكنة على الفاتح، فاتحة على الداكن.
+                // أيقونات الشريطين: داكنة على الفاتح، فاتحة على الداكن.
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
-            // شريط الحالة كياخد لون خلفية التطبيق (قاعدة كل تطبيقاته)، و شريط التنقل لون الشريط السفلي.
-            // هاد السطرين ضروريين حيت الثيم فـ themes.xml كيثبت statusBarColor على الفاتح.
+            // اللون هو خلفية التطبيق ف الحالتين، و المحتوى كيرسم فوقهم ماشي تحتهم.
             @Suppress("DEPRECATION")
             w.statusBarColor = pal.bg.toArgb()
             @Suppress("DEPRECATION")
-            w.navigationBarColor = pal.bottomBar.toArgb()
+            w.navigationBarColor = pal.bg.toArgb()
             w.isNavigationBarContrastEnforced = false
         }
     }
@@ -329,12 +336,15 @@ fun ComposeMushaf(
     CompositionLocalProvider(LocalPalette provides pal, LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
             containerColor = pal.bg,
+            // الشريطان كيدوزو فوق المحتوى: بلا هاد السطر الـScaffold كيدفع الصفحة عليهم و كيرجع
+            // الشريط بلون آخر تحت الصفحة.
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 // الشريط السفلي يختفي مع لمسة على الصفحة، ويظهر بلمسة أخرى (كما في التطبيق السابق).
                 // و فوقه شريط المشغل مادام كاين شي تلاوة مشغلة.
                 // الشريط يُقاس هنا (BarMetrics) فتتوقف النوافذ عند حده العلوي، ويُرسم فوق طبقة النوافذ (zIndex)
                 // فما كتغطيه حتى شي نافذة و ما كتظلمو: سطوعه المعتاد محفوظ.
-                Column(Modifier.zIndex(2f).onGloballyPositioned {
+                Column(Modifier.zIndex(2f).navigationBarsPadding().onGloballyPositioned {
                     val h = it.size.height.toFloat()
                     BarMetrics.heightPx = h
                     if (h != barPx) barPx = h
