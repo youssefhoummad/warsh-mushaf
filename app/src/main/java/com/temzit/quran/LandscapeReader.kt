@@ -109,10 +109,14 @@ internal fun LandscapeReader(
     }
     var topPage by remember { mutableIntStateOf(startPage.coerceIn(1, pages.size)) }
     var topRow by remember { mutableIntStateOf(0) }
+    var atEnd by remember { mutableStateOf(false) }
     // آخر سورة بدات ف سطر فوق اللي كاينة فوق الشاشة؛ إلا ما كانتش، السورة اللي كتبدا فيها الصفحة.
-    val shownName = remember(topPage, topRow, surahRows, pageMeta) {
-        surahRows[topPage].orEmpty().lastOrNull { it.first <= topRow }?.second
-            ?: pageMeta.getOrNull(topPage - 1)?.surahName.orEmpty()
+    val shownName = remember(topPage, topRow, atEnd, surahRows, pageMeta) {
+        // فوق الشاشة: آخر سورة بدات ف سطر فوق اللي كاينة. ف آخر المصحف (ما بقاتش بلاصة
+        // للدوزان) السورة هي اللي كتبقى، حيت الزحف ما كيقدرش يوصل الزخرفة لفوق.
+        val rows = surahRows[topPage].orEmpty()
+        val pick = if (atEnd) rows.lastOrNull() else rows.lastOrNull { it.first <= topRow }
+        pick?.second ?: pageMeta.getOrNull(topPage - 1)?.surahName.orEmpty()
     }
     LaunchedEffect(autoScroll.active, autoScroll.step) {
         if (!autoScroll.active) return@LaunchedEffect
@@ -157,7 +161,7 @@ internal fun LandscapeReader(
                     strip.onTouchEnd = { autoScroll.paused = false }
                     strip.onPageChanged = { p -> currentPage = p }
                     // الموضع فوق الشاشة (صفحة، سطر) باش اسم السورة يتبع اللي كيتقرا.
-                    strip.onPosition = { p, row -> topPage = p; topRow = row }
+                    strip.onPosition = { p, row, end -> topPage = p; topRow = row; atEnd = end }
                     strip.onOffsetSaved = { px -> onOffsetSaved(px) }
                     strip.configure(
                         pageCount = pages.size,
@@ -213,9 +217,10 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
 
     var onPageChanged: ((Int) -> Unit)? = null
     /** (رقم الصفحة, رقم السطر فوق الشاشة): كيتنادى غير ملي كيتبدل واحد منهم. */
-    var onPosition: ((Int, Int) -> Unit)? = null
+    var onPosition: ((Int, Int, Boolean) -> Unit)? = null
     private var lastPosPage = -1
     private var lastPosRow = -1
+    private var lastPosEnd = false
     var onOffsetSaved: ((Int) -> Unit)? = null
     var onTap: (() -> Unit)? = null
     var onUserMove: (() -> Unit)? = null
@@ -335,10 +340,13 @@ internal class LandscapeStripView(context: Context) : ViewGroup(context) {
         val page = (offsetY / pageHeight).toInt().coerceIn(0, (pageCount - 1).coerceAtLeast(0))
         val within = offsetY - page * pageHeight
         val row = (within / (pageHeight / 15f)).toInt().coerceIn(0, 14)
-        if (page != lastPosPage || row != lastPosRow) {
+        // آخر المصحف: الصفحة ما كتزيدش تتحرك، و السورة اللي كيتقرا هي اللي كتبقى ف التالي.
+        val atEnd = offsetY >= maxOffset().toFloat() - 1f
+        if (page != lastPosPage || row != lastPosRow || atEnd != lastPosEnd) {
             lastPosPage = page
             lastPosRow = row
-            onPosition?.invoke(page + 1, row)
+            lastPosEnd = atEnd
+            onPosition?.invoke(page + 1, row, atEnd)
         }
     }
 
