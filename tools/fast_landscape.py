@@ -117,10 +117,14 @@ def main():
     # دفع الشجرة المحلولة (آلاف الملفات) كان كياخد نص ساعة ف الـemulator.
     zip_path = os.environ.get("PACK_ZIP", "good.zip")
     if os.path.isfile(zip_path):
-        D.adb("push", zip_path, "/sdcard/Download/good.zip", timeout=600)
-        D.shell("am start -n %s/.ComposeMushafActivity --es pack /sdcard/Download/good.zip" % D.PKG)
-        if D.find(["الحزب"], 300) is None:
-            note("the pack did not install from the zip")
+        # الزيب كيتدفع مرة وحدة، و من بعد كيتنسخ لمجلد التطبيق بيدو: /sdcard ما كيتقراش
+        # بمسار ملف على API 34، و هادا علاش أول محاولة ما ركّبتش الحزمة.
+        D.adb("push", zip_path, "/data/local/tmp/good.zip", timeout=600)
+        D.shell("run-as %s sh -c 'mkdir -p files; cat /data/local/tmp/good.zip > files/pack.zip'" % D.PKG, timeout=600)
+        D.shell("am start -n %s/.ComposeMushafActivity --es pack /data/user/0/%s/files/pack.zip" % (D.PKG, D.PKG))
+        if D.find(["الحزب"], 240) is None:
+            txt = [n["text"] for n in D.nodes(D.dump()) if n["text"]][:12]
+            note("the pack did not install from the zip; the screen says: %s" % (" | ".join(txt) or "nothing"))
     elif os.path.isdir(D.PACK_UNZ):
         D.adb("push", D.PACK_UNZ, "/data/local/tmp/pack", timeout=900)
         D.shell("run-as %s mkdir -p files/mushaf_pack" % D.PKG)
