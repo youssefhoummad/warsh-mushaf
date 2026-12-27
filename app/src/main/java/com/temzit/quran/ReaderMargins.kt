@@ -85,10 +85,11 @@ internal class AutoScrollState {
     fun pxPerSecond(): Float = 14f + (step - 1) * 40f
 
     /** أي ضغطة على زر سرعة كتشغّل الدوزان (إلا كان واقف) و كتبدل الدرجة. */
-    fun faster() { active = true; if (step < MAX_STEP) step++ }
+    fun faster() { active = true; paused = false; if (step < MAX_STEP) step++ }
     fun slower() { active = true; if (step > 1) step-- }
-    fun toggle() { active = !active }
-    fun play() { active = true }
+    fun toggle() { active = !active; paused = false }
+    // التشغيل كيحيّد أي وقفة ديال الإصبع، و إلا بقى الزر كيشغّل و ما كيمشيش والو.
+    fun play() { paused = false; active = true }
     fun stop() { active = false }
 }
 
@@ -114,11 +115,11 @@ internal fun VerticalText(
         val p = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity))
         layout(p.height, p.width) {
             p.placeWithLayer(0, 0) {
-                // كان 90 (الراس كيتمايل ليمن). دابا -90: النص كيتقرا من فوق لتحت بالاتجاه
-                // الآخر، بحال اللي طلب.
-                rotationZ = -90f
+                // 90: النص كيتقرا من فوق لتحت (البداية ف فوق). جربنا -90 و الطرحة ورات
+                // العكس (كيتقرا من تحت لفوق)، فرجعناها.
+                rotationZ = 90f
                 transformOrigin = TransformOrigin(0f, 0f)
-                translationY = p.width.toFloat()
+                translationX = p.height.toFloat()
             }
         }
     }

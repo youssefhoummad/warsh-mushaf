@@ -121,6 +121,8 @@ internal fun LandscapeReader(
         pick?.second ?: pageMeta.getOrNull(topPage - 1)?.surahName.orEmpty()
     }
     LaunchedEffect(autoScroll.active, autoScroll.step) {
+        android.util.Log.d("AUTOSCROLL", "evt=" + (if (autoScroll.active) "start" else "stop") +
+            " step=" + autoScroll.step)
         if (!autoScroll.active) return@LaunchedEffect
         val speed = autoScroll.pxPerSecond()
         var last = 0L
@@ -159,8 +161,18 @@ internal fun LandscapeReader(
                     // الدوزان و آخر المصحف.
                     strip.onTap = { controlsVisible = !controlsVisible }
                     // الإصبع كيوقّف الزحف مؤقتا حتال ما يتسنّد، باش السحب ما يتخانقش مع الزحف.
-                    strip.onUserMove = { if (autoScroll.active) autoScroll.paused = true }
-                    strip.onTouchEnd = { autoScroll.paused = false }
+                    strip.onUserMove = {
+                        if (autoScroll.active && !autoScroll.paused) {
+                            autoScroll.paused = true
+                            android.util.Log.d("AUTOSCROLL", "evt=pause")
+                        }
+                    }
+                    strip.onTouchEnd = {
+                        if (autoScroll.paused) {
+                            autoScroll.paused = false
+                            android.util.Log.d("AUTOSCROLL", "evt=resume")
+                        }
+                    }
                     strip.onPageChanged = { p -> currentPage = p }
                     // الموضع فوق الشاشة (صفحة، سطر) باش اسم السورة يتبع اللي كيتقرا.
                     strip.onPosition = { p, row, end -> topPage = p; topRow = row; atEnd = end }

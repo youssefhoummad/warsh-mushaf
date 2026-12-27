@@ -322,6 +322,9 @@ def main():
     cw, ch = max(sw, sh), min(sw, sh)
 
     def labels():
+        # الـdump كيرجع أحيانا الشجرة القديمة: كنقراو مرتين، و الثانية هي اللي كتحسب.
+        D.nodes(D.dump())
+        time.sleep(1.5)
         return sorted({n["desc"] for n in D.nodes(D.dump()) if n["desc"]})
 
     before = labels()
