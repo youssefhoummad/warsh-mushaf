@@ -496,11 +496,21 @@ def main():
         px = im.load()
 
         def ink_box(n):
-            """حدود الحبر داخل مستطيل العقدة: أفقي = أعرض من طويل."""
+            """حدود الحبر داخل مستطيل العقدة: أفقي = أعرض من طويل.
+
+            الحبر كيتقاس بالنسبة لخلفية المستطيل نفسها (الورقة)، ماشي بعتبة ثابتة: ف الوضع
+            الداكن الورقة غامقة و الحبر فاتح، فالعتبة الثابتة كانت كتحسب كلشي حبر.
+            """
+            vals = [px[x, y] for y in range(n["y1"], n["y2"], 2)
+                    for x in range(n["x1"], n["x2"], 2)]
+            if not vals:
+                return 0, 0
+            vals.sort()
+            bg = vals[len(vals) // 2]
             xs, ys = [], []
             for y in range(n["y1"], n["y2"]):
                 for x in range(n["x1"], n["x2"]):
-                    if px[x, y] < 200:
+                    if abs(px[x, y] - bg) > 24:
                         xs.append(x)
                         ys.append(y)
             if not xs:
@@ -517,9 +527,10 @@ def main():
             if not vals:
                 continue
             vals.sort()
-            lo, mid = vals[len(vals) // 20], vals[len(vals) // 2]
-            note("%s: %s ink %d vs paper %d" % (tag, what, lo, mid))
-            if abs(mid - lo) < 40:
+            lo, hi, mid = vals[len(vals) // 50], vals[-max(1, len(vals) // 50)], vals[len(vals) // 2]
+            note("%s: %s ink range %d..%d vs paper %d" % (tag, what, lo, hi, mid))
+            # الحبر هو اللي بعيد على الورقة، ف أي جهة كانت (فاتح على غامق، ولا العكس).
+            if max(abs(hi - mid), abs(mid - lo)) < 40:
                 FAIL.append("%s:%s-not-readable" % (tag, what))
 
     check_bars("light-portrait", "rd-1-portrait-unchanged")
