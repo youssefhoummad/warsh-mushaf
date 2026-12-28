@@ -44,18 +44,25 @@ import com.temzit.quran.oldui.WindowLayer
 import com.temzit.quran.oldui.WindowSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /**
- * ميزة «تفسير الآية»: زر ف نافذة شرح الكلمة كيجيب تفسير ابن كثير للآية كاملة من الشبكة.
+ * ميزة «تفسير الآية»: زر ف نافذة شرح الكلمة كيجيب تفسير الربع اللي فيه الآية من كتاب
+ * «التيسير في أحاديث التفسير» لمحمد المكي الناصري (quranpedia.net، الكتاب 471).
  *
- * ف هاد الملف وحدو، و ما كتشاركش حتى حالة مع شرح الكلمة: النافذة كتعطيها الآية اللي ف وسطها
- * و هي كتجيب النص. ما كاين حتى نص تفسير ف التطبيق، و ما كيتكتب حتى شي حاجة ف التخزين: كل
- * ضغطة على الزر = طلب واحد للشبكة، و النص كيعيش ف الذاكرة غير قد ما النافذة محلولة.
+ * الكتاب ماشي مرتب بالآية: وحدتو الربع، و كل ربع فيه فصلين — (ق) فيه نص القرآن ديال الربع و
+ * (ت) فيه الشرح. ف الزر كيدير تلاتة ديال الطلبات ف وقت الضغط:
+ *   1. الآية عند quranpedia باش ياخد رقم الربع (rubu_al_hizb).
+ *   2. البحث ف نصوص الكتب على عنوان الربع باش يلقى رقم فصل (ت).
+ *   3. نص داك الفصل.
+ * ما كاين حتى نص تفسير ف التطبيق، و ما كيتكتب حتى شي حاجة ف التخزين: غير اللي كيبان ف النافذة.
  *
- * المصدر: quranpedia.net، كتاب «تفسير القرآن العظيم» لابن كثير (book 136).
+ * الترقيم: التطبيق كيعد الآيات بترقيم مصحف ورش (مدني آخر)، و quranpedia بترقيم حفص. الآية
+ * كتتحول بنفس الخريطة اللي كتستعملها التلاوة (ayah-audio-map.json) قبل ما تتطلب من الشبكة.
  */
 internal class TafsirState {
 
@@ -70,18 +77,18 @@ internal class TafsirState {
     var ayahText by mutableStateOf("")
         private set
 
+    /** «الربع الأول من الحزب الخامس»: الربع اللي فيه الآية، بلسان الكتاب. */
+    var quarterLine by mutableStateOf("")
+        internal set
+
     var loading by mutableStateOf(false)
         internal set
     var text by mutableStateOf<String?>(null)
         internal set
-    /** الآية ما عندهاش مدخل ف الكتاب (كاينين آيات بلا تفسير ف هاد الكتاب). */
-    var noEntry by mutableStateOf(false)
-        internal set
-    /** الشبكة ما جاوبتش: رسالة قصيرة و زر إعادة المحاولة. */
+    /** الشبكة ولا الكتاب ما جاوبوش: رسالة قصيرة و زر إعادة المحاولة. */
     var failed by mutableStateOf(false)
         internal set
 
-    /** كل طلب كيزيد الجيل: الـLaunchedEffect ف النافذة كيتبع الجيل. */
     var generation by mutableIntStateOf(0)
         private set
     internal var ask by mutableStateOf<Pair<Int, Int>?>(null)
@@ -100,7 +107,6 @@ internal class TafsirState {
     private fun start() {
         loading = true
         text = null
-        noEntry = false
         failed = false
         generation++
         ask = surah to number
@@ -123,13 +129,136 @@ internal object TafsirProbe {
     }
 }
 
-/**
- * طلب واحد لـquranpedia: تفسير آية واحدة من الكتاب 136.
- * كيرجع النص، ولا null إلا ما كانش مدخل لهاد الآية. كيرمي إلا كان مشكل ف الشبكة.
- */
-private fun loadTafsir(surah: Int, ayah: Int): String? {
-    val url = URL("https://api.quranpedia.net/v2/ayahs/$surah:$ayah/books/136")
-    val c = url.openConnection() as HttpURLConnection
+// ================================ فهرس الكتاب ================================
+// الكتاب ماشي مرتب بالآية: وحدتو الربع. كل ربع فيه فصل (ت) ف العنوان ديالو، و العناوين ف الكتاب
+// ماشي بوحدة: «في المصحف الكريم»، «فى المصحف الكريم»، «من المصحف الكريم»، «في القرآن الكريم»،
+// «بالمصحف الكريم»، و الحزب مكتوب مرة «الخامس» و مرة «الواحد والخمسين». فما كنطابقوش النص حرفيا:
+// كنقراو من العنوان رقم الربع و رقم الحزب، و كنربطو رقم الربع برقم الفصل.
+
+private val QUARTER_WORDS = listOf("الأول", "الثاني", "الثالث", "الأخير")
+private val HIZB_UNITS = listOf("", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس",
+    "السابع", "الثامن", "التاسع")
+private val HIZB_TEENS = listOf("العاشر", "الحادي عشر", "الثاني عشر", "الثالث عشر", "الرابع عشر",
+    "الخامس عشر", "السادس عشر", "السابع عشر", "الثامن عشر", "التاسع عشر")
+private val HIZB_TENS = listOf("", "", "العشرين", "الثلاثين", "الأربعين", "الخمسين", "الستين")
+
+/** الحزب 1..60 بنفس رسم الكتاب: الخامس، الخامس عشر، الواحد والعشرين، الستين. */
+private fun hizbWord(n: Int): String = when {
+    n <= 0 -> ""
+    n <= 9 -> HIZB_UNITS[n]
+    n <= 19 -> HIZB_TEENS[n - 10]
+    n % 10 == 0 -> HIZB_TENS[n / 10]
+    else -> (if (n % 10 == 1) "الواحد" else HIZB_UNITS[n % 10]) + " و" + HIZB_TENS[n / 10]
+}
+
+private fun segment(t: String, start: String, ends: List<String>): String {
+    val i = t.indexOf(start)
+    if (i < 0) return ""
+    var s = t.substring(i + start.length).trim()
+    for (e in ends) {
+        val j = s.indexOf(e)
+        if (j >= 0) s = s.substring(0, j)
+    }
+    return s.trim()
+}
+
+private fun ordinalNumber(word: String): Int = when (word.removePrefix("و")) {
+    "الأول", "الواحد", "الحادي" -> 1
+    "الثاني" -> 2
+    "الثالث" -> 3
+    "الرابع" -> 4
+    "الخامس" -> 5
+    "السادس" -> 6
+    "السابع" -> 7
+    "الثامن" -> 8
+    "التاسع" -> 9
+    "العاشر" -> 10
+    "العشرين", "العشرون" -> 20
+    "الثلاثين", "الثلاثون", "الثلاثسن" -> 30
+    "الأربعين", "الأربعون", "الربعين", "الربعون" -> 40
+    "الخمسين", "الخمسون" -> 50
+    "الستين", "الستون" -> 60
+    else -> 0
+}
+
+/** «الخامس» 5، «الخامس عشر» 15، «الواحد والعشرين» 21، «الستين» 60. */
+private fun hizbNumber(s: String): Int? {
+    val words = s.split(" ").map { it.trim() }.filter { it.isNotEmpty() }
+    if (words.isEmpty()) return null
+    var teen = false
+    var total = 0
+    for (w in words) {
+        if (w.removePrefix("و") == "عشر") { teen = true; continue }
+        total += ordinalNumber(w)
+    }
+    val n = if (teen) 10 + total else total
+    return if (n in 1..60) n else null
+}
+
+/** رقم الربع (1..240) من عنوان فصل: «الربع الأول من الحزب الخامس في المصحف الكريم». */
+private fun quarterOf(title: String): Int? {
+    val t = title.replace('ى', 'ي')
+    // الكتاب كيسمى الربع الرابع «الأخير»، و كيقسم بعض الأرباع على «أثمان»: «الثمن الأول من الربع …».
+    if (!t.contains("الربع ") || !t.contains("الحزب ")) return null
+    val qWord = segment(t, "الربع ", listOf(" من ", " في ", " فى ", " بال"))
+    val q = when (qWord) {
+        "الأول" -> 1
+        "الثاني" -> 2
+        "الثالث" -> 3
+        "الرابع", "الأخير" -> 4
+        else -> 0
+    }
+    if (q == 0) return null
+    val hWord = segment(t, "الحزب ", listOf(" في ", " فى ", " من ", " بالمصحف", " بالقرآن", " في المصحف", " من المصحف"))
+    val h = hizbNumber(hWord) ?: return null
+    return (h - 1) * 4 + q
+}
+
+/** سطر الربع بلسان الكتاب: «الربع الأول من الحزب الخامس». */
+internal fun quarterLine(rubu: Int): String {
+    val q = (rubu - 1) % 4
+    val h = (rubu - 1) / 4 + 1
+    return "الربع ${QUARTER_WORDS[q]} من الحزب ${hizbWord(h)}"
+}
+
+/** فهرس الربع ← (رقم فصل التفسير، عنوانه كما ف الكتاب). كيتقرا مرة ف عمر التطبيق، ف الذاكرة غير. */
+internal object QuarterIndex {
+    private var byQuarter: Map<Int, List<Int>>? = null
+
+    private fun build(): Map<Int, List<Int>> {
+        val out = LinkedHashMap<Int, MutableList<Int>>(256)
+        var page = 1
+        var last = 1
+        do {
+            val body = httpGet("https://api.quranpedia.net/v2/books/471/chapters?per_page=600&page=$page")
+            val o = JSONObject(body)
+            val data = o.optJSONArray("data") ?: break
+            last = o.optJSONObject("meta")?.optInt("last_page", 1) ?: 1
+            for (i in 0 until data.length()) {
+                val c = data.getJSONObject(i)
+                val title = c.optString("title_ar", "")
+                // غير فصول التفسير (ت). فصول (ق) فيها نص القرآن، و «الأثمان» ماشي ربع كامل.
+                // بعض الأرباع مقسمة على قسمين: «… (ت) (القسم الأول من هذا الربع)»، فما كنشترطوش الآخر.
+                if (!title.contains("(ت)")) continue
+                val q = quarterOf(title) ?: continue
+                out.getOrPut(q) { ArrayList(2) }.add(c.optInt("id", 0))
+            }
+            page++
+        } while (page <= last && page <= 4)
+        return out
+    }
+
+    /** فصول الربع بالترتيب: واحد عادة، و إلا كان الكتاب كيقسم الربع على أثمان كيرجع أكثر من واحد. */
+    fun chapters(rubu: Int): List<Int> {
+        val m = byQuarter ?: build().also { byQuarter = it }
+        return m[rubu] ?: emptyList()
+    }
+}
+
+// ================================ الشبكة ================================
+
+private fun httpGet(url: String): String {
+    val c = URL(url).openConnection() as HttpURLConnection
     try {
         c.connectTimeout = 12000
         c.readTimeout = 25000
@@ -137,26 +266,65 @@ private fun loadTafsir(surah: Int, ayah: Int): String? {
         c.setRequestProperty("User-Agent", "WarshMushaf")
         val code = c.responseCode
         if (code !in 200..299) throw java.io.IOException("HTTP $code")
-        val body = c.inputStream.bufferedReader().use { it.readText() }
-        val data = JSONObject(body).optJSONArray("data") ?: return null
-        if (data.length() == 0) return null
-        val t = data.getJSONObject(0).optString("text", "")
-        return cleanTafsir(t).ifBlank { null }
+        return c.inputStream.bufferedReader().use { it.readText() }
     } finally {
         c.disconnect()
     }
 }
 
+/** رقم الربع (1..240) اللي فيه الآية، من quranpedia. */
+private fun fetchRubu(hafsKey: String): Int {
+    val body = httpGet("https://api.quranpedia.net/v2/ayahs/$hafsKey")
+    return JSONObject(body).getJSONArray("data").getJSONObject(0).optInt("rubu_al_hizb", 0)
+}
+
+/** نص الفصل كامل: الكتاب كيقسمه على صفحات، و هنا كنلصقوهم بالترتيب. */
+private fun fetchChapterText(chapterId: Int): String {
+    val body = httpGet("https://api.quranpedia.net/v2/books/471/passages?chapter=$chapterId")
+    val data: JSONArray = JSONObject(body).optJSONArray("data") ?: return ""
+    val sb = StringBuilder()
+    for (i in 0 until data.length()) {
+        val t = cleanText(data.getJSONObject(i).optString("text", ""))
+        if (t.isBlank()) continue
+        if (sb.isNotEmpty()) sb.append("\n\n")
+        sb.append(t)
+    }
+    return sb.toString().trim()
+}
+
 /** النص كيجيء نصا خاما: كنقادو غير الأسطر الزايدة و المسافات، و ما كنبدلوش حتى حرف. */
-private fun cleanTafsir(raw: String): String = raw
+private fun cleanText(raw: String): String = raw
     .replace("\r\n", "\n")
     .replace('\r', '\n')
     .replace(Regex("\n{3,}"), "\n\n")
     .trim()
 
 /**
- * نافذة التفسير: سورة و آية ف العنوان، الآية بخط المصحف، و التفسير كامل تحت، و ف الآخر المصدر.
- * كتحل فوق نافذة شرح الكلمة، و فاش كتسد كترجع لشرح الكلمة كيف ما كان.
+ * كل اللي كيتدار ف الضغطة: الآية ← رقم الربع ← فصل الربع ف الكتاب ← نصو.
+ * كيرجع (عنوان الربع، النص)، ولا كيرمي إلا كان مشكل ف الشبكة ولا الربع ما عندوش فصل.
+ */
+private fun loadQuarter(context: android.content.Context, surah: Int, ayah: Int): Pair<String, String> {
+    val hafs = AyahAudio.filesFor(context, surah, ayah).firstOrNull() ?: ayah
+    val rubu = fetchRubu("$surah:$hafs")
+    if (rubu < 1) throw java.io.IOException("no quarter for $surah:$hafs")
+    val ids = QuarterIndex.chapters(rubu)
+    if (ids.isEmpty()) throw java.io.IOException("no tafsir chapter for quarter $rubu")
+    val sb = StringBuilder()
+    for (id in ids) {
+        val part = fetchChapterText(id)
+        if (part.isBlank()) continue
+        if (sb.isNotEmpty()) sb.append("\n\n")
+        sb.append(part)
+    }
+    if (sb.isEmpty()) throw java.io.IOException("empty quarter $rubu")
+    return quarterLine(rubu) to sb.toString()
+}
+
+// ================================ النافذة ================================
+
+/**
+ * نافذة التفسير: الربع اللي فيه الآية ف العنوان، الآية بخط المصحف، و شرح الربع كامل تحت،
+ * و ف الآخر المصدر. كتحل فوق نافذة شرح الكلمة، و فاش كتسد كترجع لشرح الكلمة كيف ما كان.
  */
 @Composable
 internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.Dp) {
@@ -171,17 +339,17 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
 
     LaunchedEffect(state.generation) {
         val ask = state.ask ?: return@LaunchedEffect
-        val result = runCatching { withContext(Dispatchers.IO) { loadTafsir(ask.first, ask.second) } }
+        val result = runCatching { withContext(Dispatchers.IO) { loadQuarter(context, ask.first, ask.second) } }
         if (!state.open || state.surah != ask.first || state.number != ask.second) return@LaunchedEffect
         result.fold(
-            onSuccess = { t ->
-                state.text = t
-                state.noEntry = t == null
+            onSuccess = { (title, text) ->
+                state.quarterLine = title
+                state.text = text
                 state.failed = false
                 state.loading = false
             },
             onFailure = { e ->
-                android.util.Log.w("TAFSIR", "fetch ${ask.first}:${ask.second} failed: ${e.message}")
+                android.util.Log.w("TAFSIR", "quarter for ${ask.first}:${ask.second} failed: ${e.message}")
                 state.failed = true
                 state.loading = false
             },
@@ -195,7 +363,7 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                 // العنوان: المصدر ف الوسط، زر الإغلاق ف الطرف.
                 Box(Modifier.fillMaxWidth().height(44.dp)) {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("تفسير ابن كثير", color = pal.gold, fontSize = 17.sp,
+                        Text("تفسير الآية", color = pal.gold, fontSize = 17.sp,
                             fontWeight = FontWeight.Bold, fontFamily = AppType.ui)
                         Text("سورة ${state.surahName}، الآية ${state.number}", color = pal.muted,
                             fontSize = 13.sp, fontFamily = AppType.ui)
@@ -205,13 +373,19 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                         CloseGlyph(pal.strong, Modifier.size(22.dp))
                     }
                 }
-                // الآية نفسها، بخط المصحف، فوق التفسير.
+                // الربع اللي كنشرحو: الكتاب ماشي مرتب بالآية، هادا هو الوحدة ديالو.
+                if (state.quarterLine.isNotEmpty()) {
+                    Text(state.quarterLine, color = pal.accent, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                }
+                // الآية اللي ضغط عليها، بخط المصحف، فوق الشرح.
                 Text(state.ayahText, color = pal.ink, fontFamily = pageFont, fontSize = 24.sp,
                     lineHeight = 46.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.6f)
+                Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.62f)
                     .verticalScroll(rememberScrollState())) {
                     when {
                         state.loading -> Row(Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -233,18 +407,15 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                 modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(pal.accent)
                                     .clickable { state.retry() }.padding(horizontal = 26.dp, vertical = 9.dp))
                         }
-                        state.noEntry -> Text("لا يوجد تفسير لهذه الآية في تفسير ابن كثير.",
-                            color = pal.muted, fontSize = 15.sp, lineHeight = 24.sp, fontFamily = AppType.ui,
-                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp))
                         else -> {
-                            Text(state.text ?: "", color = pal.ink, fontSize = 16.sp, lineHeight = 27.sp,
+                            Text(state.text ?: "", color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Justify,
                                 modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(14.dp))
                             Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                             Spacer(Modifier.height(8.dp))
                             // المصدر: الكتاب و صاحبه و الموقع، ظاهرين مع النص ماشي مخبيين.
-                            Text("«تفسير القرآن العظيم» لابن كثير، من موقع quranpedia.net",
+                            Text("«التيسير في أحاديث التفسير» لمحمد المكي الناصري، من موقع quranpedia.net",
                                 color = pal.muted, fontSize = 12.sp, lineHeight = 19.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))

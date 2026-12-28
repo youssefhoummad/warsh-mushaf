@@ -766,12 +766,18 @@ def s_tafsir():
             break
     time.sleep(1.0)
     shot("53-tafsir")
-    if find(["تفسير ابن كثير"], 5) is None:
+    if find(["تفسير الآية"], 5) is None:
         raise RuntimeError("tafsir window did not open")
     if find(["تعذر تحميل التفسير"], 2) is not None:
         raise RuntimeError("tafsir fetch failed on the emulator (network, not the app)")
-    if find(["لا يوجد تفسير لهذه الآية"], 2) is not None:
-        raise RuntimeError("tafsir came back empty for an ayah that has an entry")
+    # الربع لازم يبان ف العنوان: «الربع الأول من الحزب الأول» و شبهو.
+    if find(["الربع"], 3) is None:
+        raise RuntimeError("quarter line missing in the tafsir window")
+    # الشرح خاصو يكون نص حقيقي: نشوفو حبر ف وسط النافذة، ماشي شاشة خاوية.
+    ink = band_ink(os.path.join(SHOTS, "53-tafsir.png"), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
+    note("tafsir ink in the middle band: %d px" % ink)
+    if ink < 400:
+        raise RuntimeError("tafsir window looks empty (ink %d)" % ink)
 
 
 def s_banner_pages():
