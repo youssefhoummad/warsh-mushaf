@@ -17,6 +17,8 @@ adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true >/dev/null 2>&1 || true
+# The launcher can still throw an ANR dialog over the installer screen right after boot.
+sleep 15
 
 # Optional: an IME that can type Arabic from adb (search needs it). Without it the search step is skipped and said so.
 if [ -n "${ADB_KB_APK:-}" ] && [ -f "${ADB_KB_APK}" ]; then

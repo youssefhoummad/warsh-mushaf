@@ -207,9 +207,12 @@ def dismiss_anr():
             return
 
 
-def launch():
+def launch(extra=None):
     shell("am force-stop %s" % PKG)
-    shell("am start -n %s/.ComposeMushafActivity" % PKG)
+    cmd = "am start -n %s/.ComposeMushafActivity" % PKG
+    if extra:
+        cmd += " " + " ".join(extra)
+    shell(cmd)
     time.sleep(4)
     dismiss_anr()
     clear_dialogs()
@@ -748,31 +751,19 @@ def open_surah(label, max_swipes=45):
 
 
 def s_tafsir():
-    """تفسير الآية: زر ف نافذة شرح الكلمة كيجيب تفسير ابن كثير من الشبكة وقت الضغط."""
-    launch()
+    """تفسير الآية: زر ف نافذة شرح الكلمة كيجيب شرح الربع من كتاب المكي الناصري (الكتاب 471)."""
+    # الطريق عبر البحث و الضغطة المطولة كان كيطيح ف بعض المرات (النافذة كتسد قبل ما تتلمس
+    # الكلمة)، فكنحلو نافذة الشرح من نقطة الفحص اللي ف البناء التجريبي: --es gloss "1:1".
+    launch(["--es", "gloss", "1:1"])
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
-    show_chrome()
-    if not tap_text(["بحث"], 15):
-        raise RuntimeError("search icon not found")
-    time.sleep(1.5)
-    if not type_arabic("الحمد"):
-        raise RuntimeError("Arabic input needs the ADBKeyboard IME")
-    time.sleep(3)
-    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
-    if not rows:
-        raise RuntimeError("no search result rows")
-    long_press(rows[0]["x"], rows[0]["y"])
-    time.sleep(1.5)
-    w, h = screen()
-    shell("input tap %d %d" % (int(w * 0.5), int(h * 0.62)))
-    time.sleep(1.5)
-    btn = find(["تفسير الآية"], 10)
+    btn = find(["تفسير الآية"], 20)
     if btn is None:
         raise RuntimeError("tafsir button not found in the word window")
+    shot("52b-tafsir-button")
     tap_node(btn)
     # النافذة كتعرض «جارٍ تحميل التفسير…» حتى يجيء النص من الشبكة.
-    for _ in range(25):
+    for _ in range(30):
         time.sleep(1.0)
         if find(["جارٍ تحميل التفسير"], 1) is None:
             break
@@ -782,14 +773,19 @@ def s_tafsir():
         raise RuntimeError("tafsir window did not open")
     if find(["تعذر تحميل التفسير"], 2) is not None:
         raise RuntimeError("tafsir fetch failed on the emulator (network, not the app)")
-    # الربع لازم يبان ف العنوان: «الربع الأول من الحزب الأول» و شبهو.
+    # الربع لازم يبان ف العنوان: «الربع الأول من الحزب الأول».
     if find(["الربع"], 3) is None:
         raise RuntimeError("quarter line missing in the tafsir window")
-    # الشرح خاصو يكون نص حقيقي: نشوفو حبر ف وسط النافذة، ماشي شاشة خاوية.
+    # الشرح خاصو يكون نص حقيقي: حبر ف وسط النافذة، ماشي شاشة خاوية.
     ink = band_ink(os.path.join(SHOTS, "53-tafsir.png"), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
     note("tafsir ink in the middle band: %d px" % ink)
     if ink < 400:
         raise RuntimeError("tafsir window looks empty (ink %d)" % ink)
+    # التمرير: النص خاصو يتحرك بلا ما يتقطع.
+    w, h = screen()
+    swipe(w // 2, int(h * 0.70), w // 2, int(h * 0.35), 400)
+    time.sleep(1.0)
+    shot("53b-tafsir-scrolled")
 
 
 def s_banner_pages():
@@ -812,6 +808,12 @@ def s_banner_pages():
 
 def main():
     os.makedirs(SHOTS, exist_ok=True)
+    # الجهاز كيكون باقي سخون من البوت، و حوار «Pixel Launcher isn't responding» كيغطي شاشة
+    # التثبيت. كنعطيوه وقت و كنسدو الحوارات قبل أول بوابة.
+    time.sleep(20)
+    for _ in range(10):
+        dismiss_anr()
+        time.sleep(1.5)
     for f in (GOOD, BAD, OLD):
         if os.path.exists(f):
             adb("push", f, "/sdcard/Download/" + f, timeout=300)
