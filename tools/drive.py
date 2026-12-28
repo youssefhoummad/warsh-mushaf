@@ -96,6 +96,20 @@ def tap_node(n):
     time.sleep(0.8)
 
 
+def show_chrome():
+    """الأشرطة (زر الإعدادات، البحث، الشريط السفلي) كتتخبى بلمسة على الصفحة.
+
+    من بعد ما كتنسد نافذة، اللمسة اللي كتسدها كتخبي الأشرطة، فكنرجعوهم قبل ما نقلبو على
+    زر فيهم. هادشي كان كيخلي بوابة الإعدادات تطيح ب «gear not found after dark».
+    """
+    if find(["الحزب", "السورة"], 3) is not None:
+        return True
+    w, h = screen()
+    shell("input tap %d %d" % (w // 2, h // 2))
+    time.sleep(1.0)
+    return find(["الحزب", "السورة"], 8) is not None
+
+
 def tap_text(texts, timeout=15, cls=None):
     n = find(texts, timeout, cls)
     if n is None:
@@ -374,6 +388,7 @@ def s_settings():
     # الوضع الداكن على صفحة فيها زخرفة عنوان سورة (الناس).
     if open_surah("سورة النَّاس"):
         shot("20b-banner-dark")
+    show_chrome()
     if not tap_text(["الإعدادات"], 15):
         raise RuntimeError("gear not found after dark")
     time.sleep(1)
@@ -437,6 +452,7 @@ def s_new_items():
     time.sleep(1)
 
     # favourites: favourite one surah from its number badge, then the heart shows only the favourites
+    show_chrome()
     tap_text(["السورة"], 15)
     time.sleep(1.2)
     if not tap_text(["إضافة إلى المفضلة"], 10):
@@ -691,6 +707,7 @@ def s_themes_gloss():
 
 def open_surah(label, max_swipes=45):
     """Open a surah from the picker by scrolling to its row and tapping it (deterministic page jump)."""
+    show_chrome()
     if not tap_text(["السورة"], 15):
         raise RuntimeError("surah tab not found")
     time.sleep(1.2)
