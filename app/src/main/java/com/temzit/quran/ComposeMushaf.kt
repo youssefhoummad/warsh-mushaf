@@ -146,6 +146,7 @@ fun ComposeMushaf(
         else -> isSystemInDarkTheme()
     }
     val pal = if (dark) DarkPalette else LightPalette
+    val landscapeNow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // الصفحة اللي كنبداو منها: المحفوظة ف الإعدادات، ماشي اللي كانت فاش تحل التطبيق. هكذا
     // الدوران من الأفقي للعمودي (و العكس) كيرجع لنفس الصفحة، و حتى إلا تعاود خلق النشاط.
     val startPage = prefs.getInt("last_page", initialPage).coerceIn(1, pages.size)
@@ -297,11 +298,15 @@ fun ComposeMushaf(
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
-            // اللون هو خلفية التطبيق ف الحالتين، و المحتوى كيرسم فوقهم ماشي تحتهم.
+            // شريط الحالة: خلفية التطبيق ف الحالتين.
             @Suppress("DEPRECATION")
             w.statusBarColor = pal.bg.toArgb()
+            // شريط التنقل: ف العمودي كياخد لون الشريط السفلي، حيت الشريط السفلي ملتصق بأسفل
+            // الشاشة و مساحة الزر (الپيل) كتكمل بلونه. كان كياخد لون الخلفية، فكان كيبان
+            // شريط أفتح تحت الشريط السفلي. ف الأفقي كيبقى لون الصفحة، حيت الصفحة كتمتد تحته.
             @Suppress("DEPRECATION")
-            w.navigationBarColor = pal.bg.toArgb()
+            w.navigationBarColor =
+                (if (landscapeNow) pal.bg else pal.bottomBar).toArgb()
             w.isNavigationBarContrastEnforced = false
         }
     }
