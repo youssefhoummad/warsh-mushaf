@@ -100,14 +100,15 @@ def show_chrome():
     """الأشرطة (زر الإعدادات، البحث، الشريط السفلي) كتتخبى بلمسة على الصفحة.
 
     من بعد ما كتنسد نافذة، اللمسة اللي كتسدها كتخبي الأشرطة، فكنرجعوهم قبل ما نقلبو على
-    زر فيهم. هادشي كان كيخلي بوابة الإعدادات تطيح ب «gear not found after dark».
+    زر فيهم. هادشي كان كيخلي بوابات الإعدادات و السور تطيح ب «not found».
     """
-    if find(["الحزب", "السورة"], 3) is not None:
-        return True
-    w, h = screen()
-    shell("input tap %d %d" % (w // 2, h // 2))
-    time.sleep(1.0)
-    return find(["الحزب", "السورة"], 8) is not None
+    for _ in range(3):
+        if find(["الحزب", "السورة"], 3) is not None:
+            return True
+        w, h = screen()
+        shell("input tap %d %d" % (w // 2, h // 2))
+        time.sleep(1.2)
+    return find(["الحزب", "السورة"], 5) is not None
 
 
 def tap_text(texts, timeout=15, cls=None):
@@ -371,6 +372,7 @@ def s_page():
 
 
 def s_settings():
+    show_chrome()
     if not tap_text(["الإعدادات"], 15):
         raise RuntimeError("gear not found on the reader")
     time.sleep(1.2)
@@ -406,6 +408,7 @@ def s_new_items():
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
+    show_chrome()
     w, h = screen()
     shot("30-reader-bars")
     shell("input tap %d %d" % (w // 2, h // 2))
@@ -735,6 +738,7 @@ def open_surah(label, max_swipes=45):
 def s_banner_pages():
     """زخرفة عنوان السورة على الجهاز: الصفحة 2 (البقرة) و الصفحة 604 (الناس)."""
     launch()
+    show_chrome()
     if find(["الحزب"], 40) is None:
         raise RuntimeError("reader did not open")
     if not open_surah("سورة البَقَرَة"):
