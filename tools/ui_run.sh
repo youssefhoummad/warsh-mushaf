@@ -46,7 +46,9 @@ python3 tools/drive.py "$APK" 2>&1 | tee shots/drive.log
 STATUS=${PIPESTATUS[0]}
 # Extra check: do the page and hizb windows really move the reader, dark status bar, mid-drag page, close button.
 if [ "${REGRESS:-1}" != "0" ]; then
-  python3 tools/regress.py 2>&1 | tee shots/regress.log
+  # regress.py وحدو كيتعطى سقف 20 دقيقة: مرة بقى 28 دقيقة كيقلب و سدّ الفحص كامل حتى تسنا سقف
+  # الـworkflow. إلا طلع على السقف كيتحسب أحمر، و كيبان ف اللوغ بلي هو اللي توقف.
+  timeout 1200 python3 tools/regress.py 2>&1 | tee shots/regress.log
   RSTATUS=${PIPESTATUS[0]}
   # بوابة السحب: إلا خابت (صفحة كتدخل خاوية ف شي اتجاه)، الفحص كامل كيفشل.
   if [ "$RSTATUS" -ne 0 ]; then STATUS=$RSTATUS; fi

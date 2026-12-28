@@ -514,12 +514,10 @@ def s_new_items():
     w, h = screen()
     swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.30), 400)
     time.sleep(0.8)
-    # the licences row opens through its own action button, not by tapping the title
-    if not tap_text(["التراخيص"], 10):
+    # the licences row opens through its own action button, not by tapping the title;
+    # the row can sit below the fold now that settings has a tafsir section.
+    if not tap_settings_row("التراخيص"):
         raise RuntimeError("licences row not found in settings")
-    time.sleep(1)
-    if not tap_text(["عرض"], 10):
-        raise RuntimeError("the licences action button was not found")
     time.sleep(1.2)
     if find(["مجمع الملك فهد"], 8) is None:
         raise RuntimeError("licences window did not open")
@@ -667,22 +665,7 @@ def s_listening():
     shot("48-reciter-picked")
     # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت). قسم «الاستماع» زاد طول
     # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة حتى يبان.
-    w2, h2 = screen()
-    found = False
-    for _ in range(5):
-        rows = nodes(dump())
-        label = [n for n in rows if "التلاوات المنزلة" in n["text"] or "التلاوات المنزلة" in n["desc"]]
-        # «عرض» كاينة ف صف التراخيص و ف صف التلاوات: كندوسو على اللي قريبة من صف التلاوات.
-        actions = [n for n in rows if n["text"].strip() == "عرض" or n["desc"].strip() == "عرض"]
-        if label and actions:
-            target = min(actions, key=lambda a: abs(a["y"] - label[0]["y"]))
-            if abs(target["y"] - label[0]["y"]) < 90:
-                tap_node(target)
-                found = True
-                break
-        swipe(w2 // 2, int(h2 * 0.66), w2 // 2, int(h2 * 0.30), 400)
-        time.sleep(0.8)
-    if not found:
+    if not tap_settings_row("التلاوات المنزلة"):
         raise RuntimeError("downloads control not found in settings")
     time.sleep(1.2)
     shot("49-downloads-window")
@@ -751,8 +734,10 @@ def open_surah(label, max_swipes=18):
     for _ in range(10):
         swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
         time.sleep(0.2)
+    bare = label.replace("سورة ", "").strip()
+    labels = [label] + ([bare] if bare and bare != label else [])
     for _ in range(max_swipes):
-        n = find([label], 1)
+        n = find(labels, 1)
         if n is not None:
             tap_node(n)
             time.sleep(2.5)
@@ -767,6 +752,44 @@ def open_surah(label, max_swipes=18):
                 time.sleep(0.2)
         swipe(w // 2, int(h * 0.60), w // 2, int(h * 0.38), 300)
         time.sleep(0.35)
+    return False
+
+
+def ink_in(path, lo=0.30, hi=0.75, xlo=0.10, xhi=0.90):
+    """قداش من بيكسل الحبر ف وسط الإطار: بوابه على نافذة فيها نص ماشي شاشة خاوية."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
+    y0, y1, x0, x1 = int(h * lo), int(h * hi), int(w * xlo), int(w * xhi)
+    samples = sorted(px[x, y] for y in range(y0, y1, 9) for x in range(x0, x1, 9))
+    bg = samples[len(samples) // 2]
+    return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
+
+
+def tap_settings_row(label, attempts=8):
+    """كيقلب على صف ف الإعدادات و كيدوس على زرّو (عرض/تغيير)، مع التمرير داخل النافذة.
+
+    الإعدادات ولّات فيها أقسام أكثر (التفسير)، فصف «التراخيص» ولا «التلاوات المنزلة» يمكن
+    يكون تحت الشاشة. كنمرّرو حتى يبان، و كنختارو الزر اللي ف نفس الصف.
+    """
+    w, h = screen()
+    for _ in range(attempts):
+        rows = nodes(dump())
+        lab = [n for n in rows if label in n["text"] or label in n["desc"]]
+        if lab:
+            acts = [n for n in rows if n["text"].strip() in ("عرض", "تغيير", "تنزيل", "حذف")
+                    or n["desc"].strip() in ("عرض", "تغيير", "تنزيل", "حذف")]
+            if acts:
+                target = min(acts, key=lambda a: abs(a["y"] - lab[0]["y"]))
+                if abs(target["y"] - lab[0]["y"]) < 110:
+                    tap_node(target)
+                    return True
+            # بلا زر: كنضغطو على الصف نفسه
+            tap_node(lab[0])
+            return True
+        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.40), 350)
+        time.sleep(0.6)
     return False
 
 
@@ -834,7 +857,7 @@ def s_tafsir():
                 raise RuntimeError("window for %s is not reading from the pack" % spec)
             if find(["تعذر تحميل التفسير"], 2) is not None:
                 raise RuntimeError("offline window for %s shows the network error" % spec)
-            ink = band_ink(os.path.join(SHOTS, "56-tafsir-%s-offline.png" % tag), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
+            ink = ink_in(os.path.join(SHOTS, "56-tafsir-%s-offline.png" % tag), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
             note("tafsir %s ink in the middle band: %d px" % (tag, ink))
             if ink < 400:
                 raise RuntimeError("tafsir window for %s looks empty (ink %d)" % (spec, ink))
