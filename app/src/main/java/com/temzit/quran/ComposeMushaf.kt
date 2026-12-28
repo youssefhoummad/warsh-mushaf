@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -630,7 +631,9 @@ fun ComposeMushaf(
                 // نفس مكان قائمة التطبيق السابق. زر البحث كيجي فاليسار فمرحلة البحث.
                 AnimatedVisibility(visible = chromeVisible && !search.open, enter = fadeIn(), exit = fadeOut(),
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).zIndex(2f)) {
-                Box(Modifier.fillMaxWidth().height(Dp(48f))) {
+                // الشريط كيدوز تحت شريط الحالة (المحتوى كيمتد تحت الشريطين)، فبلا هاد
+                // الحشو زر الإعدادات و البحث كانو كيتخباو تحت شريط الحالة و ما كيتلمسوش.
+                Box(Modifier.fillMaxWidth().statusBarsPadding().height(Dp(48f))) {
                     Box(
                         Modifier.align(androidx.compose.ui.Alignment.CenterStart).size(Dp(48f)).clip(CircleShape)
                             .clickable { window = if (window == "الإعدادات") "" else "الإعدادات" }
