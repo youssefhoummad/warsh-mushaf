@@ -631,9 +631,10 @@ fun ComposeMushaf(
                 // نفس مكان قائمة التطبيق السابق. زر البحث كيجي فاليسار فمرحلة البحث.
                 AnimatedVisibility(visible = chromeVisible && !search.open, enter = fadeIn(), exit = fadeOut(),
                     modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).zIndex(2f)) {
-                // الشريط كيدوز تحت شريط الحالة (المحتوى كيمتد تحت الشريطين)، فبلا هاد
-                // الحشو زر الإعدادات و البحث كانو كيتخباو تحت شريط الحالة و ما كيتلمسوش.
-                Box(Modifier.fillMaxWidth().statusBarsPadding().height(Dp(48f))) {
+                // بلا حشو ديال شريط الحالة: ف العمودي النافذة مرسومة تحت شريط الحالة من
+                // الأصل (النظام كيدير الحساب)، فالحشو كان كيزيد المسافة مرة أخرى و يهبط
+                // الأزرار على أول سطر من المصحف. علو الشريط = علو زر (48dp) و السلام.
+                Box(Modifier.fillMaxWidth().height(Dp(48f))) {
                     Box(
                         Modifier.align(androidx.compose.ui.Alignment.CenterStart).size(Dp(48f)).clip(CircleShape)
                             .clickable { window = if (window == "الإعدادات") "" else "الإعدادات" }
