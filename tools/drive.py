@@ -737,38 +737,36 @@ def s_themes_gloss():
 
 
 
-def open_surah(label, max_swipes=45):
-    """Open a surah from the picker by scrolling to its row and tapping it (deterministic page jump)."""
+def open_surah(label, max_swipes=18):
+    """يفتح سورة من نافذة السور بالتمرير حتى الصف ثم يضغط عليه.
+
+    سحب قصير داخل القائمة فقط: السحب الطويل من وسط النافذة للتحت كيسدها (سحب للإغلاق).
+    و العدد محدود: بوابة كتقلب 18 مرة و تقول «ما لقيتها» عوض ما تكلّي الفحص كامل.
+    """
     show_chrome()
     if not tap_text(["السورة"], 15):
         raise RuntimeError("surah tab not found")
     time.sleep(1.2)
     w, h = screen()
-    # القائمة كتحل على الصفحة الحالية: نطلعو للأول بسحب قصير داخل القائمة. السحب الطويل من
-    # وسط النافذة للتحت كيسدها (سحب للإغلاق)، و هادا اللي كان كيخلي البوابة تطيح بلا ما تفتح.
     for _ in range(10):
         swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
         time.sleep(0.2)
-    for step in (1, -1):
-        for _ in range(max_swipes):
-            n = find([label], 1)
-            if n is not None:
-                tap_node(n)
-                time.sleep(2.5)
-                return True
-            # النافذة تسدت (سحب زايد): كنحلوها من جديد و كنكملو من فوق.
-            if find(["عرض المفضلة فقط"], 1) is None and find(["الحزب"], 1) is not None:
-                if not tap_text(["السورة"], 10):
-                    return False
-                time.sleep(1.2)
-                for _ in range(6):
-                    swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
-                    time.sleep(0.2)
-            if step > 0:
-                swipe(w // 2, int(h * 0.60), w // 2, int(h * 0.36), 300)
-            else:
-                swipe(w // 2, int(h * 0.36), w // 2, int(h * 0.60), 300)
-            time.sleep(0.4)
+    for _ in range(max_swipes):
+        n = find([label], 1)
+        if n is not None:
+            tap_node(n)
+            time.sleep(2.5)
+            return True
+        # النافذة تسدت: كنحلوها مرة وحدة و كنكملو، و إلا كنقولوها بسرعة.
+        if find(["عرض المفضلة فقط"], 1) is None and find(["الحزب"], 1) is not None:
+            if not tap_text(["السورة"], 8):
+                return False
+            time.sleep(1.2)
+            for _ in range(4):
+                swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
+                time.sleep(0.2)
+        swipe(w // 2, int(h * 0.60), w // 2, int(h * 0.38), 300)
+        time.sleep(0.35)
     return False
 
 
