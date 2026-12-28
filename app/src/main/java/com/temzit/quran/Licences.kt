@@ -54,6 +54,14 @@ internal fun LicencesWindow(onClose: () -> Unit) {
             Text("خطوط مصحف ورش - مجمع الملك فهد", color = pal.strong, fontSize = 18.sp, fontFamily = AppType.ui)
             Text(eula, color = pal.ink, fontSize = 13.sp, lineHeight = 21.sp,
                 modifier = Modifier.padding(top = 10.dp))
+            // تفسير الآية: نص خارجي كيتجاب وقت الضغط، ماشي محفوظ ف التطبيق.
+            Spacer(Modifier.height(18.dp))
+            Text("تفسير ابن كثير - quranpedia.net", color = pal.strong, fontSize = 18.sp, fontFamily = AppType.ui)
+            Text(
+                "نص «تفسير القرآن العظيم» لابن كثير من موقع quranpedia.net، يُجلب عند الطلب وقت الضغط على زر التفسير ولا يُحفظ في التطبيق ولا يأتي معه.",
+                color = pal.ink, fontSize = 13.sp, lineHeight = 21.sp,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
         Spacer(Modifier.height(28.dp))
     }

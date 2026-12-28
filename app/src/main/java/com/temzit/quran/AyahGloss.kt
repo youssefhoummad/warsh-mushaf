@@ -92,6 +92,8 @@ internal class AyahGlossState {
     internal var rangeFor: ((Ayah, AyahRangeMode, Int) -> List<Ayah>)? = null
     /** مشغل التلاوة: عايش مع الحالة ماشي مع النافذة، فالتلاوة كتكمل فاش كتسد النافذة. */
     internal var audio: AyahPlayer? = null
+    /** تفسير الآية (Tafsir.kt): زر ف هاد النافذة كيحل نافذة التفسير فوقها. */
+    internal var tafsir: TafsirState? = null
 
     fun show(ayah: Ayah, words: List<Pair<String, String?>>, word: Int = -1) {
         this.ayah = ayah
@@ -137,6 +139,17 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     val state = remember { AyahGlossState() }
     val resolver = remember(context) { AyahResolver(context) }
     state.audio = remember(context) { AyahPlayer(context) }
+    val tafsir = remember { TafsirState() }
+    state.tafsir = tafsir
+    // تشخيص: `--es tafsir 1:1` كيحل نافذة التفسير بلا ما تضرب على الزر.
+    LaunchedEffect(TafsirProbe.token) {
+        val spec = TafsirProbe.spec ?: return@LaunchedEffect
+        val parts = spec.split(":")
+        val s = parts.getOrNull(0)?.toIntOrNull() ?: return@LaunchedEffect
+        val a = parts.getOrNull(1)?.toIntOrNull() ?: return@LaunchedEffect
+        val ay = resolver.ayahOf(s, a) ?: return@LaunchedEffect
+        tafsir.openFor(ay)
+    }
     LaunchedEffect(state.pending) {
         val p = state.pending ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) { resolver.ayahAt(p[0], p[1], p[2]) }
@@ -328,6 +341,9 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                         Spacer(Modifier.height(16.dp))
                     }
                 }
+                // تفسير الآية كاملة من الشبكة (Tafsir.kt): إضافة تحت الشرح، الشرح ما تبدلش.
+                val tafsirState = state.tafsir
+                if (tafsirState != null) TafsirButton { tafsirState.openFor(a) }
             }
         }
     }

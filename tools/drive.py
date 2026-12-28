@@ -735,6 +735,45 @@ def open_surah(label, max_swipes=45):
     return False
 
 
+def s_tafsir():
+    """تفسير الآية: زر ف نافذة شرح الكلمة كيجيب تفسير ابن كثير من الشبكة وقت الضغط."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    show_chrome()
+    if not tap_text(["بحث"], 15):
+        raise RuntimeError("search icon not found")
+    time.sleep(1.5)
+    if not type_arabic("الحمد"):
+        raise RuntimeError("Arabic input needs the ADBKeyboard IME")
+    time.sleep(3)
+    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    if not rows:
+        raise RuntimeError("no search result rows")
+    long_press(rows[0]["x"], rows[0]["y"])
+    time.sleep(1.5)
+    w, h = screen()
+    shell("input tap %d %d" % (int(w * 0.5), int(h * 0.62)))
+    time.sleep(1.5)
+    btn = find(["تفسير الآية"], 10)
+    if btn is None:
+        raise RuntimeError("tafsir button not found in the word window")
+    tap_node(btn)
+    # النافذة كتعرض «جارٍ تحميل التفسير…» حتى يجيء النص من الشبكة.
+    for _ in range(25):
+        time.sleep(1.0)
+        if find(["جارٍ تحميل التفسير"], 1) is None:
+            break
+    time.sleep(1.0)
+    shot("53-tafsir")
+    if find(["تفسير ابن كثير"], 5) is None:
+        raise RuntimeError("tafsir window did not open")
+    if find(["تعذر تحميل التفسير"], 2) is not None:
+        raise RuntimeError("tafsir fetch failed on the emulator (network, not the app)")
+    if find(["لا يوجد تفسير لهذه الآية"], 2) is not None:
+        raise RuntimeError("tafsir came back empty for an ayah that has an entry")
+
+
 def s_banner_pages():
     """زخرفة عنوان السورة على الجهاز: الصفحة 2 (البقرة) و الصفحة 604 (الناس)."""
     launch()
@@ -768,6 +807,7 @@ def main():
     step("settings", s_settings)
     step("listening", s_listening)
     step("themes-gloss", s_themes_gloss)
+    step("tafsir", s_tafsir)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)

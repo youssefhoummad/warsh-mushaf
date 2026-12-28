@@ -487,6 +487,8 @@ fun ComposeMushaf(
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.
                     GlossOverlay(gloss)
                     AyahGlossHost(ayahGloss, windowBottomPad(inner, barPx, LocalDensity.current), reciter.key)
+                    // تفسير الآية: كيحل فوق نافذة شرح الكلمة، و فاش كتسد كترجع الشرح كيف ما كان.
+                    ayahGloss.tafsir?.let { t -> TafsirHost(t, windowBottomPad(inner, barPx, LocalDensity.current)) }
 
                     if (window.isNotEmpty()) {
                         WindowLayer(onDismiss = { window = "" }) { drag ->
