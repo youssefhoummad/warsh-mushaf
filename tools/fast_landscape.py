@@ -364,7 +364,9 @@ def main():
         im = Image.open(path).convert("L")
         w, h = im.size
         px = im.load()
-        x0, x1 = (int(w * 0.90), w) if _buttons_right else (0, int(w * 0.10))
+        # الهامش الحقيقي برا الصفحة: 5% من العرض. الأزرار دايرة 127px مركزها ف الهامش،
+        # فقوسها اللي برا الصفحة هو اللي كيتقاس؛ الجزء اللي فوق النص ما كيتحسبش.
+        x0, x1 = (int(w * 0.955), w) if _buttons_right else (0, int(w * 0.045))
         xs = list(range(x0, x1, 3))
         ys = list(range(0, h, 3))
         vals = [px[x, y] for y in ys for x in xs]
@@ -463,11 +465,15 @@ def main():
             v = sorted(px[x, y] for x in range(0, w, 17))
             return v[len(v) // 2]
 
-        top, bot = median(3), median(h - 4)
-        note("%s: bar rows top %d bottom %d" % (tag, top, bot))
-        # الجوج خاصهم يكونو نفس اللون (خلفية التطبيق)، ماشي واحد منهم أسود.
-        if abs(top - bot) > 16:
-            FAIL.append("%s:bars-not-the-same-colour" % tag)
+        # كل حافة خاصها تكون بحال اللي حداها: بلا شريط بلون آخر (لا فوق لا تحت).
+        top, near_top = median(3), median(int(h * 0.05))
+        bot, near_bot = median(h - 4), median(int(h * 0.95))
+        note("%s: bars top %d vs content %d / bottom %d vs content %d"
+             % (tag, top, near_top, bot, near_bot))
+        if abs(top - near_top) > 16:
+            FAIL.append("%s:status-bar-not-the-content-colour" % tag)
+        if abs(bot - near_bot) > 16:
+            FAIL.append("%s:nav-bar-not-the-content-colour" % tag)
 
     # الهامش ف الأفقي: الاسم فوق، الرقم تحت، بجوج أفقيين، و بجوج مقروءين.
     def check_margin(tag, shot):
