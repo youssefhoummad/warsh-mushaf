@@ -91,6 +91,9 @@ internal class TafsirState {
     /** السبب القصير اللي كيبان تحت الرسالة: شبكة، ولا رد غير متوقع، ولا ربع بلا تفسير. */
     var reason by mutableStateOf("")
         internal set
+    /** النص جاء من حزمة التفسير المحلية، ماشي من الشبكة. */
+    var fromPack by mutableStateOf(false)
+        internal set
 
     var generation by mutableIntStateOf(0)
         private set
@@ -112,6 +115,7 @@ internal class TafsirState {
         text = null
         failed = false
         reason = ""
+        fromPack = false
         generation++
         ask = surah to number
     }
@@ -373,10 +377,23 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
 
     LaunchedEffect(state.generation) {
         val ask = state.ask ?: return@LaunchedEffect
+        // الحزمة المحلية أولاً: إلا كانت السورة فيها، ما كاين حتى طلب للشبكة.
+        val packed = runCatching { withContext(Dispatchers.IO) { TafsirPack.text(context, ask.first) } }.getOrNull()
+        if (!state.open || state.surah != ask.first || state.number != ask.second) return@LaunchedEffect
+        if (packed != null) {
+            android.util.Log.i("TAFSIR", "surah ${ask.first} from the local pack (${packed.length} chars)")
+            state.quarterLine = ""
+            state.fromPack = true
+            state.text = packed
+            state.failed = false
+            state.loading = false
+            return@LaunchedEffect
+        }
         val result = runCatching { withContext(Dispatchers.IO) { loadQuarter(context, ask.first, ask.second) } }
         if (!state.open || state.surah != ask.first || state.number != ask.second) return@LaunchedEffect
         result.fold(
             onSuccess = { (title, text) ->
+                state.fromPack = false
                 state.quarterLine = title
                 state.text = text
                 state.failed = false
@@ -415,6 +432,12 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                     Text(state.quarterLine, color = pal.accent, fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                }
+                // من وين جاء النص: الحزمة المحلية ولا الشبكة.
+                if (state.fromPack) {
+                    Text("من حزمة التفسير المحلية", color = pal.muted, fontSize = 11.sp,
+                        fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
                 }
                 // الآية اللي ضغط عليها، بخط المصحف، فوق الشرح.
                 Text(state.ayahText, color = pal.ink, fontFamily = pageFont, fontSize = 24.sp,

@@ -1781,6 +1781,11 @@ internal fun SettingsWindow(
     reciterName: String,
     downloadsCount: Int,
     downloadsSize: String,
+    tafsirStatus: String,
+    tafsirAction: String,
+    tafsirBusy: Boolean,
+    tafsirError: String?,
+    onTafsirPack: () -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
@@ -1812,6 +1817,16 @@ internal fun SettingsWindow(
                     if (downloadsCount == 0) "لا شيء محفوظ بعد. تشغيل سورة مرة واحدة كيحفظها."
                     else "$downloadsCount سورة · $downloadsSize",
                     control = { SettingsAction("عرض", pal) { onOpenDownloads() } })
+            }
+            Spacer(Modifier.height(18.dp))
+            // التفسير: حزمة محلية تُنزَّل من داخل التطبيق، بلا منتقي ملفات. النص ما كيدخلش للـAPK.
+            SettingsSection("التفسير", pal) {
+                SettingsRow("تفسير قصار السور", pal,
+                    tafsirError ?: tafsirStatus,
+                    control = {
+                        if (tafsirBusy) Text("جارٍ التنزيل…", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
+                        else SettingsAction(tafsirAction, pal) { onTafsirPack() }
+                    })
             }
             Spacer(Modifier.height(18.dp))
             // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.

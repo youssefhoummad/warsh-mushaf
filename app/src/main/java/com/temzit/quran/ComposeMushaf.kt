@@ -241,6 +241,10 @@ fun ComposeMushaf(
     // البحث: حالته و زرّه و نتائجه ف SearchFeature.kt. شرح الكلمة: WordGloss.kt.
     // النقر على الآية لشرح كلماتها: AyahGloss.kt، ف الوضع العمودي وحده.
     val ayahGloss = rememberAyahGlossState(context)
+    // حزمة التفسير: الحالة ف الواجهة فقط، و التنزيل ف خيط الخلفية (TafsirPack.kt).
+    var tafsirPackBusy by remember { mutableStateOf(false) }
+    var tafsirPackError by remember { mutableStateOf<String?>(null) }
+    var tafsirPackTick by remember { mutableIntStateOf(0) }
     // التلاوة كتكمل فاش كتسد نافذة الشرح، و كتوقف فاش كتسد الشاشة.
     DisposableEffect(Unit) { onDispose { ayahGloss.audio?.stop() } }
     // نافذة الشرح كتحل فوق الشريط السفلي: الشريط كيبان معاها دايما، حتى إلا كان مخفي قبل.
@@ -522,6 +526,8 @@ fun ComposeMushaf(
                                 when (win) {
                                     "الإعدادات" -> {
                                         val saved = remember(downloadsTick) { player.downloads() }
+                                        val packTick = tafsirPackTick
+                                        val installed = remember(packTick) { TafsirPack.isInstalled(context) }
                                         SettingsWindow(
                                             themeMode = themeMode,
                                             onThemeMode = { mode ->
@@ -532,6 +538,30 @@ fun ComposeMushaf(
                                             reciterName = reciter.name,
                                             downloadsCount = saved.size,
                                             downloadsSize = formatSize(saved.sumOf { it.third }),
+                                            tafsirStatus = when {
+                                                installed -> "مثبّتة: ${TafsirPack.surahCount(context)} سورة · الإصدار ${TafsirPack.version(context)} · ${TafsirPack.scope(context)}"
+                                                else -> "السور من النبأ إلى الناس. تُنزَّل مرة واحدة و تبقى في الجهاز."
+                                            },
+                                            tafsirAction = if (installed) "حذف" else "تنزيل",
+                                            tafsirBusy = tafsirPackBusy,
+                                            tafsirError = tafsirPackError,
+                                            onTafsirPack = {
+                                                if (tafsirPackBusy) return@SettingsWindow
+                                                if (TafsirPack.isInstalled(context)) {
+                                                    TafsirPack.remove(context)
+                                                    tafsirPackError = null
+                                                    tafsirPackTick++
+                                                } else {
+                                                    tafsirPackBusy = true
+                                                    tafsirPackError = null
+                                                    scope.launch {
+                                                        val err = withContext(Dispatchers.IO) { TafsirPack.downloadAndInstall(context) }
+                                                        tafsirPackBusy = false
+                                                        tafsirPackError = err
+                                                        tafsirPackTick++
+                                                    }
+                                                }
+                                            },
                                             onOpenReciters = { window = "القراء" },
                                             onOpenDownloads = { window = "التلاوات" },
                                             onClose = { window = "" },

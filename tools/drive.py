@@ -772,42 +772,83 @@ def open_surah(label, max_swipes=45):
     return False
 
 
-def s_tafsir():
-    """تفسير الآية: زر ف نافذة شرح الكلمة كيجيب شرح الربع من كتاب المكي الناصري (الكتاب 471)."""
-    # الطريق عبر البحث و الضغطة المطولة كان كيطيح ف بعض المرات (النافذة كتسد قبل ما تتلمس
-    # الكلمة)، فكنحلو نافذة الشرح من نقطة الفحص اللي ف البناء التجريبي: --es gloss "1:1".
-    launch(["--es", "gloss", "1:1"])
+def _open_settings():
+    show_chrome()
+    if not tap_text(["الإعدادات"], 15):
+        raise RuntimeError("gear not found on the reader")
+    time.sleep(1.2)
+
+
+def s_tafsir_pack():
+    """حزمة التفسير: كتتنزّل من داخل التطبيق (بلا منتقي الملفات) و كتتركب بتحقق sha256."""
+    launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
-    btn = find(["تفسير الآية"], 20)
-    if btn is None:
-        raise RuntimeError("tafsir button not found in the word window")
-    shot("52b-tafsir-button")
-    tap_node(btn)
-    # النافذة كتعرض «جارٍ تحميل التفسير…» حتى يجيء النص من الشبكة.
-    for _ in range(30):
-        time.sleep(1.0)
-        if find(["جارٍ تحميل التفسير"], 1) is None:
-            break
-    time.sleep(1.0)
-    shot("53-tafsir")
-    if find(["تفسير الآية"], 5) is None:
-        raise RuntimeError("tafsir window did not open")
-    if find(["تعذر تحميل التفسير"], 2) is not None:
-        raise RuntimeError("tafsir fetch failed on the emulator (network, not the app)")
-    # الربع لازم يبان ف العنوان: «الربع الأول من الحزب الأول».
-    if find(["الربع"], 3) is None:
-        raise RuntimeError("quarter line missing in the tafsir window")
-    # الشرح خاصو يكون نص حقيقي: حبر ف وسط النافذة، ماشي شاشة خاوية.
-    ink = band_ink(os.path.join(SHOTS, "53-tafsir.png"), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
-    note("tafsir ink in the middle band: %d px" % ink)
-    if ink < 400:
-        raise RuntimeError("tafsir window looks empty (ink %d)" % ink)
-    # التمرير: النص خاصو يتحرك بلا ما يتقطع.
+    _open_settings()
     w, h = screen()
-    swipe(w // 2, int(h * 0.70), w // 2, int(h * 0.35), 400)
-    time.sleep(1.0)
-    shot("53b-tafsir-scrolled")
+    node = None
+    for _ in range(8):
+        node = find(["تفسير قصار السور"], 2)
+        if node is not None:
+            break
+        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.42), 300)
+        time.sleep(0.5)
+    if node is None:
+        raise RuntimeError("tafsir pack row not found in settings")
+    shot("54-settings-tafsir")
+    if not tap_text(["تنزيل"], 10):
+        raise RuntimeError("download button not found in the tafsir row")
+    done = False
+    for _ in range(90):
+        time.sleep(1)
+        if find(["مثبّتة"], 1) is not None:
+            done = True
+            break
+        if find(["تعذر تنزيل الحزمة", "ما كتطابقش", "لم تُثبَّت"], 1) is not None:
+            break
+    shot("55-tafsir-pack-installed")
+    if not done:
+        raise RuntimeError("tafsir pack did not install")
+
+
+def s_tafsir():
+    """تفسير الآية من الحزمة المحلية و الهاتف بلا شبكة: سورتان، و النص خاصو يبان."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    # الحزمة خاصها تكون مثبتة من البوابة اللي قبل، و إلا ما كاينش معنى لهاد الفحص.
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(4)
+    try:
+        for spec, tag in (("112:1", "112"), ("78:1", "78")):
+            launch(["--es", "gloss", spec])
+            if find(["الحزب"], 60) is None:
+                raise RuntimeError("reader did not open for %s" % spec)
+            btn = find(["تفسير الآية"], 20)
+            if btn is None:
+                raise RuntimeError("tafsir button not found for %s" % spec)
+            tap_node(btn)
+            # من الحزمة: النص كيبان دغيا، بلا «جارٍ تحميل».
+            time.sleep(3.5)
+            shot("56-tafsir-%s-offline" % tag)
+            if find(["من حزمة التفسير المحلية"], 4) is None:
+                raise RuntimeError("window for %s is not reading from the pack" % spec)
+            if find(["تعذر تحميل التفسير"], 2) is not None:
+                raise RuntimeError("offline window for %s shows the network error" % spec)
+            ink = band_ink(os.path.join(SHOTS, "56-tafsir-%s-offline.png" % tag), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
+            note("tafsir %s ink in the middle band: %d px" % (tag, ink))
+            if ink < 400:
+                raise RuntimeError("tafsir window for %s looks empty (ink %d)" % (spec, ink))
+        # التمرير داخل النص: خاصو يتحرك بلا ما يتقطع.
+        w, h = screen()
+        swipe(w // 2, int(h * 0.70), w // 2, int(h * 0.35), 400)
+        time.sleep(1.0)
+        shot("57-tafsir-scrolled")
+    finally:
+        shell("svc wifi enable")
+        shell("svc data enable")
+        time.sleep(6)
 
 
 def s_banner_pages():
@@ -849,6 +890,7 @@ def main():
     step("settings", s_settings)
     step("listening", s_listening)
     step("themes-gloss", s_themes_gloss)
+    step("tafsir-pack", s_tafsir_pack)
     step("tafsir", s_tafsir)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
