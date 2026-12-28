@@ -52,6 +52,18 @@ class ComposeMushafActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /** الشريطان: ف الأفقي المحتوى تحتهم، و ف العمودي النظام كيدير الحساب (كما كان قبل). */
+    private fun applyWindowMode() {
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, !landscape)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyWindowMode()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -75,9 +87,10 @@ class ComposeMushafActivity : ComponentActivity() {
         // الوضع الأفقي كيمتد تحت القصّة باش الصفحة تاخد العرض كامل.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
             if (themeIsDark(this)) 0xFF1D1C1B.toInt() else 0xFFFDFBF7.toInt()))
-        // المحتوى كيدوز تحت شريطي النظام (مرة وحدة هنا، ماشي ف كل تركيب): الصفحة كتوصل
-        // لحافة الشاشة، و الشريطان كياخدو لون الخلفية من ComposeMushaf.
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        // ف الأفقي وحدو المحتوى كيدوز تحت شريطي النظام، باش الصفحة توصل لحافة الشاشة و
+        // الهوامش ياخدو مكانهم. ف العمودي كنخليو النظام كيدير الحساب كما كان: الصفحة كتبدا
+        // تحت شريط الحالة، و أزرار البحث و الإعدادات فبلاصتهم، بلا شي تراكب على النص.
+        applyWindowMode()
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode =
