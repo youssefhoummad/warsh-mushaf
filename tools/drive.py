@@ -466,7 +466,9 @@ def s_new_items():
         raise RuntimeError("favourites filter not found")
     time.sleep(1.2)
     shot("37-surah-favourites-only")
-    rows = [n for n in nodes(dump()) if n["text"].startswith("سورة")]
+    # كل صف ف نافذة السور فيه زر استماع: عدّاد الصفوف هو عدّاد هاد الأزرار (اسم السورة
+    # مكتوب بخط الزخرفة، فما كنحسبوهش على النص).
+    rows = [n for n in nodes(dump()) if "استماع" in n["text"] or "استماع" in n["desc"]]
     if len(rows) != 1:
         raise RuntimeError("the favourites filter left %d surah rows, expected 1" % len(rows))
     tap_text(["عرض كل السور"], 10)
@@ -624,7 +626,9 @@ def s_listening():
         tap_text(["متابعة"], 8)
         time.sleep(1.5)
         shot("45-player-resumed")
-    # قائمة القراء من الإعدادات
+    # قائمة القراء من الإعدادات. الشريط السفلي كيبقى مع المشغل، و الشريط العلوي (الترس) يمكن
+    # يكون مخبي: كنرجعوه قبل ما نقلبو عليه، هاكا البوابة ما كتطيحش على حالة الفحص.
+    show_chrome()
     tap_text(["الإعدادات"], 15)
     time.sleep(1.2)
     shot("46-settings-listening")
@@ -715,11 +719,11 @@ def open_surah(label, max_swipes=45):
         raise RuntimeError("surah tab not found")
     time.sleep(1.2)
     w, h = screen()
-    # القائمة كتحل على الصفحة الحالية، و غالبا على اللخر: نطلعو للأول بسرعة قبل ما نقلبو.
-    for _ in range(6):
-        swipe(w // 2, int(h * 0.35), w // 2, int(h * 0.85), 120)
-        time.sleep(0.25)
-    # القائمة كتحل على الصفحة الحالية: مرة خاصنا نهبطو و مرة نطلعو.
+    # القائمة كتحل على الصفحة الحالية: نطلعو للأول بسحب قصير داخل القائمة. السحب الطويل من
+    # وسط النافذة للتحت كيسدها (سحب للإغلاق)، و هادا اللي كان كيخلي البوابة تطيح بلا ما تفتح.
+    for _ in range(10):
+        swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
+        time.sleep(0.2)
     for step in (1, -1):
         for _ in range(max_swipes):
             n = find([label], 1)
@@ -727,11 +731,19 @@ def open_surah(label, max_swipes=45):
                 tap_node(n)
                 time.sleep(2.5)
                 return True
+            # النافذة تسدت (سحب زايد): كنحلوها من جديد و كنكملو من فوق.
+            if find(["عرض المفضلة فقط"], 1) is None and find(["الحزب"], 1) is not None:
+                if not tap_text(["السورة"], 10):
+                    return False
+                time.sleep(1.2)
+                for _ in range(6):
+                    swipe(w // 2, int(h * 0.30), w // 2, int(h * 0.56), 120)
+                    time.sleep(0.2)
             if step > 0:
-                swipe(w // 2, int(h * 0.72), w // 2, int(h * 0.38), 350)
+                swipe(w // 2, int(h * 0.60), w // 2, int(h * 0.36), 300)
             else:
-                swipe(w // 2, int(h * 0.38), w // 2, int(h * 0.72), 350)
-            time.sleep(0.5)
+                swipe(w // 2, int(h * 0.36), w // 2, int(h * 0.60), 300)
+            time.sleep(0.4)
     return False
 
 
