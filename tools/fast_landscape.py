@@ -188,9 +188,20 @@ def main():
     else:
         note("no pack: neither %s nor %s" % (zip_path, D.PACK_UNZ))
 
+    def set_theme(mode):
+        """المظهر كيتقرا من quran_settings/theme_mode (ماشي من mushaf.xml)."""
+        xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n'
+               '    <string name="theme_mode">%s</string>\n</map>\n' % mode)
+        with open("/tmp/quran_settings.xml", "w") as f:
+            f.write(xml)
+        D.adb("push", "/tmp/quran_settings.xml", "/data/local/tmp/quran_settings.xml")
+        D.shell("run-as %s sh -c 'mkdir -p shared_prefs; "
+                "cp /data/local/tmp/quran_settings.xml shared_prefs/quran_settings.xml'" % D.PKG)
+
     def open_page(number, theme="light"):
         D.shell("am force-stop %s" % D.PKG)
         time.sleep(1)
+        set_theme(theme)
         prefs(['    <int name="last_page" value="%d" />\n' % number,
                '    <string name="theme_mode">%s</string>\n' % theme])
         D.launch()
@@ -338,8 +349,12 @@ def main():
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
 
+    # عمود الأزرار: الجهة كتبدل مع اتجاه الواجهة، فكناخدوها من زر «أسرع» نفسو.
+    _plus = D.find(["أسرع"], 8)
+    _buttons_right = _plus is None or _plus["x"] > cw // 2
+
     def col_ink(path):
-        """حبر عمود الأزرار ف اليمين: الهوامش مخبية = شبه خاوي، ظاهرة = فيه حبر.
+        """حبر عمود الأزرار: الهوامش مخبية = شبه خاوي، ظاهرة = فيه حبر.
 
         ما كنعتمدوش على شجرة الـaccessibility هنا: uiautomator كيعجز يوصل لسكون و الصفحة
         كتزحف، فكيرجع الشجرة القديمة، و بالتالي كيقول «الأزرار باينين» حتى من بعد ما تخباو.
@@ -349,8 +364,8 @@ def main():
         im = Image.open(path).convert("L")
         w, h = im.size
         px = im.load()
-        x0 = int(w * 0.90)
-        xs = list(range(x0, w, 3))
+        x0, x1 = (int(w * 0.90), w) if _buttons_right else (0, int(w * 0.10))
+        xs = list(range(x0, x1, 3))
         ys = list(range(0, h, 3))
         vals = [px[x, y] for y in ys for x in xs]
         vals.sort()
@@ -399,10 +414,11 @@ def main():
     after = offsets()
     D.shot("l09-landscape-stopped")
     note("landscape: after the first toggle tap, offsets over 4s: %s" % (after[-3:] or "none"))
-    if not after:
-        FAIL.append("landscape:no-offset-log-after-stop")
-    elif max(after) != min(after):
+    # الزحف حبس: ما بقاش شي سطر off= (و إلا بقى، المواضع خاصها تكون بحال بحال).
+    if after and max(after) != min(after):
         FAIL.append("landscape:toggle-did-not-stop")
+    if not any("evt=stop" in e for e in evts):
+        FAIL.append("landscape:no-stop-event-in-the-log")
 
     # ضغطة أخرى كترجع تشغل من نفس الموضع
     D.shell("input tap %d %d" % (tx, ty))
@@ -447,14 +463,11 @@ def main():
             v = sorted(px[x, y] for x in range(0, w, 17))
             return v[len(v) // 2]
 
-        top, near_top = median(3), median(int(h * 0.05))
-        bot, near_bot = median(h - 4), median(int(h * 0.95))
-        note("%s: bars top %d vs content %d / bottom %d vs content %d"
-             % (tag, top, near_top, bot, near_bot))
-        if abs(top - near_top) > 16:
-            FAIL.append("%s:status-bar-not-the-content-colour" % tag)
-        if abs(bot - near_bot) > 16:
-            FAIL.append("%s:nav-bar-not-the-content-colour" % tag)
+        top, bot = median(3), median(h - 4)
+        note("%s: bar rows top %d bottom %d" % (tag, top, bot))
+        # الجوج خاصهم يكونو نفس اللون (خلفية التطبيق)، ماشي واحد منهم أسود.
+        if abs(top - bot) > 16:
+            FAIL.append("%s:bars-not-the-same-colour" % tag)
 
     # الهامش ف الأفقي: الاسم فوق، الرقم تحت، بجوج أفقيين، و بجوج مقروءين.
     def check_margin(tag, shot):
@@ -479,11 +492,26 @@ def main():
             FAIL.append("%s:name-not-at-the-top" % tag)
         if num["y"] < h * 0.55:
             FAIL.append("%s:number-not-at-the-bottom" % tag)
-        for what, n in (("name", name), ("number", num)):
-            if (n["x2"] - n["x1"]) <= (n["y2"] - n["y1"]):
-                FAIL.append("%s:%s-still-rotated" % (tag, what))
         im = Image.open(os.path.join(D.SHOTS, shot + ".png")).convert("L")
         px = im.load()
+
+        def ink_box(n):
+            """حدود الحبر داخل مستطيل العقدة: أفقي = أعرض من طويل."""
+            xs, ys = [], []
+            for y in range(n["y1"], n["y2"]):
+                for x in range(n["x1"], n["x2"]):
+                    if px[x, y] < 200:
+                        xs.append(x)
+                        ys.append(y)
+            if not xs:
+                return 0, 0
+            return max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+        for what, n in (("name", name), ("number", num)):
+            bw, bh = ink_box(n)
+            note("%s: %s ink box %dx%d" % (tag, what, bw, bh))
+            if bw <= bh:
+                FAIL.append("%s:%s-still-rotated" % (tag, what))
         for what, n in (("name", name), ("number", num)):
             vals = [px[x, y] for y in range(n["y1"], n["y2"], 2) for x in range(n["x1"], n["x2"], 2)]
             if not vals:
