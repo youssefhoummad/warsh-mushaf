@@ -75,6 +75,9 @@ class ComposeMushafActivity : ComponentActivity() {
         // الوضع الأفقي كيمتد تحت القصّة باش الصفحة تاخد العرض كامل.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
             if (themeIsDark(this)) 0xFF1D1C1B.toInt() else 0xFFFDFBF7.toInt()))
+        // المحتوى كيدوز تحت شريطي النظام (مرة وحدة هنا، ماشي ف كل تركيب): الصفحة كتوصل
+        // لحافة الشاشة، و الشريطان كياخدو لون الخلفية من ComposeMushaf.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode =

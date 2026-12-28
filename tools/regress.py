@@ -647,14 +647,14 @@ def main():
     sw, sh = D.screen()
     cw, ch = max(sw, sh), min(sw, sh)
     # حجم الزروا: من uiautomator بالبكسل، ماشي بالعين.
-    for label in ("أسرع", "أبطأ"):
-        n = D.find([label], 5)
+    for btn in ("أسرع", "أبطأ"):
+        n = D.find([btn], 5)
         if n is None:
             continue
         wpx, hpx = n["x2"] - n["x1"], n["y2"] - n["y1"]
-        note("landscape: %s button %dx%d px" % (label, wpx, hpx))
+        note("landscape: %s button %dx%d px" % (btn, wpx, hpx))
         if wpx < 70 or hpx < 100:
-            GATE_FAIL.append("landscape:small-" + label)
+            GATE_FAIL.append("landscape:small-" + btn)
     def auto_rate(tag, seconds=3.0):
         D.shell("logcat -c")
         time.sleep(1.5)

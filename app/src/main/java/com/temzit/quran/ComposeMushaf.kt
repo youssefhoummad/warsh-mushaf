@@ -291,7 +291,6 @@ fun ComposeMushaf(
     // كان شريط التنقل كياخد لون الشريط السفلي، فكان كيبان شريط بلون آخر تحت الصفحة.
     SideEffect {
         (rootView.context as? Activity)?.window?.let { w ->
-            WindowCompat.setDecorFitsSystemWindows(w, false)
             WindowCompat.getInsetsController(w, rootView).apply {
                 // أيقونات الشريطين: داكنة على الفاتح، فاتحة على الداكن.
                 isAppearanceLightStatusBars = !dark
