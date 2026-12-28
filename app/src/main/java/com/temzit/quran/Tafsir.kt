@@ -88,6 +88,9 @@ internal class TafsirState {
     /** الشبكة ولا الكتاب ما جاوبوش: رسالة قصيرة و زر إعادة المحاولة. */
     var failed by mutableStateOf(false)
         internal set
+    /** السبب القصير اللي كيبان تحت الرسالة: شبكة، ولا رد غير متوقع، ولا ربع بلا تفسير. */
+    var reason by mutableStateOf("")
+        internal set
 
     var generation by mutableIntStateOf(0)
         private set
@@ -108,6 +111,7 @@ internal class TafsirState {
         loading = true
         text = null
         failed = false
+        reason = ""
         generation++
         ask = surah to number
     }
@@ -230,7 +234,7 @@ internal object QuarterIndex {
         var page = 1
         var last = 1
         do {
-            val body = httpGet("https://api.quranpedia.net/v2/books/471/chapters?per_page=600&page=$page")
+            val body = httpGet("https://api.quranpedia.net/v2/books/471/chapters?per_page=600&page=$page", "chapters")
             val o = JSONObject(body)
             val data = o.optJSONArray("data") ?: break
             last = o.optJSONObject("meta")?.optInt("last_page", 1) ?: 1
@@ -257,7 +261,18 @@ internal object QuarterIndex {
 
 // ================================ الشبكة ================================
 
-private fun httpGet(url: String): String {
+/**
+ * خطأ التفسير: كيحمل سبب قصير بالعربية كيبان للمستخدم تحت الرسالة، و تفصيل تقني ف اللوغ.
+ * السبب القصير هو اللي كيخلي المستخدم (و حنا معاه) نعرفو واش المشكل ف الشبكة ولا ف الخادم
+ * ولا ف الكتاب، بلا ما نحتاجو نقراو اللوغ.
+ */
+internal const val REASON_NET = "تعذر الاتصال بالخادم"
+internal const val REASON_PARSE = "رد غير متوقع من الخادم"
+internal const val REASON_NODATA = "لا يوجد تفسير لهذا الربع في هذا الكتاب"
+
+internal class TafsirError(val reason: String, detail: String) : Exception(detail)
+
+private fun httpGet(url: String, step: String): String {
     val c = URL(url).openConnection() as HttpURLConnection
     try {
         c.connectTimeout = 12000
@@ -265,23 +280,38 @@ private fun httpGet(url: String): String {
         c.setRequestProperty("Accept", "application/json")
         c.setRequestProperty("User-Agent", "WarshMushaf")
         val code = c.responseCode
-        if (code !in 200..299) throw java.io.IOException("HTTP $code")
+        if (code !in 200..299) {
+            android.util.Log.w("TAFSIR", "step=$step http=$code url=$url")
+            throw TafsirError(REASON_NET, "step=$step HTTP $code")
+        }
         return c.inputStream.bufferedReader().use { it.readText() }
+    } catch (e: TafsirError) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("TAFSIR", "step=$step url=$url ex=${e.javaClass.simpleName}: ${e.message}")
+        throw TafsirError(REASON_NET, "step=$step ${e.javaClass.simpleName}: ${e.message}")
     } finally {
         c.disconnect()
     }
 }
 
-/** رقم الربع (1..240) اللي فيه الآية، من quranpedia. */
+/**
+ * رقم الربع (1..240) اللي فيه الآية، من quranpedia.
+ * `data` ف هاد الرد كائن واحد (ماشي لائحة): `/v2/ayahs/{key}` كيرجع آية وحدة.
+ */
 private fun fetchRubu(hafsKey: String): Int {
-    val body = httpGet("https://api.quranpedia.net/v2/ayahs/$hafsKey")
-    return JSONObject(body).getJSONArray("data").getJSONObject(0).optInt("rubu_al_hizb", 0)
+    val body = httpGet("https://api.quranpedia.net/v2/ayahs/$hafsKey", "ayah")
+    val root = JSONObject(body)
+    val one = root.optJSONObject("data") ?: root.optJSONArray("data")?.optJSONObject(0)
+        ?: throw TafsirError(REASON_PARSE, "no data for $hafsKey")
+    return one.optInt("rubu_al_hizb", 0)
 }
 
 /** نص الفصل كامل: الكتاب كيقسمه على صفحات، و هنا كنلصقوهم بالترتيب. */
 private fun fetchChapterText(chapterId: Int): String {
-    val body = httpGet("https://api.quranpedia.net/v2/books/471/passages?chapter=$chapterId")
-    val data: JSONArray = JSONObject(body).optJSONArray("data") ?: return ""
+    val body = httpGet("https://api.quranpedia.net/v2/books/471/passages?chapter=$chapterId", "passages")
+    val data: JSONArray = JSONObject(body).optJSONArray("data")
+        ?: throw TafsirError(REASON_PARSE, "no passages array for chapter $chapterId")
     val sb = StringBuilder()
     for (i in 0 until data.length()) {
         val t = cleanText(data.getJSONObject(i).optString("text", ""))
@@ -301,14 +331,17 @@ private fun cleanText(raw: String): String = raw
 
 /**
  * كل اللي كيتدار ف الضغطة: الآية ← رقم الربع ← فصل الربع ف الكتاب ← نصو.
- * كيرجع (عنوان الربع، النص)، ولا كيرمي إلا كان مشكل ف الشبكة ولا الربع ما عندوش فصل.
+ * كيرجع (عنوان الربع، النص)، ولا كيرمي TafsirError بسبب قصير و تفصيل للوغ.
  */
 private fun loadQuarter(context: android.content.Context, surah: Int, ayah: Int): Pair<String, String> {
     val hafs = AyahAudio.filesFor(context, surah, ayah).firstOrNull() ?: ayah
     val rubu = fetchRubu("$surah:$hafs")
-    if (rubu < 1) throw java.io.IOException("no quarter for $surah:$hafs")
+    if (rubu < 1) throw TafsirError(REASON_PARSE, "no quarter for $surah:$hafs")
     val ids = QuarterIndex.chapters(rubu)
-    if (ids.isEmpty()) throw java.io.IOException("no tafsir chapter for quarter $rubu")
+    if (ids.isEmpty()) {
+        android.util.Log.w("TAFSIR", "no tafsir chapter for quarter $rubu ($surah:$hafs)")
+        throw TafsirError(REASON_NODATA, "no chapter for quarter $rubu")
+    }
     val sb = StringBuilder()
     for (id in ids) {
         val part = fetchChapterText(id)
@@ -316,7 +349,8 @@ private fun loadQuarter(context: android.content.Context, surah: Int, ayah: Int)
         if (sb.isNotEmpty()) sb.append("\n\n")
         sb.append(part)
     }
-    if (sb.isEmpty()) throw java.io.IOException("empty quarter $rubu")
+    if (sb.isEmpty()) throw TafsirError(REASON_NODATA, "empty quarter $rubu")
+    android.util.Log.i("TAFSIR", "quarter $rubu for $surah:$hafs -> chapters $ids, ${sb.length} chars")
     return quarterLine(rubu) to sb.toString()
 }
 
@@ -349,7 +383,10 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                 state.loading = false
             },
             onFailure = { e ->
-                android.util.Log.w("TAFSIR", "quarter for ${ask.first}:${ask.second} failed: ${e.message}")
+                val err = e as? TafsirError
+                android.util.Log.w("TAFSIR", "quarter for ${ask.first}:${ask.second} failed: " +
+                    "${err?.reason ?: e.javaClass.simpleName} | ${e.message}")
+                state.reason = err?.reason ?: REASON_NET
                 state.failed = true
                 state.loading = false
             },
@@ -397,15 +434,27 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                         }
                         state.failed -> Column(Modifier.fillMaxWidth().padding(vertical = 18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("تعذر تحميل التفسير. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.",
+                            val noData = state.reason == REASON_NODATA
+                            Text(
+                                if (noData) "لا يوجد تفسير لهذا الربع في هذا الكتاب."
+                                else "تعذر تحميل التفسير. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.",
                                 color = pal.ink, fontSize = 15.sp, lineHeight = 24.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(14.dp))
-                            Text("إعادة المحاولة", color = pal.onAccent, fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui,
-                                modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(pal.accent)
-                                    .clickable { state.retry() }.padding(horizontal = 26.dp, vertical = 9.dp))
+                            // السبب القصير: باش المستخدم يعرف واش المشكل ف الشبكة ولا ف الخادم
+                            // ولا ف الكتاب، بلا ما يحتاج لوغ.
+                            if (state.reason.isNotEmpty() && !noData) {
+                                Text("(${state.reason})", color = pal.muted, fontSize = 12.sp,
+                                    fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                            }
+                            if (!noData) {
+                                Spacer(Modifier.height(14.dp))
+                                Text("إعادة المحاولة", color = pal.onAccent, fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui,
+                                    modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(pal.accent)
+                                        .clickable { state.retry() }.padding(horizontal = 26.dp, vertical = 9.dp))
+                            }
                         }
                         else -> {
                             Text(state.text ?: "", color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
