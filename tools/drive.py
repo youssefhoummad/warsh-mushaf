@@ -208,6 +208,9 @@ def dismiss_anr():
 
 
 def launch(extra=None):
+    # منتقي الملفات (DocumentsUI) كيبقى فوق التطبيق إلا ما تسدش: كنطفيوه قبل كل بوابة باش ما
+    # يبقاش هو الشاشة اللي كيشوفها الفحص.
+    shell("am force-stop com.android.documentsui")
     shell("am force-stop %s" % PKG)
     cmd = "am start -n %s/.ComposeMushafActivity" % PKG
     if extra:
@@ -241,10 +244,28 @@ def pick_pack(filename):
         tap_node(n)
         time.sleep(1.5)
     # the picker is gone once the app is the resumed activity again
+    back_to_app = False
     for _ in range(20):
         if PKG in shell("dumpsys activity activities | grep -m1 mResumedActivity"):
+            back_to_app = True
             break
         time.sleep(1)
+    if not back_to_app:
+        # منتقي الملفات ما رجعش التطبيق: نجرب مرة أخرى بالاسم، و إلا كنخرجو بيه و كنقولوها.
+        n2 = find([filename], 5)
+        if n2 is not None:
+            tap_node(n2)
+            time.sleep(2)
+            for _ in range(10):
+                if PKG in shell("dumpsys activity activities | grep -m1 mResumedActivity"):
+                    back_to_app = True
+                    break
+                time.sleep(1)
+    if not back_to_app:
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.5)
+        if PKG not in shell("dumpsys activity activities | grep -m1 mResumedActivity"):
+            raise RuntimeError("the file picker never handed %s to the app" % filename)
 
 
 # ---------------------------------------------------------------- steps
@@ -266,7 +287,8 @@ def s_installer():
 
 def s_bad_pack():
     pick_pack(BAD)
-    if find(["ما تركباتش", "الحزمة"], 40) is None:
+    # نص التطبيق: «لم تُثبَّت الحزمة: <السبب>». كنقلبو على هاد الجملة بحد ذاتها.
+    if find(["لم تُثبَّت الحزمة", "لم تثبت الحزمة"], 60) is None:
         raise RuntimeError("no failure message for the bad pack")
     shot("02-installer-bad-pack")
 
