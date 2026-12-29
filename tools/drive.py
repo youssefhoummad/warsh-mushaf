@@ -832,7 +832,9 @@ def color_counts(path, lo=0.30, hi=0.92, xlo=0.05, xhi=0.95):
     for y in range(y0, y1, 2):
         for x in range(x0, x1, 2):
             r, g, b = px[x, y]
-            if g > r + 16 and g > b + 10 and g > 70:
+            # الظل الزمردي ف 22% فوق خلفية كريمية: الفرق صغير، فالمعيار خاصو يكون دقيق
+            # ماشي صارم — كان كيعدّ 0 و التظليل باين للعين.
+            if g - max(r, b) >= 6 and g > 60:
                 green += 1
             elif r > g + 6 and g > b + 4 and r > 120 and b < 235:
                 gold += 1
