@@ -39,6 +39,69 @@ internal object TafsirPacks {
 
     val offers: List<Offer> = listOf(
         Offer(
+            id = "juz9",
+            title = "تفسير جزء 9 (الأعراف - الأنفال)",
+            scope = "7-8",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz9-v4/tafsir-juz9-v4.zip",
+            zipSha256 = "55e8a0c95c4eafc7567a69c694f42099807c9bd50bb14daeadc6adffaa5adef4",
+        ),
+        Offer(
+            id = "juz8",
+            title = "تفسير جزء 8 (الأنعام - الأعراف)",
+            scope = "6-7",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz8-v4/tafsir-juz8-v4.zip",
+            zipSha256 = "26c4b43b987261dfed1082fd5987cab768a91df754dbd74ee86dc66f8f96816f",
+        ),
+        Offer(
+            id = "juz7",
+            title = "تفسير جزء 7 (المائدة - الأنعام)",
+            scope = "5-6",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz7-v4/tafsir-juz7-v4.zip",
+            zipSha256 = "58c77cd45d64f172a05c6d47786fc8ddea595dd0a1f98b463bac9b1a629782cd",
+        ),
+        Offer(
+            id = "juz6",
+            title = "تفسير جزء 6 (المائدة)",
+            scope = "5",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz6-v4/tafsir-juz6-v4.zip",
+            zipSha256 = "4601db15b65eb4c6d09d7be24e61940d9037370df695e6108533dc74ad515b6a",
+        ),
+        Offer(
+            id = "juz5",
+            title = "تفسير جزء 5 (النساء)",
+            scope = "4",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz5-v4/tafsir-juz5-v4.zip",
+            zipSha256 = "867ec2e3620e546ac30038e83071758b9903354301e5e0c50b5b090521eed0b9",
+        ),
+        Offer(
+            id = "juz4",
+            title = "تفسير جزء 4 (آل عمران - النساء)",
+            scope = "3-4",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz4-v4/tafsir-juz4-v4.zip",
+            zipSha256 = "4644f3122f1fee1c8def8d80d5961c1239f87e845afff0de4e9812cf99726774",
+        ),
+        Offer(
+            id = "juz3",
+            title = "تفسير جزء 3 (البقرة - آل عمران)",
+            scope = "2-3",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz3-v4/tafsir-juz3-v4.zip",
+            zipSha256 = "31a7a4510d97a16f7507d1d53c972882bf421db7b083b19475d7e48a372cbefb",
+        ),
+        Offer(
+            id = "juz2",
+            title = "تفسير جزء 2 (البقرة)",
+            scope = "2",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz2-v4/tafsir-juz2-v4.zip",
+            zipSha256 = "a4470bab4e4ffb1e5255b51947ac71453adedd75d23beef0bc2714b025bb6e36",
+        ),
+        Offer(
+            id = "juz1",
+            title = "تفسير جزء 1 (الفاتحة - البقرة)",
+            scope = "1-2",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz1-v4/tafsir-juz1-v4.zip",
+            zipSha256 = "2dafe014aaefa4414ff1c168f0e93c19a45cfad22b2722c6ecd43de056889bee",
+        ),
+        Offer(
             id = "juz13",
             title = "تفسير جزء 13 (يوسف - إبراهيم)",
             scope = "12-14",
@@ -391,21 +454,57 @@ internal object TafsirPacks {
     }
 
     /**
+     * حارس التوقف: إلا ما تحرّك حتى تقدّم ف المدة [ms]، كيقطع الاتصال و كيعلم بالوقفة.
+     * بلا هاد الحارس، اتصال كيسيل ولا كيتوقف كيخلي الصف عالق ف «جارٍ التنزيل…» بلا خبر،
+     * و المستعمل ما عندو ما يدير.
+     */
+    private class StallWatch(private val ms: Long) {
+        @Volatile private var last = System.currentTimeMillis()
+        @Volatile private var stopped = false
+        @Volatile var fired = false
+            private set
+        fun touch() { last = System.currentTimeMillis() }
+        fun start(onStall: () -> Unit) {
+            val t = Thread {
+                while (!stopped) {
+                    try { Thread.sleep(2000) } catch (e: InterruptedException) { return@Thread }
+                    if (System.currentTimeMillis() - last > ms) {
+                        fired = true
+                        runCatching { onStall() }
+                        return@Thread
+                    }
+                }
+            }
+            t.isDaemon = true
+            t.start()
+        }
+        fun stop() { stopped = true }
+    }
+
+    /**
      * تنزيل حزمة من إصدار GitHub ثم تركيبها. كيتنادى من خيط الخلفية.
      * كيرجع null إلا نجح، ولا رسالة قصيرة بالعربية كتبان للمستخدم. كل خطوة داخلة ف try:
      * حتى خطأ غير متوقع كيرجع برسالة، فما كتبقاش الواجهة عالقة ف «جارٍ التنزيل…» بلا خبر.
+     * و كل مرحلة عندها حد زمني: التنزيل كيتقطع إلا ما وصلش حتى بايت ف 50 ثانية،
+     * و التحقق و فك الضغط عندهم 60 ثانية، فما كاين حتى مسار كيعلق بلا نتيجة.
      */
     fun downloadAndInstall(ctx: Context, offer: Offer, onProgress: (Long, Long) -> Unit = { _, _ -> }): String? {
         val zip = File(ctx.cacheDir, "tafsir_${offer.id}.zip")
+        val stallMsg = "تعذر تنزيل الحزمة: توقف الاتصال قبل ما تكمل. جرّب مرة أخرى."
+        val verifyMsg = "تعذر التحقق من الحزمة (بطء غير متوقع). جرّب مرة أخرى."
+        var watch: StallWatch? = null
         return try {
             zip.delete()
             val c = URL(offer.url).openConnection() as HttpURLConnection
             var total = -1L
             try {
                 c.connectTimeout = 15000
-                c.readTimeout = 60000
+                c.readTimeout = 30000
                 c.instanceFollowRedirects = true
                 c.setRequestProperty("User-Agent", "WarshMushaf")
+                val w = StallWatch(50_000)
+                watch = w
+                w.start { runCatching { c.disconnect() } }
                 val code = c.responseCode
                 if (code !in 200..299) {
                     android.util.Log.w("TAFSIRPACK", "download ${offer.id} http=$code")
@@ -421,30 +520,47 @@ internal object TafsirPacks {
                             if (n <= 0) break
                             out.write(buf, 0, n)
                             done += n
+                            w.touch()
                             onProgress(done, total)
                         }
                     }
                 }
+                w.stop()
             } catch (e: Exception) {
                 android.util.Log.w("TAFSIRPACK", "download ${offer.id} failed: ${e.javaClass.simpleName}: ${e.message}")
+                if (watch?.fired == true) return stallMsg
                 return "تعذر تنزيل الحزمة. تحقق من اتصالك بالإنترنت. (${e.javaClass.simpleName})"
             } finally {
                 c.disconnect()
+                watch?.stop()
             }
             val size = zip.length()
             if (size <= 0) return "تعذر تنزيل الحزمة (الملف خاوي)"
-            val got = sha256(zip)
-            if (!got.equals(offer.zipSha256, ignoreCase = true)) {
-                android.util.Log.w("TAFSIRPACK", "zip check failed for ${offer.id}: got=$got size=$size total=$total")
-                zip.delete()
-                return "الحزمة المنزّلة ما كتطابقش البصمة"
-            }
-            val err = installFrom(ctx) { into ->
-                zip.inputStream().use { input ->
-                    val e = unzip(input, into)
-                    if (e != null) throw IllegalStateException(e)
+            // التحقق من البصمة و فك الضغط ف خيط وحدو بمدة محدودة، حتى ما يعلقش بلا خبر.
+            var vErr: String? = verifyMsg
+            val vt = Thread {
+                val got = sha256(zip)
+                if (!got.equals(offer.zipSha256, ignoreCase = true)) {
+                    android.util.Log.w("TAFSIRPACK", "zip check failed for ${offer.id}: got=$got size=$size total=$total")
+                    vErr = "الحزمة المنزّلة ما كتطابقش البصمة"
+                    return@Thread
+                }
+                vErr = installFrom(ctx) { into ->
+                    zip.inputStream().use { input ->
+                        val e = unzip(input, into)
+                        if (e != null) throw IllegalStateException(e)
+                    }
                 }
             }
+            vt.isDaemon = true
+            vt.start()
+            vt.join(60_000)
+            if (vt.isAlive) {
+                android.util.Log.w("TAFSIRPACK", "verify/unzip stuck for ${offer.id}")
+                runCatching { zip.delete() }
+                return verifyMsg
+            }
+            val err = vErr
             zip.delete()
             if (err == null) android.util.Log.i("TAFSIRPACK", "installed ${offer.id} ${offer.scope}")
             err
