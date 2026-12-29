@@ -915,7 +915,9 @@ def s_tafsir_pack():
     print("tafsir packs installed:", len(installed))
     shot("55b-tafsir-packs-both")
     if len(installed) < 4:
-        raise RuntimeError("only %d tafsir pack(s) installed, expected 4 side by side" % len(installed))
+        raise RuntimeError("only %d tafsir pack(s) installed, expected at least 4 side by side" % len(installed))
+    if find(["تنزيل"], 3) is not None:
+        raise RuntimeError("a pack row still shows تنزيل after the installs")
 
     # 2) بلا شبكة: كنحيدو حزمة من الديسك، كنضغطو زر التنزيل ديالها، و خاص سطر خطأ يبان
     #    ف الصف نفسو و داخل الشاشة — ماشي غير موجود ف الـdump تحت الشاشة.
