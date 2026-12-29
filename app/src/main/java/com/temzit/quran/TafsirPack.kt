@@ -26,6 +26,7 @@ internal object TafsirPacks {
     const val OLD_DIR_NAME = "tafsir_pack"   // الإصدار الأول: حزمة وحدة بلا مجلد فرعي
     const val MANIFEST = "manifest.json"
     const val DATA = "tafsir.json"
+    const val SPANS = "spans.json"
 
     /** حزمة معروضة للتنزيل من داخل التطبيق. */
     data class Offer(
@@ -38,95 +39,116 @@ internal object TafsirPacks {
 
     val offers: List<Offer> = listOf(
         Offer(
-            id = "juz18",
-            title = "تفسير جزء 18 (المؤمنون - الفرقان)",
-            scope = "23-25",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz18-v1/tafsir-juz18-v1.zip",
-            zipSha256 = "d56cf56fc4649253fba4546e25c29d80056459ece879889da75327118cfd7cb7",
-        ),
-        Offer(
-            id = "juz19",
-            title = "تفسير جزء 19 (الفرقان - النمل)",
-            scope = "25-27",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz19-v1/tafsir-juz19-v1.zip",
-            zipSha256 = "dd97dca97896d0f0100103394d77a39f1fb78a9fbfeccb0ac1eea6d92d6c3284",
-        ),
-        Offer(
-            id = "juz20",
-            title = "تفسير جزء 20 (النمل - العنكبوت)",
-            scope = "27-29",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz20-v1/tafsir-juz20-v1.zip",
-            zipSha256 = "369db48041ad929d95cc031aca68a9ebb1f909efd078a314d16b0bafd510acd5",
-        ),
-        Offer(
-            id = "juz21",
-            title = "تفسير جزء 21 (العنكبوت - الأحزاب)",
-            scope = "29-33",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz21-v1/tafsir-juz21-v1.zip",
-            zipSha256 = "2dc9ba793756084a0df304f96e7497abc77c0fe1c5193475d0629a34c62c0031",
-        ),
-        Offer(
-            id = "juz22",
-            title = "تفسير جزء 22 (الأحزاب - يس)",
-            scope = "33-36",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz22-v1/tafsir-juz22-v1.zip",
-            zipSha256 = "6ef1e5050dcd87daddec6a8b64ea4cce03c9466fc875858226137d65c73194b1",
-        ),
-        Offer(
-            id = "juz23",
-            title = "تفسير جزء 23 (يس - الزمر)",
-            scope = "36-39",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz23-v1/tafsir-juz23-v1.zip",
-            zipSha256 = "62f4e609395f2cb337a2d10ef420f240c62895827ca6d27729533adff60184d4",
-        ),
-        Offer(
-            id = "juz24",
-            title = "تفسير جزء 24 (الزمر - فصلت)",
-            scope = "39-41",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz24-v1/tafsir-juz24-v1.zip",
-            zipSha256 = "4b6eac6ffef2a8487c645a0fa5978fde5af48a82d21f3d62e0154af2eb161dac",
-        ),
-        Offer(
-            id = "juz25",
-            title = "تفسير جزء 25 (فصلت - الجاثية)",
-            scope = "41-45",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz25-v1/tafsir-juz25-v1.zip",
-            zipSha256 = "be4a61b0717f4f2fd8789e420a090d9e82670c96374c7b5683553e88431fdb86",
-        ),
-        Offer(
-            id = "juz26",
-            title = "تفسير جزء 26 (الأحقاف - الذاريات)",
-            scope = "46-51",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz26-v1/tafsir-juz26-v1.zip",
-            zipSha256 = "8a877aeb7495c690e04972d9b5355f0f082074957d848a3b39f3a652c6b0d9f8",
-        ),
-        Offer(
-            id = "juz27",
-            title = "تفسير جزء 27 (الذاريات - الحديد)",
-            scope = "51-57",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz27-v1/tafsir-juz27-v1.zip",
-            zipSha256 = "0c013c2e7fbe654440a3090cb9b79870c356895e4b8a501146ed328ad162d570",
-        ),
-        Offer(
-            id = "juz28",
-            title = "تفسير جزء 28 (المجادلة - التحريم)",
-            scope = "58-66",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz28-v3/tafsir-juz28-v3.zip",
-            zipSha256 = "3c1f5faf15331b6b49205e8590efbf73b1b97b5fc7adb68bba50310d2743a521",
+            id = "juz30",
+            title = "تفسير جزء 30 (النبأ - الناس)",
+            scope = "78-114",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz30-v4/tafsir-juz30-v4.zip",
+            zipSha256 = "2aeef6609475f8379c3c743b3f25c6bd5d741a9d6718f0ab2047e8fee3587f7c",
         ),
         Offer(
             id = "juz29",
             title = "تفسير جزء 29 (الملك - المرسلات)",
             scope = "67-77",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz29-v2/tafsir-juz29-v2.zip",
-            zipSha256 = "4dc83a8d06147e2e9697e46c3bad02fac385d508bf7635872547e864a7cf55bc",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz29-v4/tafsir-juz29-v4.zip",
+            zipSha256 = "02001a3fbd0401ad9198cacc5b54b96cb81356d6f815e852bfe7579f57b19e08",
         ),
         Offer(
-            id = "juz30",
-            title = "تفسير قصار السور (النبأ - الناس)",
-            scope = "78-114",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz30-v1/tafsir-juz30-v1.zip",
-            zipSha256 = "f592b377df3a072e2099df9c95fde8f38f77259aee5d7ad8240f03d4c631518f",
+            id = "juz28",
+            title = "تفسير جزء 28 (المجادلة - التحريم)",
+            scope = "58-66",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz28-v4/tafsir-juz28-v4.zip",
+            zipSha256 = "092deee632489bb1e8c47fffa06e334b385217b82f56dacf56f9d2ba5073b901",
+        ),
+        Offer(
+            id = "juz27",
+            title = "تفسير جزء 27 (الذاريات - الحديد)",
+            scope = "51-57",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz27-v4/tafsir-juz27-v4.zip",
+            zipSha256 = "ad249f8d449af5130f040cbdd2292105d1fd98fe5af0232f2fb496c3e9e0b6f5",
+        ),
+        Offer(
+            id = "juz26",
+            title = "تفسير جزء 26 (الأحقاف - الذاريات)",
+            scope = "46-51",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz26-v4/tafsir-juz26-v4.zip",
+            zipSha256 = "243090b95a17f5430da25ed7806182e8db8f311b2a5c2de3b0bdae6c5d6e4950",
+        ),
+        Offer(
+            id = "juz25",
+            title = "تفسير جزء 25 (فصلت - الجاثية)",
+            scope = "41-45",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz25-v4/tafsir-juz25-v4.zip",
+            zipSha256 = "50eb90eddf202e3429eccdc1141594574f3e147b0d439d2bf719368ac67ad881",
+        ),
+        Offer(
+            id = "juz24",
+            title = "تفسير جزء 24 (الزمر - فصلت)",
+            scope = "39-41",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz24-v4/tafsir-juz24-v4.zip",
+            zipSha256 = "bae539a3d6bd9fb287ff1ee282bf223f812e8482fcb2e9475d42808822dc1074",
+        ),
+        Offer(
+            id = "juz23",
+            title = "تفسير جزء 23 (يس - الزمر)",
+            scope = "36-39",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz23-v4/tafsir-juz23-v4.zip",
+            zipSha256 = "2b630ae3c92e46d34a62a4e9c2429bcf2c7e4a385cbbe651cfa1813b11e26a2b",
+        ),
+        Offer(
+            id = "juz22",
+            title = "تفسير جزء 22 (الأحزاب - يس)",
+            scope = "33-36",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz22-v4/tafsir-juz22-v4.zip",
+            zipSha256 = "2b0910f3ad81e1dd29cadcc39c9acd8f3a741ae911b579b2507ae1fff74fc77b",
+        ),
+        Offer(
+            id = "juz21",
+            title = "تفسير جزء 21 (العنكبوت - الأحزاب)",
+            scope = "29-33",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz21-v4/tafsir-juz21-v4.zip",
+            zipSha256 = "34022bb1ea120eb9d062058fa45464b42d7038e58a9044845bd22cbbd79e58d8",
+        ),
+        Offer(
+            id = "juz20",
+            title = "تفسير جزء 20 (النمل - العنكبوت)",
+            scope = "27-29",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz20-v4/tafsir-juz20-v4.zip",
+            zipSha256 = "1d24a12920f773a2bfe88c2e024070d7f9fae5df11a6d2751720d98063225403",
+        ),
+        Offer(
+            id = "juz19",
+            title = "تفسير جزء 19 (الفرقان - النمل)",
+            scope = "25-27",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz19-v4/tafsir-juz19-v4.zip",
+            zipSha256 = "97b7a1b48edbf0836ce081050bd4f09242e2792c7b5299efabdb6a9171b668f9",
+        ),
+        Offer(
+            id = "juz18",
+            title = "تفسير جزء 18 (المؤمنون - الفرقان)",
+            scope = "23-25",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz18-v4/tafsir-juz18-v4.zip",
+            zipSha256 = "b1bc88b6551677928babbf23b9602394db503c38e3016137e29bc833843a68c4",
+        ),
+        Offer(
+            id = "juz17",
+            title = "تفسير جزء 17 (الأنبياء - الحج)",
+            scope = "21-22",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz17-v4/tafsir-juz17-v4.zip",
+            zipSha256 = "3c027514589699410b8a10d0d1eac4fa736a1d2baea5c9ad91bf1bb6abe07c57",
+        ),
+        Offer(
+            id = "juz16",
+            title = "تفسير جزء 16 (الكهف - طه)",
+            scope = "18-20",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz16-v4/tafsir-juz16-v4.zip",
+            zipSha256 = "8d829b65bd5baf6d30b78c4ada1a2dfcb47eeec7ce84f397990aacc683391cd9",
+        ),
+        Offer(
+            id = "juz15",
+            title = "تفسير جزء 15 (الإسراء - الكهف)",
+            scope = "17-18",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz15-v4/tafsir-juz15-v4.zip",
+            zipSha256 = "d097bf595d2478c89f971801ff392e33e9d9ebfcb696474c9cd0f377e56a9784",
         ),
     )
 
@@ -198,6 +220,27 @@ internal object TafsirPacks {
             root.getJSONObject("surahs").optJSONObject(surah.toString())
                 ?.optString("text", "")?.takeIf { it.isNotBlank() }
         }.getOrNull()
+    }
+
+    /**
+     * وسوم الآيات و الأحاديث ف نص سورة: [بداية، نهاية، نوع] حيث النوع «v» آية و «h» حديث.
+     * الوسم كيتدار وقت بناء الحزمة (ماشي ف التطبيق)، و اللي مشكوك فيه كيبقى بلا وسم.
+     */
+    fun spans(ctx: Context, surah: Int): List<Triple<Int, Int, String>> {
+        val pack = packFor(ctx, surah) ?: return emptyList()
+        val f = File(folderOf(ctx, pack), SPANS)
+        if (!f.isFile) return emptyList()
+        val root = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return emptyList()
+        val arr = root.optJSONObject("spans")?.optJSONArray(surah.toString()) ?: return emptyList()
+        val out = ArrayList<Triple<Int, Int, String>>(arr.length())
+        for (i in 0 until arr.length()) {
+            val row = arr.optJSONArray(i) ?: continue
+            val a = row.optInt(0, -1)
+            val b = row.optInt(1, -1)
+            val k = row.optString(2, "")
+            if (a in 0 until b && (k == "v" || k == "h")) out.add(Triple(a, b, k))
+        }
+        return out
     }
 
     /** الحزمة القديمة (مجلد واحد) كتنقل لمجلد الحزم باسم مداها. */

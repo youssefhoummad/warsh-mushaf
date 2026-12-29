@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +96,9 @@ internal class TafsirState {
         internal set
     /** النص جاء من حزمة التفسير المحلية، ماشي من الشبكة. */
     var fromPack by mutableStateOf(false)
+        internal set
+    /** وسوم الآيات و الأحاديث اللي جايّة من الحزمة: (بداية، نهاية، «v»/«h»). */
+    var spans by mutableStateOf<List<Triple<Int, Int, String>>>(emptyList())
         internal set
 
     var generation by mutableIntStateOf(0)
@@ -384,6 +390,8 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
             android.util.Log.i("TAFSIR", "surah ${ask.first} from the local pack (${packed.length} chars)")
             state.quarterLine = ""
             state.fromPack = true
+            state.spans = runCatching { withContext(Dispatchers.IO) { TafsirPacks.spans(context, ask.first) } }
+                .getOrDefault(emptyList())
             state.text = packed
             state.failed = false
             state.loading = false
@@ -394,6 +402,7 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
         result.fold(
             onSuccess = { (title, text) ->
                 state.fromPack = false
+                state.spans = emptyList()
                 state.quarterLine = title
                 state.text = text
                 state.failed = false
@@ -480,7 +489,30 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             }
                         }
                         else -> {
-                            Text(state.text ?: "", color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
+                            // الوضع الداكن كيتعرف من لون الخلفية، ماشي من إعداد زايد.
+                            val dark = pal.bg.luminance() < 0.5f
+                            // الآية: ظل ذهبي خفيف و خط المصحف. الحديث: ظل زمردي هادي.
+                            val verseBg = pal.gold.copy(alpha = if (dark) 0.22f else 0.18f)
+                            val hadithBg = androidx.compose.ui.graphics.Color(0xFF1E7A5A)
+                                .copy(alpha = if (dark) 0.26f else 0.12f)
+                            val body = remember(state.text, state.spans) {
+                                buildAnnotatedString {
+                                    append(state.text ?: "")
+                                    for (sp in state.spans) {
+                                        val end = minOf(sp.second, length)
+                                        if (sp.first < 0 || sp.first >= end) continue
+                                        if (sp.third == "v") {
+                                            addStyle(SpanStyle(
+                                                fontFamily = pageFont, fontSize = 22.sp,
+                                                color = pal.ink, background = verseBg), sp.first, end)
+                                        } else {
+                                            addStyle(SpanStyle(
+                                                color = pal.ink, background = hadithBg), sp.first, end)
+                                        }
+                                    }
+                                }
+                            }
+                            Text(body, color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Justify,
                                 modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(14.dp))

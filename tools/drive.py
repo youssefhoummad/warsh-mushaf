@@ -806,6 +806,24 @@ def ink_in(path, lo=0.30, hi=0.75, xlo=0.10, xhi=0.90):
     return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
 
 
+def color_counts(path, lo=0.30, hi=0.92, xlo=0.05, xhi=0.95):
+    """كيعدّ البيكسلات الزمردية (الحديث) و الذهبية (الآية) ف وسط النافذة."""
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    px = im.load()
+    y0, y1, x0, x1 = int(h * lo), int(h * hi), int(w * xlo), int(w * xhi)
+    green = gold = 0
+    for y in range(y0, y1, 2):
+        for x in range(x0, x1, 2):
+            r, g, b = px[x, y]
+            if g > r + 16 and g > b + 10 and g > 70:
+                green += 1
+            elif r > g + 6 and g > b + 4 and r > 120 and b < 235:
+                gold += 1
+    return green, gold
+
+
 def tap_settings_row(label, attempts=8):
     """كيقلب على صف ف الإعدادات و كيدوس على زرّو (عرض/تغيير)، مع التمرير داخل النافذة.
 
@@ -1030,6 +1048,46 @@ def s_tafsir():
         time.sleep(6)
 
 
+def s_tafsir_marks():
+    """الآية و الحديث ف نفس النافذة بلا شبكة: الآية بخط المصحف و ظل ذهبي، و الحديث بظل زمردي."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(4)
+    try:
+        launch(["--es", "gloss", "60:1"])
+        if find(["الحزب"], 60) is None:
+            raise RuntimeError("reader did not open for 60:1")
+        btn = find(["تفسير الآية"], 20)
+        if btn is None:
+            raise RuntimeError("tafsir button not found for 60:1")
+        tap_node(btn)
+        time.sleep(3.5)
+        if find(["من حزمة التفسير المحلية"], 4) is None:
+            raise RuntimeError("60:1 is not reading from the pack")
+        w, h = screen()
+        best = (0, 0)
+        for i in range(4):
+            path = shot("56b-tafsir-marks" if i == 0 else "56b-tafsir-marks-%d" % i)
+            g, au = color_counts(path)
+            print("marks frame %d: emerald %d gold %d" % (i, g, au))
+            best = max(best, (g, au))
+            if g > 120 and au > 120:
+                break
+            swipe(w // 2, int(h * 0.72), w // 2, int(h * 0.42), 400)
+            time.sleep(1.0)
+        if best[1] < 120:
+            raise RuntimeError("no gold verse shading on screen (%d px)" % best[1])
+        if best[0] < 120:
+            raise RuntimeError("no emerald hadith shading on screen (%d px)" % best[0])
+    finally:
+        shell("svc wifi enable")
+        shell("svc data enable")
+        time.sleep(6)
+
+
 def s_banner_pages():
     """زخرفة عنوان السورة على الجهاز: الصفحة 2 (البقرة) و الصفحة 604 (الناس)."""
     launch()
@@ -1071,6 +1129,7 @@ def main():
     step("themes-gloss", s_themes_gloss)
     step("tafsir-pack", s_tafsir_pack)
     step("tafsir", s_tafsir)
+    step("tafsir-marks", s_tafsir_marks)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)
