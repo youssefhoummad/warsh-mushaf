@@ -39,6 +39,13 @@ internal object TafsirPacks {
 
     val offers: List<Offer> = listOf(
         Offer(
+            id = "juz14",
+            title = "تفسير جزء 14 (الحجر - النحل)",
+            scope = "15-16",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz14-v4/tafsir-juz14-v4.zip",
+            zipSha256 = "d993abc1fa42de23206821342741f988ca33e3c9e930bbea2ff3dd549f4da6dd",
+        ),
+        Offer(
             id = "juz30",
             title = "تفسير جزء 30 (النبأ - الناس)",
             scope = "78-114",
