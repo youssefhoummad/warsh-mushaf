@@ -178,6 +178,8 @@ fun ComposeMushaf(
     var barDrag by remember { mutableFloatStateOf(0f) }
     // اختيار السماع من الشريط: الصفحة (افتراضي)، السورة كاملة، ولا آيات محددة.
     var listenScope by remember { mutableStateOf("الصفحة") }
+    // منين نرجعو من نافذة القراء: للإعدادات ولا لنافذة السماع.
+    var reciterReturn by remember { mutableStateOf("") }
     var rangeFrom by remember { mutableIntStateOf(0) }
     var rangeTo by remember { mutableIntStateOf(0) }
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
@@ -653,7 +655,7 @@ fun ComposeMushaf(
                                                     }
                                                 }
                                             },
-                                            onOpenReciters = { window = "القراء" },
+                                            onOpenReciters = { reciterReturn = ""; window = "القراء" },
                                             onOpenDownloads = { window = "التلاوات" },
                                             onClose = { window = "" },
                                         )
@@ -668,6 +670,8 @@ fun ComposeMushaf(
                                         ayahCount = surahs.firstOrNull {
                                             it.number == (pageMeta.getOrNull(page - 1)?.surah ?: 0)
                                         }?.ayahs ?: 0,
+                                        reciterName = reciter.name,
+                                        onOpenReciters = { reciterReturn = "السماع"; window = "القراء" },
                                         onPick = { sc ->
                                             listenScope = sc
                                             if (sc == "آيات محددة") {
@@ -686,7 +690,8 @@ fun ComposeMushaf(
                                         onPick = { picked ->
                                             reciter = picked
                                             saveReciter(context, picked)
-                                            window = ""
+                                            window = reciterReturn
+                                            reciterReturn = ""
                                         },
                                         onClose = { window = "" },
                                     )

@@ -898,7 +898,7 @@ def s_audio_bar():
     time.sleep(1.2)
     shot("59d-bar-scope")
     texts2 = " ".join(n["text"] for n in nodes(dump()) if n["text"])
-    for want in ("ما يُسمع", "الصفحة", "السورة", "آيات محددة"):
+    for want in ("القارئ", "تغيير", "ما يُسمع", "الصفحة", "السورة", "آيات محددة"):
         if want not in texts2:
             raise RuntimeError("the selection window is missing %r (%r)" % (want, texts2[-200:]))
     pick = find(["آيات محددة"], 4)

@@ -127,6 +127,8 @@ internal fun ListenScopeWindow(
     to: Int,
     surahName: String,
     ayahCount: Int,
+    reciterName: String,
+    onOpenReciters: () -> Unit,
     onPick: (String) -> Unit,
     onFrom: (Int) -> Unit,
     onTo: (Int) -> Unit,
@@ -141,6 +143,18 @@ internal fun ListenScopeWindow(
                 contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(22.dp)) }
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            // القارئ من هنا: نفس إعداد التطبيق (اللي ف الإعدادات)، ماشي قيمة تانية.
+            SettingsSection("القارئ", pal) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("القارئ", color = pal.ink, fontSize = 16.sp, fontFamily = AppType.ui)
+                        Text(reciterName, color = pal.muted, fontSize = 12.5.sp, fontFamily = AppType.ui)
+                    }
+                    SettingsAction("تغيير", pal) { onOpenReciters() }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
             SettingsSection("ما يُسمع", pal) {
                 listOf("الصفحة", "السورة", "آيات محددة").forEach { name ->
                     Row(Modifier.fillMaxWidth().clickable { onPick(name) }
