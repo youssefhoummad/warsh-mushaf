@@ -870,7 +870,7 @@ def s_tafsir_pack():
     #    ب «مثبّتة» جديدة، و العدد هو اللي كيتحقق، ماشي غير وجود «مثبّتة» ولو من صف آخر.
     def installed_count():
         return len([n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]])
-    for want in (2, 3):
+    for want in (2, 3, 4):
         time.sleep(1.5)
         for _ in range(6):
             if find(["تنزيل"], 3) is not None:
@@ -898,8 +898,8 @@ def s_tafsir_pack():
     installed = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
     print("tafsir packs installed:", len(installed))
     shot("55b-tafsir-packs-both")
-    if len(installed) < 3:
-        raise RuntimeError("only %d tafsir pack(s) installed, expected 3 side by side" % len(installed))
+    if len(installed) < 4:
+        raise RuntimeError("only %d tafsir pack(s) installed, expected 4 side by side" % len(installed))
 
     # 4) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
     shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/juz30 files/tafsir_pack'" % PKG)
@@ -930,7 +930,7 @@ def s_tafsir():
     shell("svc data disable")
     time.sleep(4)
     try:
-        for spec, tag in (("112:1", "112"), ("67:1", "67"), ("58:1", "58")):
+        for spec, tag in (("112:1", "112"), ("67:1", "67"), ("58:1", "58"), ("51:31", "51")):
             launch(["--es", "gloss", spec])
             if find(["الحزب"], 60) is None:
                 raise RuntimeError("reader did not open for %s" % spec)
