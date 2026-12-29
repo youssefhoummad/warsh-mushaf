@@ -92,6 +92,8 @@ internal class AyahGlossState {
     internal var rangeFor: ((Ayah, AyahRangeMode, Int) -> List<Ayah>)? = null
     /** مشغل التلاوة: عايش مع الحالة ماشي مع النافذة، فالتلاوة كتكمل فاش كتسد النافذة. */
     internal var audio: AyahPlayer? = null
+    /** خريطة الآية←الصفحة: شريط السماع كيعرض فيها صفحة اللي كيتقرا. */
+    internal var resolver: AyahResolver? = null
     /** تفسير الآية (Tafsir.kt): زر ف هاد النافذة كيحل نافذة التفسير فوقها. */
     internal var tafsir: TafsirState? = null
 
@@ -139,6 +141,7 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
     val state = remember { AyahGlossState() }
     val resolver = remember(context) { AyahResolver(context) }
     state.audio = remember(context) { AyahPlayer(context) }
+    state.resolver = resolver
     val tafsir = remember { TafsirState() }
     state.tafsir = tafsir
     // تشخيص: `--es tafsir 1:1` كيحل نافذة التفسير بلا ما تضرب على الزر.

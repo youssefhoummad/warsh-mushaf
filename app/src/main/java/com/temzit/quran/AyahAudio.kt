@@ -157,6 +157,81 @@ internal class AyahPlayer(private val context: Context) {
     /** التكرار: كيعيش مع اللاعب، فكيبقى كما هو من بعد ما كتسد النافذة. */
     var repeatMode by mutableStateOf(AyahRepeatMode.ONCE)
     var repeatCount by mutableIntStateOf(2)
+
+    /** فين وصل السماع: السورة و الآية (بترقيم التطبيق) اللي كتقرا دابا. كيبان ف شريط الشاشة. */
+    var nowSurah by mutableIntStateOf(0)
+        private set
+    var nowAyah by mutableIntStateOf(0)
+        private set
+    /** مؤقت ولا كيقرا: زر التشغيل/الإيقاف كيعرض الحالة الحقيقية. */
+    var paused by mutableStateOf(false)
+        private set
+
+    val isPlaying: Boolean get() = state == AyahAudioState.PLAYING && !paused
+
+    /** قيمة التكرار اللي كتعرض ف الشريط: 1، 5، 10، ولا 0 = مالانهاية. */
+    val repeatValue: Int
+        get() = when (repeatMode) {
+            AyahRepeatMode.ONCE -> 1
+            AyahRepeatMode.ALWAYS -> 0
+            AyahRepeatMode.CUSTOM -> repeatCount
+        }
+
+    /** كيبدل التكرار من الشريط: 1 ← 5 ← 10 ← مالانهاية ← 1. كيفعل ف اللاعب الحقيقي. */
+    fun nextRepeat(): Int {
+        val next = when (repeatValue) {
+            1 -> 5
+            5 -> 10
+            10 -> 0
+            else -> 1
+        }
+        when (next) {
+            1 -> repeatMode = AyahRepeatMode.ONCE
+            0 -> repeatMode = AyahRepeatMode.ALWAYS
+            else -> { repeatMode = AyahRepeatMode.CUSTOM; repeatCount = next }
+        }
+        android.util.Log.i("AYAH", "repeat from the bar -> mode=$repeatMode count=$repeatCount")
+        return next
+    }
+
+    /** زر التشغيل/الإيقاف: كيوقف مؤقتا و يكمل من نفس البلاصة، ماشي كيبدا من الأول. */
+    fun pause() {
+        if (state != AyahAudioState.PLAYING || paused) return
+        runCatching { player?.pause() }
+        paused = true
+        publishSystem(playing = false)
+    }
+
+    fun resume() {
+        if (!paused) return
+        runCatching { player?.start() }
+        paused = false
+        publishSystem(playing = true)
+    }
+
+    fun togglePause() {
+        if (paused) resume() else pause()
+    }
+
+    /** آخر مدى تشغّل: باش زر «تشغيل» ف الشريط يعاود من غير ما يبقى ميت. */
+    private var lastReciter: String? = null
+    private var lastTracks: List<Pair<Int, Int>> = emptyList()
+    private var lastTitle = ""
+
+    /** واش زر التشغيل عندو شي حاجة يديرها دابا. */
+    val canPlay: Boolean
+        get() = state != AyahAudioState.IDLE || paused || lastTracks.isNotEmpty()
+
+    /** زر واحد: إيقاف مؤقت ← إكمال ← إعادة آخر مدى. كيرجع false إلا ما كان والو يتقرا. */
+    fun togglePlayback(): Boolean {
+        if (paused) { resume(); return true }
+        if (state == AyahAudioState.PLAYING) { pause(); return true }
+        if (state == AyahAudioState.LOADING) return true
+        val reciter = lastReciter ?: return false
+        if (lastTracks.isEmpty()) return false
+        play(reciter, lastTracks, lastTitle)
+        return true
+    }
     private var origin: List<IntArray> = emptyList()
     private var pass = 1
 
@@ -172,6 +247,7 @@ internal class AyahPlayer(private val context: Context) {
         runCatching { player?.release() }
         player = null
         state = AyahAudioState.IDLE
+        paused = false
         if (wasActive) {
             runCatching { context.stopService(Intent(context, RecitationService::class.java)) }
             releaseBridge()
@@ -224,10 +300,13 @@ internal class AyahPlayer(private val context: Context) {
         this.title = title
         this.artist = runCatching { reciterByKey(reciterKey)?.name }.getOrNull() ?: "التلاوة"
         claimBridge()
+        lastReciter = reciterKey
+        lastTracks = tracks
+        lastTitle = title
         publishSystem(playing = true)
         folder = AyahAudio.folder(reciterKey)
         val list = mutableListOf<IntArray>()
-        for ((s, a) in tracks) for (f in AyahAudio.filesFor(context, s, a)) list.add(intArrayOf(s, f))
+        for ((s, a) in tracks) for (f in AyahAudio.filesFor(context, s, a)) list.add(intArrayOf(s, f, a))
         files = list
         origin = list.toList()
         pass = 1
@@ -294,7 +373,7 @@ internal class AyahPlayer(private val context: Context) {
         val file = AyahAudio.cacheFile(context, folder, surah, kufi)
         if (file.isFile && file.length() > 0) {
             files.removeAt(0)
-            playItem(surah, kufi, file, gen)
+            playItem(surah, kufi, item[2], file, gen)
             return
         }
         // الملف ما كاينش: كننزّلوه، و من بعد كنقراو هاد الملف بالضبط (ماشي اللي من بعدو).
@@ -309,14 +388,15 @@ internal class AyahPlayer(private val context: Context) {
                     state = AyahAudioState.IDLE
                     return@post
                 }
+                val appAyah = item[2]
                 files.removeAt(0)
-                playItem(surah, kufi, file, gen)
+                playItem(surah, kufi, appAyah, file, gen)
             }
         }.also { it.isDaemon = true; it.start() }
     }
 
     /** كيقرا ملف واحد، و فاش كيسالي كيمشي لللي من بعدو. */
-    private fun playItem(surah: Int, kufi: Int, file: File, gen: Int) {
+    private fun playItem(surah: Int, kufi: Int, appAyah: Int, file: File, gen: Int) {
         if (gen != generation) return
         if (files.isNotEmpty()) prefetch(files.first()[0], files.first()[1], gen)
         val mp = MediaPlayer()
@@ -346,6 +426,9 @@ internal class AyahPlayer(private val context: Context) {
             mp.start()
             player = mp
             state = AyahAudioState.PLAYING
+            paused = false
+            nowSurah = surah
+            nowAyah = appAyah
             publishSystem(playing = true)
             android.util.Log.i("AYAH", "playing $surah/$kufi dur=${mp.duration} left=${files.size}")
         }.onFailure {

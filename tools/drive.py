@@ -857,6 +857,31 @@ def _open_settings():
     time.sleep(1.2)
 
 
+def s_audio_bar():
+    """الشريط السفلي: سحبة أفقية عليه كتعرض وجه السماع، و سحبة أخرى كترجع الوجه العادي."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    w, h = screen()
+    y = h - int(h * 0.055)      # داخل الشريط السفلي، ماشي ف منطقة الصفحة
+    shot("59-bar-mushaf")
+    swipe(int(w * 0.30), y, int(w * 0.80), y, 260)
+    time.sleep(1.2)
+    shot("59b-bar-audio")
+    texts = " ".join(n["text"] for n in nodes(dump()) if n["text"])
+    for want in ("تكرار", "تشغيل", "الآيات"):
+        if want not in texts:
+            raise RuntimeError("the audio bar is missing %r (%r)" % (want, texts[-180:]))
+    swipe(int(w * 0.80), y, int(w * 0.30), y, 260)
+    time.sleep(1.2)
+    shot("59c-bar-back")
+    texts2 = " ".join(n["text"] for n in nodes(dump()) if n["text"])
+    if "تكرار" in texts2:
+        raise RuntimeError("the bar did not switch back to the mushaf set")
+    if "الحزب" not in texts2:
+        raise RuntimeError("the mushaf bar is not back (%r)" % texts2[-180:])
+
+
 def s_tafsir_pack():
     """حزم التفسير: كل ضغطة كتسالي ب «مثبّتة» ف نفس الصف، و إلا بسطر خطأ باين ف الصف،
     و الحزمة القديمة (files/tafsir_pack) كتتعرف من بعد الترحيل.
@@ -1162,6 +1187,7 @@ def main():
     step("settings", s_settings)
     step("listening", s_listening)
     step("themes-gloss", s_themes_gloss)
+    step("audio-bar", s_audio_bar)
     step("tafsir-pack", s_tafsir_pack)
     step("tafsir", s_tafsir)
     step("tafsir-marks", s_tafsir_marks)

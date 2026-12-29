@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -116,6 +117,11 @@ import com.temzit.quran.oldui.TabValue
 import com.temzit.quran.oldui.WindowLayer
 import com.temzit.quran.oldui.WindowSurface
 import com.temzit.quran.oldui.hizbOrdinal
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxHeight
 
 /**
  * الشاشة التي تجمع صفحاته (MushafPageView عبر AndroidView، بلا أي تغيير في رسمها)
@@ -165,6 +171,11 @@ fun ComposeMushaf(
     var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
+    // الشريط السفلي عندو جوج وجوه: الوجه العادي (السورة/الصفحة/الحزب) و وجه السماع
+    // (اللي كيتسمع، تشغيل/إيقاف، التكرار). السحب الأفقي على الشريط بوحدو كيبدل بيناتهم،
+    // فالصفحة كتحافظ على لمساتها و سحبها كيف ما كان.
+    var barSet by remember { mutableIntStateOf(0) }
+    var barDrag by remember { mutableFloatStateOf(0f) }
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
     var barPx by remember { mutableFloatStateOf(0f) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
@@ -366,12 +377,24 @@ fun ComposeMushaf(
                     }
                 // بلاصة الشريط السفلي كتبقى محفوظة حتى فاش كيتخبى: الارتفاع ما كيتبدلش،
                 // فالتباعد بين السطور كيبقى هو هو، ظاهر الشريط أو مخفي.
-                Box(Modifier.fillMaxWidth().height(Dp(81f))) {
+                Box(Modifier.fillMaxWidth().height(Dp(81f)).pointerInput(Unit) {
+                    // غير السحب اللي كيبدا ف الشريط. العتبة 48dp باش اللمسة ما تبدلش الوجه.
+                    val th = 48.dp.toPx()
+                    detectHorizontalDragGestures(
+                        onDragStart = { barDrag = 0f },
+                        onDragCancel = { barDrag = 0f },
+                        onDragEnd = {
+                            if (kotlin.math.abs(barDrag) > th) barSet = if (barSet == 0) 1 else 0
+                            barDrag = 0f
+                        },
+                        onHorizontalDrag = { change, dx -> barDrag += dx; change.consume() },
+                    )
+                }) {
                 androidx.compose.animation.AnimatedVisibility(visible = chromeVisible,
                     enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                 Column {
                     HorizontalDivider(color = pal.bottomBarLine, thickness = Dp(1f))
-                    NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
+                    if (barSet == 0) NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
                         listOf("الحزب", "الصفحة", "السورة").forEach { name ->
                             val selected = tab == name
                             NavigationBarItem(
@@ -394,7 +417,13 @@ fun ComposeMushaf(
                                 ),
                             )
                         }
-                    }
+                    } else AudioBar(
+                        pal = pal,
+                        audio = ayahGloss.audio,
+                        surahLabel = { n -> surahs.firstOrNull { it.number == n }?.name ?: "" },
+                        pageOf = { s2, a2 -> ayahGloss.resolver?.pageOf(s2, a2) },
+                        onJump = { pg -> scope.launch { pagerState.scrollToPage((pg - 1).coerceIn(0, pages.size - 1)) } },
+                    )
                 }
                 }
                 }
@@ -753,6 +782,105 @@ fun ComposeMushaf(
  * الصفحة الحية و الصفحات المحضّرة كيتقاسو بيه بجوج، فميل السطور كيبقى هو هو وسط السحب.
  */
 private val TOP_BAR_SLOT = 48.dp
+
+/**
+ * الوجه الثاني ديال الشريط السفلي: اللي كيتسمع (الآيات، الصفحة، السورة)، زر تشغيل/إيقاف
+ * كيعرض الحالة الحقيقية ديال المشغل، و التكرار اللي كيبدل ف اللاعب نفسه: 1 ← 5 ← 10 ← مالانهاية.
+ * كيوصل ليه المستخدم بسحب أفقي على الشريط، و السحب الآخر كيرجع الوجه العادي.
+ */
+@Composable
+private fun AudioBar(
+    pal: Palette,
+    audio: AyahPlayer?,
+    surahLabel: (Int) -> String,
+    pageOf: (Int, Int) -> Int?,
+    onJump: (Int) -> Unit,
+) {
+    val playing = audio?.isPlaying == true
+    val surah = audio?.nowSurah ?: 0
+    val ayah = audio?.nowAyah ?: 0
+    val page = if (surah > 0 && ayah > 0) pageOf(surah, ayah) else null
+    val repeat = audio?.repeatValue ?: 1
+    val has = surah > 0 && ayah > 0
+    val canPlay = audio?.canPlay == true
+    val jump: (() -> Unit)? = if (has && page != null) ({ onJump(page) }) else null
+    NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
+        AudioCell(Modifier.weight(1f), value = if (ayah > 0) ayah.toString() else "—",
+            caption = "الآيات", pal = pal, enabled = has, onClick = jump)
+        AudioCell(Modifier.weight(1f), value = page?.toString() ?: "—",
+            caption = "الصفحة", pal = pal, enabled = has, onClick = jump)
+        AudioCell(Modifier.weight(1f), value = if (has) surahLabel(surah) else "—",
+            caption = "السورة", pal = pal, enabled = has, onClick = jump)
+        Column(
+            Modifier.weight(1f).fillMaxHeight()
+                .then(if (canPlay) Modifier.clickable { audio?.togglePlayback() } else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            PlayPauseGlyph(
+                playing = playing,
+                color = if (!canPlay) pal.barMuted.copy(alpha = 0.45f) else if (playing) pal.accent else pal.barMuted,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(if (playing) "إيقاف" else "تشغيل", fontSize = 10.sp,
+                color = if (playing) pal.accent else pal.barMuted)
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().clickable { audio?.nextRepeat() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            Text(if (repeat == 0) "∞" else repeat.toString(), fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold, color = pal.barMuted)
+            Spacer(Modifier.height(4.dp))
+            Text("تكرار", fontSize = 10.sp, color = pal.barMuted)
+        }
+    }
+}
+
+@Composable
+private fun AudioCell(
+    modifier: Modifier,
+    value: String,
+    caption: String,
+    pal: Palette,
+    enabled: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    Column(
+        modifier.fillMaxHeight().then(if (enabled && onClick != null) Modifier.clickable { onClick() } else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            color = if (enabled) pal.barMuted else pal.barMuted.copy(alpha = 0.45f),
+            maxLines = 1, textAlign = TextAlign.Center)
+        Text(caption, fontSize = 10.sp, color = pal.barMuted)
+    }
+}
+
+/** مثلث (كيقرا) / جوج خطوط (مؤقت). مرسوم، ماشي صورة، باش ياخد لون الشريط. */
+@Composable
+private fun PlayPauseGlyph(playing: Boolean, color: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        if (playing) {
+            drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(w * 0.22f, h * 0.12f),
+                size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.76f))
+            drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(w * 0.60f, h * 0.12f),
+                size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.76f))
+        } else {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.26f, h * 0.10f)
+                lineTo(w * 0.86f, h * 0.50f)
+                lineTo(w * 0.26f, h * 0.90f)
+                close()
+            }
+            drawPath(path, color)
+        }
+    }
+}
 
 private fun tabValue(name: String, page: Int, meta: List<PageMeta>): String = when (name) {
     "الحزب" -> hizbOrdinal(meta.getOrNull(page - 1)?.hizb ?: 1)
