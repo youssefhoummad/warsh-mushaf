@@ -176,6 +176,10 @@ fun ComposeMushaf(
     // فالصفحة كتحافظ على لمساتها و سحبها كيف ما كان.
     var barSet by remember { mutableIntStateOf(0) }
     var barDrag by remember { mutableFloatStateOf(0f) }
+    // اختيار السماع من الشريط: الصفحة (افتراضي)، السورة كاملة، ولا آيات محددة.
+    var listenScope by remember { mutableStateOf("الصفحة") }
+    var rangeFrom by remember { mutableIntStateOf(0) }
+    var rangeTo by remember { mutableIntStateOf(0) }
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
     var barPx by remember { mutableFloatStateOf(0f) }
     var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
@@ -417,17 +421,43 @@ fun ComposeMushaf(
                                 ),
                             )
                         }
-                    } else AudioBar(
-                        pal = pal,
-                        audio = ayahGloss.audio,
-                        surahPlayer = player,
-                        surahActive = playerTitle.isNotEmpty(),
-                        surahPlaying = playing,
-                        surahLabel = { n -> surahs.firstOrNull { it.number == n }?.name ?: "" },
-                        surahPage = { n -> surahs.firstOrNull { it.number == n }?.page },
-                        pageOf = { s2, a2 -> ayahGloss.resolver?.pageOf(s2, a2) },
-                        onJump = { pg -> scope.launch { pagerState.scrollToPage((pg - 1).coerceIn(0, pages.size - 1)) } },
-                    )
+                    } else {
+                        val curSurah = pageMeta.getOrNull(page - 1)?.surah ?: 0
+                        val curName = surahs.firstOrNull { it.number == curSurah }?.name ?: ""
+                        val curAyahs = surahs.firstOrNull { it.number == curSurah }?.ayahs ?: 0
+                        // «تشغيل» كيبدا اللي مختار ف الشريط: الصفحة، السورة، ولا مدى الآيات.
+                        val startListening: () -> Unit = {
+                            when {
+                                listenScope == "السورة" && curSurah > 0 ->
+                                    player.play(reciter, curSurah, curName)
+                                listenScope == "آيات محددة" && curSurah > 0 -> {
+                                    var a = rangeFrom.coerceAtLeast(1)
+                                    var b = rangeTo.coerceAtLeast(a)
+                                    if (curAyahs > 0) { a = a.coerceAtMost(curAyahs); b = b.coerceAtMost(curAyahs) }
+                                    if (b < a) b = a
+                                    val tracks = (a..b).map { curSurah to it }
+                                    if (tracks.isNotEmpty())
+                                        ayahGloss.audio?.play(reciter.key, tracks, "سورة $curName، الآيات $a-$b")
+                                }
+                                else -> {
+                                    val tracks = ayahGloss.resolver?.ayahsOnPage(page)
+                                        ?.map { it.surah to it.number }.orEmpty()
+                                    if (tracks.isNotEmpty())
+                                        ayahGloss.audio?.play(reciter.key, tracks, "صفحة $page")
+                                }
+                            }
+                        }
+                        AudioBar(
+                            pal = pal,
+                            audio = ayahGloss.audio,
+                            surahPlayer = player,
+                            surahActive = playerTitle.isNotEmpty(),
+                            surahPlaying = playing,
+                            scopeLabel = listenScope,
+                            onOpenScope = { window = "السماع" },
+                            onStart = startListening,
+                        )
+                    }
                 }
                 }
                 }
@@ -628,6 +658,29 @@ fun ComposeMushaf(
                                             onClose = { window = "" },
                                         )
                                     }
+                                    "السماع" -> ListenScopeWindow(
+                                        scope = listenScope,
+                                        from = rangeFrom,
+                                        to = rangeTo,
+                                        surahName = surahs.firstOrNull {
+                                            it.number == (pageMeta.getOrNull(page - 1)?.surah ?: 0)
+                                        }?.name ?: "",
+                                        ayahCount = surahs.firstOrNull {
+                                            it.number == (pageMeta.getOrNull(page - 1)?.surah ?: 0)
+                                        }?.ayahs ?: 0,
+                                        onPick = { sc ->
+                                            listenScope = sc
+                                            if (sc == "آيات محددة") {
+                                                val n = ayahGloss.resolver?.ayahsOnPage(page)?.firstOrNull()?.number ?: 1
+                                                if (rangeFrom <= 0) rangeFrom = n
+                                                if (rangeTo <= 0) rangeTo = n + 4
+                                            }
+                                            window = ""
+                                        },
+                                        onFrom = { rangeFrom = it },
+                                        onTo = { rangeTo = it },
+                                        onClose = { window = "" },
+                                    )
                                     "القراء" -> RecitersWindow(
                                         current = reciter,
                                         onPick = { picked ->
@@ -798,48 +851,50 @@ private fun AudioBar(
     surahPlayer: RecitationPlayer?,
     surahActive: Boolean,
     surahPlaying: Boolean,
-    surahLabel: (Int) -> String,
-    surahPage: (Int) -> Int?,
-    pageOf: (Int, Int) -> Int?,
-    onJump: (Int) -> Unit,
+    scopeLabel: String,
+    onOpenScope: () -> Unit,
+    onStart: () -> Unit,
 ) {
-    // اللي كيتسمع دابا: السورة كاملة إلا كان مشغل التلاوة خدام، و إلا مدى الآيات.
-    val surah = if (surahActive) (surahPlayer?.currentSurah ?: 0) else (audio?.nowSurah ?: 0)
-    val ayah = if (surahActive) 0 else (audio?.nowAyah ?: 0)
-    val page = when {
-        surah <= 0 -> null
-        ayah > 0 -> pageOf(surah, ayah)
-        else -> surahPage(surah)
-    }
+    // تلاتة أزرار بوحدهم: التكرار (يسار)، التشغيل/الإيقاف (وسط)، اختيار السماع (يمين).
+    // الترتيب ف Row ف RTL: أول عنصر كيجي على اليمين.
     val playing = if (surahActive) surahPlaying else audio?.isPlaying == true
-    // التكرار كيعرض و كيبدل ف المشغل اللي كيقرا دابا — نفس الإعداد اللي كتشوفو نافذة السماع.
     val repeat = if (surahActive) (surahPlayer?.repeatValue ?: 1) else (audio?.repeatValue ?: 1)
-    val has = surah > 0
-    val canPlay = if (surahActive) true else audio?.canPlay == true
-    val jump: (() -> Unit)? = if (has && page != null) ({ onJump(page) }) else null
-    val onToggle = { if (surahActive) surahPlayer?.toggle() else audio?.togglePlayback(); Unit }
-    val onRepeat = { if (surahActive) surahPlayer?.nextRepeat() else audio?.nextRepeat(); Unit }
+    val onToggle = {
+        when {
+            surahActive -> surahPlayer?.toggle()
+            audio != null && (audio.isPlaying || audio.paused) -> audio.togglePause()
+            else -> onStart()
+        }
+        Unit
+    }
+    val onRepeat = {
+        if (surahActive) surahPlayer?.nextRepeat() else audio?.nextRepeat()
+        Unit
+    }
     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
-        AudioCell(Modifier.weight(1f), value = if (ayah > 0) ayah.toString() else if (surahActive) "—" else "—",
-            caption = "الآيات", pal = pal, enabled = has, onClick = jump)
-        AudioCell(Modifier.weight(1f), value = page?.toString() ?: "—",
-            caption = "الصفحة", pal = pal, enabled = has, onClick = jump)
-        AudioCell(Modifier.weight(1f), value = if (has) surahLabel(surah) else "—",
-            caption = "السورة", pal = pal, enabled = has, onClick = jump)
+        // يمين: اختيار السماع — الصفحة (افتراضي)، السورة، آيات محددة.
         Column(
-            Modifier.weight(1f).fillMaxHeight()
-                .then(if (canPlay) Modifier.clickable { onToggle() } else Modifier),
+            Modifier.weight(1f).fillMaxHeight().clickable { onOpenScope() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
-            PlayPauseGlyph(
-                playing = playing,
-                color = if (!canPlay) pal.barMuted.copy(alpha = 0.45f) else if (playing) pal.accent else pal.barMuted,
-            )
+            Text(scopeLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = pal.barMuted, maxLines = 1, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+            Text("السماع", fontSize = 10.sp, color = pal.barMuted)
+        }
+        // وسط: تشغيل / إيقاف، من حالة المشغل الحقيقية.
+        Column(
+            Modifier.weight(1f).fillMaxHeight().clickable { onToggle() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            PlayPauseGlyph(playing = playing, color = if (playing) pal.accent else pal.barMuted)
             Spacer(Modifier.height(4.dp))
             Text(if (playing) "إيقاف" else "تشغيل", fontSize = 10.sp,
                 color = if (playing) pal.accent else pal.barMuted)
         }
+        // يسار: التكرار 1 ← 5 ← 10 ← مالانهاية، كيفعل ف المشغل اللي كيقرا دابا.
         Column(
             Modifier.weight(1f).fillMaxHeight().clickable { onRepeat() },
             horizontalAlignment = Alignment.CenterHorizontally,

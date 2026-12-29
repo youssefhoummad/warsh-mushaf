@@ -884,9 +884,38 @@ def s_audio_bar():
     time.sleep(1.2)
     shot("59b-bar-audio")
     texts = " ".join(n["text"] for n in nodes(dump()) if n["text"])
-    for want in ("تكرار", "تشغيل", "الآيات"):
+    # تلاتة أزرار: تكرار (يسار)، تشغيل/إيقاف (وسط)، اختيار السماع (يمين).
+    for want in ("تكرار", "تشغيل", "السماع"):
         if want not in texts:
             raise RuntimeError("the audio bar is missing %r (%r)" % (want, texts[-180:]))
+    if "الصفحة" not in texts:
+        raise RuntimeError("the selection face does not show the default (الصفحة): %r" % texts[-180:])
+    # نافذة الاختيار: الصفحة / السورة / آيات محددة
+    sel = find(["السماع"], 4)
+    if sel is None:
+        raise RuntimeError("the selection control is not tappable")
+    tap_node(sel)
+    time.sleep(1.2)
+    shot("59d-bar-scope")
+    texts2 = " ".join(n["text"] for n in nodes(dump()) if n["text"])
+    for want in ("ما يُسمع", "الصفحة", "السورة", "آيات محددة"):
+        if want not in texts2:
+            raise RuntimeError("the selection window is missing %r (%r)" % (want, texts2[-200:]))
+    pick = find(["آيات محددة"], 4)
+    if pick is None:
+        raise RuntimeError("the range option is not tappable")
+    tap_node(pick)
+    time.sleep(1.0)
+    shot("59e-bar-scope-range")
+    texts3 = " ".join(n["text"] for n in nodes(dump()) if n["text"])
+    for want in ("من الآية", "إلى الآية"):
+        if want not in texts3:
+            raise RuntimeError("the range rows are missing %r (%r)" % (want, texts3[-200:]))
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1.0)
+    # نرجعو للصفحة باش الحالة تبقى هي الافتراضية، و نعاودو السحبة للشريط القديم
+    texts4 = " ".join(n["text"] for n in nodes(dump()) if n["text"])
+    print("after closing the scope window:", texts4[-120:])
     # زر التكرار: كل ضغطة كتدور 1 ← 5 ← 10 ← مالانهاية، و الرقم اللي فوق «تكرار» كيتبدل.
     rep = find(["تكرار"], 4)
     if rep is None:

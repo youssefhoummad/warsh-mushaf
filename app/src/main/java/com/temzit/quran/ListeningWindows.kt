@@ -1,5 +1,6 @@
 package com.temzit.quran
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.temzit.quran.oldui.AppType
 import com.temzit.quran.oldui.CloseGlyph
 import com.temzit.quran.oldui.LocalPalette
+import com.temzit.quran.oldui.Palette
 import com.temzit.quran.oldui.SettingsAction
 import com.temzit.quran.oldui.SettingsSection
 
@@ -111,4 +114,81 @@ internal fun formatSize(bytes: Long): String {
     val mb = bytes / 1048576.0
     if (mb >= 1.0) return String.format(java.util.Locale.US, "%.1f م.ب", mb)
     return String.format(java.util.Locale.US, "%.0f ك.ب", bytes / 1024.0)
+}
+
+/**
+ * اختيار السماع من شريط الشاشة: الصفحة (افتراضي)، السورة كاملة، ولا آيات محددة.
+ * نفس قشرة نوافذ التطبيق: عنوان، قسم، و صفوف — و المدى كيتعدل ب أزرار، بلا لوحة مفاتيح.
+ */
+@Composable
+internal fun ListenScopeWindow(
+    scope: String,
+    from: Int,
+    to: Int,
+    surahName: String,
+    ayahCount: Int,
+    onPick: (String) -> Unit,
+    onFrom: (Int) -> Unit,
+    onTo: (Int) -> Unit,
+    onClose: () -> Unit,
+) {
+    val pal = LocalPalette.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Box(Modifier.fillMaxWidth().height(58.dp)) {
+            Text("السماع", Modifier.align(Alignment.Center), color = pal.gold, fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui)
+            Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape).clickable { onClose() },
+                contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(22.dp)) }
+        }
+        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            SettingsSection("ما يُسمع", pal) {
+                listOf("الصفحة", "السورة", "آيات محددة").forEach { name ->
+                    Row(Modifier.fillMaxWidth().clickable { onPick(name) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = if (name == scope) pal.accent else pal.ink, fontSize = 16.sp,
+                            fontFamily = AppType.ui, modifier = Modifier.weight(1f))
+                        if (name == scope) Text("مختار", color = pal.accent, fontSize = 13.sp, fontFamily = AppType.ui)
+                    }
+                }
+            }
+            if (scope == "آيات محددة") {
+                Spacer(Modifier.height(14.dp))
+                SettingsSection("المدى", pal) {
+                    StepperRow("من الآية", from, pal, onFrom)
+                    StepperRow("إلى الآية", to, pal, onTo)
+                }
+                Text(
+                    (if (surahName.isNotEmpty()) "سورة $surahName" else "") +
+                        (if (ayahCount > 0) " · $ayahCount آية" else ""),
+                    color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp))
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun StepperRow(label: String, value: Int, pal: Palette, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = pal.ink, fontSize = 15.sp, fontFamily = AppType.ui,
+            modifier = Modifier.weight(1f))
+        StepButton("−10", pal) { onChange((value - 10).coerceAtLeast(1)) }
+        StepButton("−1", pal) { onChange((value - 1).coerceAtLeast(1)) }
+        Text(value.toString(), color = pal.accent, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            fontFamily = AppType.ui, modifier = Modifier.padding(horizontal = 10.dp))
+        StepButton("+1", pal) { onChange(value + 1) }
+        StepButton("+10", pal) { onChange(value + 10) }
+    }
+}
+
+@Composable
+private fun StepButton(text: String, pal: Palette, onClick: () -> Unit) {
+    Box(Modifier.padding(horizontal = 3.dp).clip(RoundedCornerShape(8.dp))
+        .background(pal.barIndicator).clickable { onClick() }
+        .padding(horizontal = 9.dp, vertical = 5.dp)) {
+        Text(text, color = pal.accent, fontSize = 13.sp, fontFamily = AppType.ui)
+    }
 }
