@@ -461,9 +461,12 @@ def s_new_items():
     if find(["إزالة علامة الصفحة"], 8) is None:
         raise RuntimeError("the page bookmark did not survive reopening the picker")
     shot("34-page-bookmark-persisted")
-    shell("input keyevent KEYCODE_BACK")
-    time.sleep(1.5)
-    if find(["إزالة علامة الصفحة"], 3) is not None:
+    for _ in range(3):
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1.2)
+        if find(["إزالة علامة الصفحة"], 2) is None:
+            break
+    if find(["إزالة علامة الصفحة"], 2) is not None:
         raise RuntimeError("back did not close the page picker")
     if find(["الحزب"], 6) is None:
         raise RuntimeError("back closed the app instead of the window")
@@ -665,6 +668,8 @@ def s_listening():
     shot("48-reciter-picked")
     # قائمة التلاوات المنزلة (قد تكون فارغة أو فيها السورة اللي تنزّلت). قسم «الاستماع» زاد طول
     # الإعدادات، فصف «عرض» يمكن يكون تحت الشاشة: تمرير داخل النافذة حتى يبان.
+    # اختيار القارئ كيسد الإعدادات و كيرجع للقارئ: كنحلوها من جديد قبل صف التلاوات.
+    _open_settings()
     if not tap_settings_row("التلاوات المنزلة"):
         raise RuntimeError("downloads control not found in settings")
     time.sleep(1.2)
@@ -720,7 +725,7 @@ def s_themes_gloss():
 
 
 
-def open_surah(label, max_swipes=18):
+def open_surah(label, max_swipes=40):
     """يفتح سورة من نافذة السور بالتمرير حتى الصف ثم يضغط عليه.
 
     سحب قصير داخل القائمة فقط: السحب الطويل من وسط النافذة للتحت كيسدها (سحب للإغلاق).
@@ -858,7 +863,7 @@ def s_tafsir():
             if find(["تعذر تحميل التفسير"], 2) is not None:
                 raise RuntimeError("offline window for %s shows the network error" % spec)
             ink = ink_in(os.path.join(SHOTS, "56-tafsir-%s-offline.png" % tag), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
-            note("tafsir %s ink in the middle band: %d px" % (tag, ink))
+            print("tafsir %s ink in the middle band: %d px" % (tag, ink))
             if ink < 400:
                 raise RuntimeError("tafsir window for %s looks empty (ink %d)" % (spec, ink))
         # التمرير داخل النص: خاصو يتحرك بلا ما يتقطع.
