@@ -124,6 +124,27 @@ def swipe(x1, y1, x2, y2, ms=300):
     time.sleep(0.8)
 
 
+def net_ready(timeout=150):
+    """المحاكي كياخد وقت باش ترجع ليه الشبكة من بعد svc wifi/data enable، و ف 1.52.93
+    التنزيل طاح ب UnknownHostException حيت ضغطنا قبل ما ترجع. هنا كنتسنّاو حتى تكون
+    الشبكة واقفة بجد (ping، و إلا ما كانش، dumpsys connectivity)."""
+    end = time.time() + timeout
+    last = ""
+    while time.time() < end:
+        out = shell("ping -c 1 -W 2 8.8.8.8 2>&1 | tail -2")
+        last = out.strip()[:120]
+        if "1 received" in out or "1 packets received" in out:
+            print("network back:", last)
+            return True
+        out2 = shell("dumpsys connectivity 2>/dev/null | grep -m1 -o VALIDATED")
+        if "VALIDATED" in out2:
+            print("network back (validated)")
+            return True
+        time.sleep(3)
+    print("network probe inconclusive:", last)
+    return False
+
+
 def screen():
     out = shell("wm size")
     m = re.search(r"(\d+)x(\d+)", out)
@@ -852,45 +873,61 @@ def s_tafsir_pack():
         shell("svc data enable")
         time.sleep(8)
 
-    # 2) بالشبكة: نفس الزر خاصو يوصل ل «مثبّتة».
-    if not tap_text(["تنزيل"], 10):
-        raise RuntimeError("download button not found (online attempt)")
-    done = False
-    for _ in range(120):
-        time.sleep(1)
-        if find(["مثبّتة"], 1) is not None:
-            done = True
-            break
-        if find(["تعذر", "ما كتطابقش"], 1) is not None:
-            break
-    shot("55-tafsir-pack-1-installed")
-    if not done:
-        raise RuntimeError("the download did not end in an installed pack")
-    # 3) باقي الحزم من نفس القسم: جزء 29 و جزء 28 (1.52.93). كل ضغطة خاصها تسالي
-    #    ب «مثبّتة» جديدة، و العدد هو اللي كيتحقق، ماشي غير وجود «مثبّتة» ولو من صف آخر.
-    def installed_count():
+    # 2) بالشبكة: كل حزمة خاصها تسالي ب «مثبّتة» جديدة ف صفّها، و إلا كتّعاود مرة وحدة.
+    def pack_count():
         return len([n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]])
-    for want in (2, 3, 4):
-        time.sleep(1.5)
-        for _ in range(6):
-            if find(["تنزيل"], 3) is not None:
-                break
-            swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
-            time.sleep(0.5)
-        if find(["تنزيل"], 3) is None:
+
+    def dl_error():
+        return find(["تعذر", "ما كتطابقش"], 1)
+
+    def bring_into_view(label):
+        """الزر يمكن يكون تحت الشاشة (3-4 صفوف): كنمرّر حتى يبان قبل ما نضغطو."""
+        w2, h2 = screen()
+        for _ in range(8):
+            n = find([label], 3)
+            if n is None:
+                return None
+            if int(h2 * 0.12) < n["y"] < int(h2 * 0.80):
+                return n
+            dy = int(h2 * 0.45) - n["y"]
+            swipe(w2 // 2, int(h2 * 0.55), w2 // 2, int(h2 * 0.55) + dy, 350)
+            time.sleep(0.6)
+        return find([label], 3)
+
+    def install_one():
+        before = pack_count()
+        n = bring_into_view("تنزيل")
+        if n is None:
+            return None            # ما بقاتش حزمة أخرى ف القسم
+        tap_node(n)
+        for attempt in (1, 2):
+            for _ in range(180):
+                time.sleep(1)
+                if pack_count() > before:
+                    return True
+                if dl_error() is not None:
+                    break
+            if attempt == 1 and dl_error() is not None:
+                # الشبكة طاحت: كنتسنّاوها و كنعاودو الضغطة مرة وحدة.
+                print("download failed once:", (dl_error() or {}).get("text"))
+                net_ready(150)
+                n = bring_into_view("تنزيل")
+                if n is None:
+                    return False
+                tap_node(n)
+        return False
+
+    if not net_ready(150):
+        print("warning: network probe inconclusive, continuing")
+    r = install_one()
+    shot("55-tafsir-pack-1-installed")
+    if r is not True:
+        raise RuntimeError("the first pack did not end in an installed row (%r)" % r)
+    for want in (2, 3, 4, 5):
+        r = install_one()
+        if r is None:
             break
-        before = installed_count()
-        if not tap_text(["تنزيل"], 10):
-            raise RuntimeError("download button for pack %d not found" % want)
-        ok = False
-        for _ in range(180):
-            time.sleep(1)
-            if installed_count() > before:
-                ok = True
-                break
-            if find(["تعذر", "ما كتطابقش"], 1) is not None:
-                break
-        if not ok:
+        if r is not True:
             raise RuntimeError("pack %d did not end in an installed row" % want)
     for _ in range(4):
         swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
