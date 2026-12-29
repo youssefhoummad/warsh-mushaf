@@ -1784,7 +1784,6 @@ internal fun SettingsWindow(
     tafsirRows: List<Triple<String, String, String>>,
     tafsirBusyTitle: String?,
     tafsirProgress: Int,
-    tafsirError: String?,
     onTafsirPack: (String) -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -1837,10 +1836,8 @@ internal fun SettingsWindow(
                             }
                         })
                 }
-                if (tafsirError != null) {
-                    Text(tafsirError, color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                }
+                // الخطأ كيبان ف صف الحزمة بوحدو (تحت العنوان، حدا الزر). كان هنا سطر زايد
+                // كيتعاود و كيخرج على عرض البطاقة، فتحيد.
             }
             Spacer(Modifier.height(18.dp))
             // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.

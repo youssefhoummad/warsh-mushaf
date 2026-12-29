@@ -589,7 +589,6 @@ fun ComposeMushaf(
                                             },
                                             tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
                                             tafsirProgress = tafsirPackProgress,
-                                            tafsirError = tafsirPackError,
                                             onTafsirPack = { title ->
                                                 if (tafsirPackBusyId != null) return@SettingsWindow
                                                 val offer = TafsirPacks.offers.firstOrNull { it.title == title }
