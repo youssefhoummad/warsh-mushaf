@@ -827,53 +827,31 @@ def _open_settings():
 
 
 def s_tafsir_pack():
-    """حزم التفسير: زر التنزيل كيخدم، الفشل كيبان مكتوب، و الحزمة القديمة كتتعرف من بعد الترحيل."""
+    """حزم التفسير: كل ضغطة كتسالي ب «مثبّتة» ف نفس الصف، و إلا بسطر خطأ باين ف الصف،
+    و الحزمة القديمة (files/tafsir_pack) كتتعرف من بعد الترحيل.
+
+    ترتيب مقصود: التنزيلات كلها كتوقع و الشبكة ما تمسّاتش، و اختبار «بلا شبكة» كيجي من بعد،
+    حيت المحاكي كياخد وقت باش ترجع ليه الشبكة و هادشي كان كيطيّح الفحص ب UnknownHostException.
+    """
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
     _open_settings()
-    w, h = screen()
-    node = None
-    for _ in range(8):
-        node = find(["التفسير"], 2)
-        if node is not None:
-            break
-        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.42), 300)
-        time.sleep(0.5)
-    if node is None:
+
+    def open_tafsir_section():
+        w2, h2 = screen()
+        for _ in range(8):
+            if find(["التفسير"], 2) is not None:
+                return True
+            swipe(w2 // 2, int(h2 * 0.62), w2 // 2, int(h2 * 0.42), 300)
+            time.sleep(0.5)
+        return find(["التفسير"], 2) is not None
+
+    if not open_tafsir_section():
         raise RuntimeError("tafsir section not found in settings")
     if find(["تنزيل"], 5) is None:
         raise RuntimeError("no download button in the tafsir section")
 
-    # 1) بلا شبكة: الضغط خاصو يعطي سطر خطأ مكتوب، ماشي سكوت.
-    shell("svc wifi disable")
-    shell("svc data disable")
-    time.sleep(4)
-    try:
-        if not tap_text(["تنزيل"], 10):
-            raise RuntimeError("download button not found (offline attempt)")
-        err = None
-        for _ in range(45):
-            time.sleep(1)
-            err = find(["تعذر", "ما كتطابقش"], 1)
-            if err is not None:
-                break
-            if find(["مثبّتة"], 1) is not None:
-                break
-        shot("54b-tafsir-offline-error")
-        if err is None:
-            raise RuntimeError("a failed download left no error line on screen")
-        # الخطأ خاصو يكون باين ف الشاشة، ماشي غير موجود ف الـdump تحت الشاشة.
-        w2, h2 = screen()
-        if err["y"] > int(h2 * 0.88):
-            raise RuntimeError("the error line is below the visible window (y=%d of %d)" % (err["y"], h2))
-        print("offline download error line:", err["text"] or err["desc"])
-    finally:
-        shell("svc wifi enable")
-        shell("svc data enable")
-        time.sleep(8)
-
-    # 2) بالشبكة: كل حزمة خاصها تسالي ب «مثبّتة» جديدة ف صفّها، و إلا كتّعاود مرة وحدة.
     def pack_count():
         return len([n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]])
 
@@ -908,7 +886,6 @@ def s_tafsir_pack():
                 if dl_error() is not None:
                     break
             if attempt == 1 and dl_error() is not None:
-                # الشبكة طاحت: كنتسنّاوها و كنعاودو الضغطة مرة وحدة.
                 print("download failed once:", (dl_error() or {}).get("text"))
                 net_ready(150)
                 n = bring_into_view("تنزيل")
@@ -917,18 +894,20 @@ def s_tafsir_pack():
                 tap_node(n)
         return False
 
+    # 1) التنزيلات: كل حزمة ف صفّها، بلا ما نمسو الشبكة.
     if not net_ready(150):
         print("warning: network probe inconclusive, continuing")
-    r = install_one()
+    first = install_one()
     shot("55-tafsir-pack-1-installed")
-    if r is not True:
-        raise RuntimeError("the first pack did not end in an installed row (%r)" % r)
+    if first is not True:
+        raise RuntimeError("the first pack did not end in an installed row (%r)" % first)
     for want in (2, 3, 4, 5):
         r = install_one()
         if r is None:
             break
         if r is not True:
             raise RuntimeError("pack %d did not end in an installed row" % want)
+    w, h = screen()
     for _ in range(4):
         swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
         time.sleep(0.4)
@@ -938,18 +917,52 @@ def s_tafsir_pack():
     if len(installed) < 4:
         raise RuntimeError("only %d tafsir pack(s) installed, expected 4 side by side" % len(installed))
 
-    # 4) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
+    # 2) بلا شبكة: كنحيدو حزمة من الديسك، كنضغطو زر التنزيل ديالها، و خاص سطر خطأ يبان
+    #    ف الصف نفسو و داخل الشاشة — ماشي غير موجود ف الـdump تحت الشاشة.
+    shell("run-as %s rm -rf files/tafsir_packs/juz27" % PKG)
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open after a pack was removed")
+    _open_settings()
+    if not open_tafsir_section():
+        raise RuntimeError("tafsir section not found after a pack was removed")
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(4)
+    try:
+        n = bring_into_view("تنزيل")
+        if n is None:
+            raise RuntimeError("no download button after a pack was removed")
+        tap_node(n)
+        err = None
+        for _ in range(60):
+            time.sleep(1)
+            err = find(["تعذر", "ما كتطابقش"], 1)
+            if err is not None:
+                break
+            if find(["مثبّتة"], 1) is not None and pack_count() > 0:
+                pass
+        shot("54b-tafsir-offline-error")
+        if err is None:
+            raise RuntimeError("a failed download left no error line on screen")
+        w2, h2 = screen()
+        if err["y"] > int(h2 * 0.88):
+            raise RuntimeError("the error line is below the visible window (y=%d of %d)" % (err["y"], h2))
+        print("offline download error line:", err["text"] or err["desc"])
+    finally:
+        shell("svc wifi enable")
+        shell("svc data enable")
+        net_ready(150)
+
+    # 3) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
     shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/juz30 files/tafsir_pack'" % PKG)
     print(shell("run-as %s ls files" % PKG)[:300])
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open after the old layout was restored")
     _open_settings()
-    for _ in range(8):
-        if find(["التفسير"], 2) is not None:
-            break
-        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.42), 300)
-        time.sleep(0.5)
+    if not open_tafsir_section():
+        raise RuntimeError("tafsir section not found after the old layout was restored")
     time.sleep(1)
     shot("55c-tafsir-after-migration")
     rows = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
