@@ -39,6 +39,34 @@ internal object TafsirPacks {
 
     val offers: List<Offer> = listOf(
         Offer(
+            id = "juz13",
+            title = "تفسير جزء 13 (يوسف - إبراهيم)",
+            scope = "12-14",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz13-v4/tafsir-juz13-v4.zip",
+            zipSha256 = "08f55e69af853dc8f04c483557dca4368148bd39c1d9fba057612dfa367a8c2e",
+        ),
+        Offer(
+            id = "juz12",
+            title = "تفسير جزء 12 (هود - يوسف)",
+            scope = "11-12",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz12-v4/tafsir-juz12-v4.zip",
+            zipSha256 = "b14ab9aa72f8de2cc84b8ba51ead7720aa34dbc616dae28a9a581ec51dad8b21",
+        ),
+        Offer(
+            id = "juz11",
+            title = "تفسير جزء 11 (التوبة - يونس)",
+            scope = "9-10",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz11-v4/tafsir-juz11-v4.zip",
+            zipSha256 = "34764217f55e682b1ce82bb5941c65848e3e477bd04111cf10e653311e5c65e3",
+        ),
+        Offer(
+            id = "juz10",
+            title = "تفسير جزء 10 (الأنفال - التوبة)",
+            scope = "8-9",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz10-v4/tafsir-juz10-v4.zip",
+            zipSha256 = "5bd9aa6fb7202111a348acb0358709fe5a28032b21529f958d41efa86188b01c",
+        ),
+        Offer(
             id = "juz14",
             title = "تفسير جزء 14 (الحجر - النحل)",
             scope = "15-16",

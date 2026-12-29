@@ -1018,7 +1018,7 @@ def s_tafsir():
     shell("svc data disable")
     time.sleep(4)
     try:
-        for spec, tag in (("112:1", "112"), ("67:1", "67"), ("58:1", "58"), ("51:31", "51"), ("46:1", "46")):
+        for spec, tag in (("112:1", "112"), ("67:1", "67"), ("58:1", "58"), ("51:31", "51"), ("46:1", "46"), ("8:41", "8")):
             launch(["--es", "gloss", spec])
             if find(["الحزب"], 60) is None:
                 raise RuntimeError("reader did not open for %s" % spec)
