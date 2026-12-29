@@ -145,6 +145,19 @@ def net_ready(timeout=150):
     return False
 
 
+def is_installed_node(n):
+    """«غير مثبّتة» فيها «مثبّتة» ك substring — هادشي كان كيخلي العدّاد كيحسب الصفوف غير
+    المثبّتة على أنها مثبّتة، و البوابة كانت كتطيح ب «did not end in an installed row»."""
+    for t in (n.get("text") or "", n.get("desc") or ""):
+        if "مثبّتة" in t and "غير مثبّتة" not in t:
+            return True
+    return False
+
+
+def installed_rows():
+    return [n for n in nodes(dump()) if is_installed_node(n)]
+
+
 def screen():
     out = shell("wm size")
     m = re.search(r"(\d+)x(\d+)", out)
@@ -853,7 +866,7 @@ def s_tafsir_pack():
         raise RuntimeError("no download button in the tafsir section")
 
     def pack_count():
-        return len([n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]])
+        return len(installed_rows())
 
     def dl_error():
         return find(["تعذر", "ما كتطابقش"], 1)
@@ -911,7 +924,7 @@ def s_tafsir_pack():
     for _ in range(4):
         swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
         time.sleep(0.4)
-    installed = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
+    installed = installed_rows()
     print("tafsir packs installed:", len(installed))
     shot("55b-tafsir-packs-both")
     if len(installed) < 4:
@@ -967,7 +980,7 @@ def s_tafsir_pack():
         raise RuntimeError("tafsir section not found after the old layout was restored")
     time.sleep(1)
     shot("55c-tafsir-after-migration")
-    rows = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
+    rows = installed_rows()
     if not rows:
         raise RuntimeError("the migrated old pack is not recognised as installed")
 
