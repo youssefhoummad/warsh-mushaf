@@ -806,7 +806,7 @@ def _open_settings():
 
 
 def s_tafsir_pack():
-    """حزمة التفسير: كتتنزّل من داخل التطبيق (بلا منتقي الملفات) و كتتركب بتحقق sha256."""
+    """حزم التفسير: كل حزمة كتتنزّل من داخل التطبيق (بلا منتقي الملفات) و كتعيش حدا الأخرى."""
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
@@ -814,27 +814,36 @@ def s_tafsir_pack():
     w, h = screen()
     node = None
     for _ in range(8):
-        node = find(["تفسير قصار السور"], 2)
+        node = find(["التفسير"], 2)
         if node is not None:
             break
         swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.42), 300)
         time.sleep(0.5)
     if node is None:
-        raise RuntimeError("tafsir pack row not found in settings")
-    shot("54-settings-tafsir")
-    if not tap_text(["تنزيل"], 10):
-        raise RuntimeError("download button not found in the tafsir row")
-    done = False
-    for _ in range(90):
-        time.sleep(1)
-        if find(["مثبّتة"], 1) is not None:
-            done = True
+        raise RuntimeError("tafsir section not found in settings")
+    # حزمتين معروضتين: كل وحدة عندها زر «تنزيل» حتى تتثبت.
+    for i in (1, 2):
+        if find(["تنزيل"], 3) is None:
             break
-        if find(["تعذر تنزيل الحزمة", "ما كتطابقش", "لم تُثبَّت"], 1) is not None:
-            break
-    shot("55-tafsir-pack-installed")
-    if not done:
-        raise RuntimeError("tafsir pack did not install")
+        if not tap_text(["تنزيل"], 10):
+            raise RuntimeError("download button not found for pack %d" % i)
+        done = False
+        for _ in range(90):
+            time.sleep(1)
+            if find(["مثبّتة"], 1) is not None:
+                done = True
+                break
+            if find(["تعذر تنزيل الحزمة", "ما كتطابقش", "لم تُثبَّت"], 1) is not None:
+                break
+        shot("55-tafsir-pack-%d-installed" % i)
+        if not done:
+            raise RuntimeError("tafsir pack %d did not install" % i)
+        time.sleep(1.5)
+    installed = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
+    print("tafsir packs installed:", len(installed))
+    if len(installed) < 2:
+        raise RuntimeError("only %d tafsir pack(s) installed, expected 2 side by side" % len(installed))
+    shot("55b-tafsir-packs-both")
 
 
 def s_tafsir():
@@ -847,7 +856,7 @@ def s_tafsir():
     shell("svc data disable")
     time.sleep(4)
     try:
-        for spec, tag in (("112:1", "112"), ("78:1", "78")):
+        for spec, tag in (("112:1", "112"), ("67:1", "67")):
             launch(["--es", "gloss", spec])
             if find(["الحزب"], 60) is None:
                 raise RuntimeError("reader did not open for %s" % spec)

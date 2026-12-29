@@ -1781,11 +1781,10 @@ internal fun SettingsWindow(
     reciterName: String,
     downloadsCount: Int,
     downloadsSize: String,
-    tafsirStatus: String,
-    tafsirAction: String,
+    tafsirRows: List<Triple<String, String, String>>,
     tafsirBusy: Boolean,
     tafsirError: String?,
-    onTafsirPack: () -> Unit,
+    onTafsirPack: (String) -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
@@ -1821,12 +1820,18 @@ internal fun SettingsWindow(
             Spacer(Modifier.height(18.dp))
             // التفسير: حزمة محلية تُنزَّل من داخل التطبيق، بلا منتقي ملفات. النص ما كيدخلش للـAPK.
             SettingsSection("التفسير", pal) {
-                SettingsRow("تفسير قصار السور", pal,
-                    tafsirError ?: tafsirStatus,
-                    control = {
-                        if (tafsirBusy) Text("جارٍ التنزيل…", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
-                        else SettingsAction(tafsirAction, pal) { onTafsirPack() }
-                    })
+                // كل حزمة بصفها: العنوان، المدى و حالة التثبيت، و الزر (تنزيل / حذف).
+                tafsirRows.forEach { row ->
+                    SettingsRow(row.first, pal, row.second,
+                        control = {
+                            if (tafsirBusy) Text("جارٍ التنزيل…", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
+                            else SettingsAction(row.third, pal) { onTafsirPack(row.first) }
+                        })
+                }
+                if (tafsirError != null) {
+                    Text(tafsirError, color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
             }
             Spacer(Modifier.height(18.dp))
             // التراخيص: نص اتفاقية مجمع الملك فهد الذي يجيء مع خطوط المصحف، كما في التطبيق السابق.

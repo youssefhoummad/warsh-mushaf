@@ -527,7 +527,7 @@ fun ComposeMushaf(
                                     "الإعدادات" -> {
                                         val saved = remember(downloadsTick) { player.downloads() }
                                         val packTick = tafsirPackTick
-                                        val installed = remember(packTick) { TafsirPack.isInstalled(context) }
+                                        val packs = remember(packTick) { TafsirPacks.installed(context) }
                                         SettingsWindow(
                                             themeMode = themeMode,
                                             onThemeMode = { mode ->
@@ -538,24 +538,32 @@ fun ComposeMushaf(
                                             reciterName = reciter.name,
                                             downloadsCount = saved.size,
                                             downloadsSize = formatSize(saved.sumOf { it.third }),
-                                            tafsirStatus = when {
-                                                installed -> "مثبّتة: ${TafsirPack.surahCount(context)} سورة · الإصدار ${TafsirPack.version(context)} · ${TafsirPack.scope(context)}"
-                                                else -> "السور من النبأ إلى الناس. تُنزَّل مرة واحدة و تبقى في الجهاز."
+                                            // كل حزمة متوفرة بصف: مثبتة (بالسور و المدى) ولا للتنزيل.
+                                            tafsirRows = TafsirPacks.offers.map { offer ->
+                                                val have = packs.firstOrNull { it.id == offer.id }
+                                                Triple(
+                                                    offer.title,
+                                                    if (have != null) "مثبّتة: ${have.surahs} سورة · الإصدار ${have.version} · ${have.scope}"
+                                                    else "غير مثبّتة · ${offer.scope}",
+                                                    if (have != null) "حذف" else "تنزيل",
+                                                )
                                             },
-                                            tafsirAction = if (installed) "حذف" else "تنزيل",
                                             tafsirBusy = tafsirPackBusy,
                                             tafsirError = tafsirPackError,
-                                            onTafsirPack = {
+                                            onTafsirPack = { title ->
                                                 if (tafsirPackBusy) return@SettingsWindow
-                                                if (TafsirPack.isInstalled(context)) {
-                                                    TafsirPack.remove(context)
+                                                val offer = TafsirPacks.offers.firstOrNull { it.title == title }
+                                                if (offer == null) return@SettingsWindow
+                                                val have = TafsirPacks.installed(context).firstOrNull { it.id == offer.id }
+                                                if (have != null) {
+                                                    TafsirPacks.remove(context, have.id)
                                                     tafsirPackError = null
                                                     tafsirPackTick++
                                                 } else {
                                                     tafsirPackBusy = true
                                                     tafsirPackError = null
                                                     scope.launch {
-                                                        val err = withContext(Dispatchers.IO) { TafsirPack.downloadAndInstall(context) }
+                                                        val err = withContext(Dispatchers.IO) { TafsirPacks.downloadAndInstall(context, offer) }
                                                         tafsirPackBusy = false
                                                         tafsirPackError = err
                                                         tafsirPackTick++

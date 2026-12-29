@@ -378,7 +378,7 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
     LaunchedEffect(state.generation) {
         val ask = state.ask ?: return@LaunchedEffect
         // الحزمة المحلية أولاً: إلا كانت السورة فيها، ما كاين حتى طلب للشبكة.
-        val packed = runCatching { withContext(Dispatchers.IO) { TafsirPack.text(context, ask.first) } }.getOrNull()
+        val packed = runCatching { withContext(Dispatchers.IO) { TafsirPacks.text(context, ask.first) } }.getOrNull()
         if (!state.open || state.surah != ask.first || state.number != ask.second) return@LaunchedEffect
         if (packed != null) {
             android.util.Log.i("TAFSIR", "surah ${ask.first} from the local pack (${packed.length} chars)")

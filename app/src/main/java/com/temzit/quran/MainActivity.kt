@@ -189,7 +189,7 @@ class MainActivity : AppCompatActivity() {
             java.util.zip.ZipInputStream(input.buffered()).use { zip ->
                 var e = zip.nextEntry
                 while (e != null) {
-                    if (!e.isDirectory && e.name.removePrefix("./") == TafsirPack.MANIFEST) {
+                    if (!e.isDirectory && e.name.removePrefix("./") == TafsirPacks.MANIFEST) {
                         val txt = zip.readBytes().toString(Charsets.UTF_8)
                         return@use org.json.JSONObject(txt).optString("kind", "")
                     }
@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             // حزمة التفسير كتمشي لتحققها هي، و حزمة المصحف كتبقى بتحققها الصارم (604 صفحة و 50 خط).
             if (kindOf(uri) == "tafsir") {
-                val err = TafsirPack.install(this, uri)
+                val err = TafsirPacks.install(this, uri)
                 runOnUiThread {
                     if (err == null) {
                         showPackInstaller("تم تثبيت حزمة التفسير.")
