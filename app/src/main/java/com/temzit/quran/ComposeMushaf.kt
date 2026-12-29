@@ -565,8 +565,8 @@ fun ComposeMushaf(
                         WindowLayer(onDismiss = { window = "" }) { drag ->
                             // كل نافذة تُغلف بـ WindowSurface كما يفعل التطبيق السابق: هي التي ترسم سطحها
                             // المستدير من الأعلى بلون pal.surface وتحدد ارتفاعها بمحتواها.
-                            WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات") null else 0.9f,
-                                wrapContent = window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات",
+                            WindowSurface(drag, heightFraction = if (window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات" || window == "السماع") null else 0.9f,
+                                wrapContent = window == "الإعدادات" || window == "التراخيص" || window == "القراء" || window == "التلاوات" || window == "السماع",
                                 // أين ينتهي الشريط بالضبط: ارتفاعه المقيس ناقص ما خصّصه الـ Scaffold أصلا للمحتوى،
                                 // فلا تنزل النافذة مرتين و لا تبقى فجوة تبان فيها الصفحة.
                                 bottomPad = windowBottomPad(inner, barPx, LocalDensity.current)) {
