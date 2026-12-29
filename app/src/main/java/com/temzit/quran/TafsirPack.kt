@@ -38,6 +38,48 @@ internal object TafsirPacks {
 
     val offers: List<Offer> = listOf(
         Offer(
+            id = "juz18",
+            title = "تفسير جزء 18 (المؤمنون - الفرقان)",
+            scope = "23-25",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz18-v1/tafsir-juz18-v1.zip",
+            zipSha256 = "d56cf56fc4649253fba4546e25c29d80056459ece879889da75327118cfd7cb7",
+        ),
+        Offer(
+            id = "juz19",
+            title = "تفسير جزء 19 (الفرقان - النمل)",
+            scope = "25-27",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz19-v1/tafsir-juz19-v1.zip",
+            zipSha256 = "dd97dca97896d0f0100103394d77a39f1fb78a9fbfeccb0ac1eea6d92d6c3284",
+        ),
+        Offer(
+            id = "juz20",
+            title = "تفسير جزء 20 (النمل - العنكبوت)",
+            scope = "27-29",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz20-v1/tafsir-juz20-v1.zip",
+            zipSha256 = "369db48041ad929d95cc031aca68a9ebb1f909efd078a314d16b0bafd510acd5",
+        ),
+        Offer(
+            id = "juz21",
+            title = "تفسير جزء 21 (العنكبوت - الأحزاب)",
+            scope = "29-33",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz21-v1/tafsir-juz21-v1.zip",
+            zipSha256 = "2dc9ba793756084a0df304f96e7497abc77c0fe1c5193475d0629a34c62c0031",
+        ),
+        Offer(
+            id = "juz22",
+            title = "تفسير جزء 22 (الأحزاب - يس)",
+            scope = "33-36",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz22-v1/tafsir-juz22-v1.zip",
+            zipSha256 = "6ef1e5050dcd87daddec6a8b64ea4cce03c9466fc875858226137d65c73194b1",
+        ),
+        Offer(
+            id = "juz23",
+            title = "تفسير جزء 23 (يس - الزمر)",
+            scope = "36-39",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-juz23-v1/tafsir-juz23-v1.zip",
+            zipSha256 = "62f4e609395f2cb337a2d10ef420f240c62895827ca6d27729533adff60184d4",
+        ),
+        Offer(
             id = "juz24",
             title = "تفسير جزء 24 (الزمر - فصلت)",
             scope = "39-41",
