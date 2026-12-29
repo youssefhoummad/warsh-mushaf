@@ -806,6 +806,21 @@ def ink_in(path, lo=0.30, hi=0.75, xlo=0.10, xhi=0.90):
     return sum(1 for y in range(y0, y1, 3) for x in range(x0, x1, 3) if abs(px[x, y] - bg) > 35)
 
 
+def region_diff(a, b, lo=0.35, hi=0.80):
+    """متوسط الفرق ف منطقة من جوج صور: كيفرق بين نافذة حلات ف بلاصة الآية و نافذة حلات ف السورة."""
+    from PIL import Image, ImageChops
+    ia = Image.open(a).convert("L")
+    ib = Image.open(b).convert("L")
+    if ia.size != ib.size:
+        return 0.0
+    w, h = ia.size
+    box = (0, int(h * lo), w, int(h * hi))
+    d = ImageChops.difference(ia.crop(box), ib.crop(box))
+    hist = d.histogram()
+    total = sum(hist) or 1
+    return sum(i * n for i, n in enumerate(hist)) / total
+
+
 def color_counts(path, lo=0.30, hi=0.92, xlo=0.05, xhi=0.95):
     """كيعدّ البيكسلات الزمردية (الحديث) و الذهبية (الآية) ف وسط النافذة."""
     from PIL import Image
@@ -1121,19 +1136,28 @@ def s_tafsir_ayah():
         btn = find(["تفسير الآية"], 20)
         if btn is None:
             raise RuntimeError("tafsir button not found for 8:41")
+        adb("logcat", "-c")
         tap_node(btn)
         time.sleep(3.5)
         shot("58-tafsir-ayah-8-41")
-        ns = nodes(dump())
-        w, h = screen()
-        # غير الجسم: العنوان و سطر الآية فوق، ماشي دليل على فين حلات النافذة.
-        body = [n for n in ns if n["text"] and n["y"] > int(h * 0.45)]
-        joined = " ".join(n["text"] for n in body)
-        print("tafsir 8:41 body chars:", len(joined))
-        if "الغنائم" not in joined:
-            raise RuntimeError("the window did not land on the 8:41 passage (%r)" % joined[:160])
-        if "سورة الأعراف المكية" in joined:
-            raise RuntimeError("the window is still showing the surah opening")
+        # الـdump كيرجع السورة كاملة ف عقدة وحدة، فما ينفعش للحكم على فين حلات النافذة.
+        # الحكم بالصورة: نفس النافذة على 8:41 و على 8:1 (أول السورة). إلا كان التطبيق
+        # كيحل ف بلاصة الآية، الجزء العلوي من الشرح كيبدل؛ إلا كان دايما كيبدا من السورة،
+        # الجوج كيكونو متطابقين.
+        launch(["--es", "gloss", "8:1"])
+        if find(["الحزب"], 60) is None:
+            raise RuntimeError("reader did not open for 8:1")
+        b1 = find(["تفسير الآية"], 20)
+        if b1 is None:
+            raise RuntimeError("tafsir button not found for 8:1")
+        tap_node(b1)
+        time.sleep(3.5)
+        shot("58b-tafsir-ayah-8-1")
+        diff = region_diff(os.path.join(SHOTS, "58-tafsir-ayah-8-41.png"),
+                           os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
+        print("first-screen difference between 8:41 and 8:1: %.1f" % diff)
+        if diff < 6.0:
+            raise RuntimeError("the window looks identical for 8:41 and 8:1 (diff %.1f): it still opens at the surah start" % diff)
     finally:
         shell("svc wifi enable")
         shell("svc data enable")
@@ -1149,7 +1173,7 @@ def s_tafsir_marks():
     shell("svc data disable")
     time.sleep(4)
     try:
-        launch(["--es", "gloss", "60:1"])
+        launch(["--es", "gloss", "103:1"])
         if find(["الحزب"], 60) is None:
             raise RuntimeError("reader did not open for 60:1")
         btn = find(["تفسير الآية"], 20)
@@ -1158,7 +1182,7 @@ def s_tafsir_marks():
         tap_node(btn)
         time.sleep(3.5)
         if find(["من حزمة التفسير المحلية"], 4) is None:
-            raise RuntimeError("60:1 is not reading from the pack")
+            raise RuntimeError("103:1 is not reading from the pack")
         w, h = screen()
         best = (0, 0)
         for i in range(4):
