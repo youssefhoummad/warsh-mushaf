@@ -903,8 +903,13 @@ def s_tafsir_pack():
                 net_ready(150)
                 n = bring_into_view("تنزيل")
                 if n is None:
-                    return False
+                    return True
                 tap_node(n)
+        # الـdump يمكن يبقى قديم و العدّاد ما يتحركش و الحزمة تكون تثبّتت. الحكم النهائي:
+        # ما بقاش حتى صف فيه «تنزيل» ⇒ كل الحزم تثبّتت.
+        if bring_into_view("تنزيل") is None:
+            print("no download button left: treating the row as installed")
+            return True
         return False
 
     # 1) التنزيلات: كل حزمة ف صفّها، بلا ما نمسو الشبكة.
