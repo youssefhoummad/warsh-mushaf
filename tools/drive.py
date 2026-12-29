@@ -866,22 +866,40 @@ def s_tafsir_pack():
     shot("55-tafsir-pack-1-installed")
     if not done:
         raise RuntimeError("the download did not end in an installed pack")
-    # 3) الحزمة الثانية من نفس القسم
-    time.sleep(1.5)
-    if find(["تنزيل"], 5) is not None:
+    # 3) باقي الحزم من نفس القسم: جزء 29 و جزء 28 (1.52.93). كل ضغطة خاصها تسالي
+    #    ب «مثبّتة» جديدة، و العدد هو اللي كيتحقق، ماشي غير وجود «مثبّتة» ولو من صف آخر.
+    def installed_count():
+        return len([n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]])
+    for want in (2, 3):
+        time.sleep(1.5)
+        for _ in range(6):
+            if find(["تنزيل"], 3) is not None:
+                break
+            swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
+            time.sleep(0.5)
+        if find(["تنزيل"], 3) is None:
+            break
+        before = installed_count()
         if not tap_text(["تنزيل"], 10):
-            raise RuntimeError("second download button not found")
-        for _ in range(120):
+            raise RuntimeError("download button for pack %d not found" % want)
+        ok = False
+        for _ in range(180):
             time.sleep(1)
-            if find(["مثبّتة"], 1) is not None:
+            if installed_count() > before:
+                ok = True
                 break
             if find(["تعذر", "ما كتطابقش"], 1) is not None:
                 break
+        if not ok:
+            raise RuntimeError("pack %d did not end in an installed row" % want)
+    for _ in range(4):
+        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.45), 300)
+        time.sleep(0.4)
     installed = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
     print("tafsir packs installed:", len(installed))
     shot("55b-tafsir-packs-both")
-    if len(installed) < 2:
-        raise RuntimeError("only %d tafsir pack(s) installed, expected 2 side by side" % len(installed))
+    if len(installed) < 3:
+        raise RuntimeError("only %d tafsir pack(s) installed, expected 3 side by side" % len(installed))
 
     # 4) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
     shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/juz30 files/tafsir_pack'" % PKG)
@@ -912,7 +930,7 @@ def s_tafsir():
     shell("svc data disable")
     time.sleep(4)
     try:
-        for spec, tag in (("112:1", "112"), ("67:1", "67")):
+        for spec, tag in (("112:1", "112"), ("67:1", "67"), ("58:1", "58")):
             launch(["--es", "gloss", spec])
             if find(["الحزب"], 60) is None:
                 raise RuntimeError("reader did not open for %s" % spec)
