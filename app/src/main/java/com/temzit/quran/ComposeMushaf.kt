@@ -420,7 +420,11 @@ fun ComposeMushaf(
                     } else AudioBar(
                         pal = pal,
                         audio = ayahGloss.audio,
+                        surahPlayer = player,
+                        surahActive = playerTitle.isNotEmpty(),
+                        surahPlaying = playing,
                         surahLabel = { n -> surahs.firstOrNull { it.number == n }?.name ?: "" },
+                        surahPage = { n -> surahs.firstOrNull { it.number == n }?.page },
                         pageOf = { s2, a2 -> ayahGloss.resolver?.pageOf(s2, a2) },
                         onJump = { pg -> scope.launch { pagerState.scrollToPage((pg - 1).coerceIn(0, pages.size - 1)) } },
                     )
@@ -792,20 +796,32 @@ private val TOP_BAR_SLOT = 48.dp
 private fun AudioBar(
     pal: Palette,
     audio: AyahPlayer?,
+    surahPlayer: RecitationPlayer?,
+    surahActive: Boolean,
+    surahPlaying: Boolean,
     surahLabel: (Int) -> String,
+    surahPage: (Int) -> Int?,
     pageOf: (Int, Int) -> Int?,
     onJump: (Int) -> Unit,
 ) {
-    val playing = audio?.isPlaying == true
-    val surah = audio?.nowSurah ?: 0
-    val ayah = audio?.nowAyah ?: 0
-    val page = if (surah > 0 && ayah > 0) pageOf(surah, ayah) else null
-    val repeat = audio?.repeatValue ?: 1
-    val has = surah > 0 && ayah > 0
-    val canPlay = audio?.canPlay == true
+    // اللي كيتسمع دابا: السورة كاملة إلا كان مشغل التلاوة خدام، و إلا مدى الآيات.
+    val surah = if (surahActive) (surahPlayer?.currentSurah ?: 0) else (audio?.nowSurah ?: 0)
+    val ayah = if (surahActive) 0 else (audio?.nowAyah ?: 0)
+    val page = when {
+        surah <= 0 -> null
+        ayah > 0 -> pageOf(surah, ayah)
+        else -> surahPage(surah)
+    }
+    val playing = if (surahActive) surahPlaying else audio?.isPlaying == true
+    // التكرار كيعرض و كيبدل ف المشغل اللي كيقرا دابا — نفس الإعداد اللي كتشوفو نافذة السماع.
+    val repeat = if (surahActive) (surahPlayer?.repeatValue ?: 1) else (audio?.repeatValue ?: 1)
+    val has = surah > 0
+    val canPlay = if (surahActive) true else audio?.canPlay == true
     val jump: (() -> Unit)? = if (has && page != null) ({ onJump(page) }) else null
+    val onToggle = { if (surahActive) surahPlayer?.toggle() else audio?.togglePlayback(); Unit }
+    val onRepeat = { if (surahActive) surahPlayer?.nextRepeat() else audio?.nextRepeat(); Unit }
     NavigationBar(containerColor = pal.bottomBar, modifier = Modifier.height(Dp(80f))) {
-        AudioCell(Modifier.weight(1f), value = if (ayah > 0) ayah.toString() else "—",
+        AudioCell(Modifier.weight(1f), value = if (ayah > 0) ayah.toString() else if (surahActive) "—" else "—",
             caption = "الآيات", pal = pal, enabled = has, onClick = jump)
         AudioCell(Modifier.weight(1f), value = page?.toString() ?: "—",
             caption = "الصفحة", pal = pal, enabled = has, onClick = jump)
@@ -813,7 +829,7 @@ private fun AudioBar(
             caption = "السورة", pal = pal, enabled = has, onClick = jump)
         Column(
             Modifier.weight(1f).fillMaxHeight()
-                .then(if (canPlay) Modifier.clickable { audio?.togglePlayback() } else Modifier),
+                .then(if (canPlay) Modifier.clickable { onToggle() } else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
@@ -826,7 +842,7 @@ private fun AudioBar(
                 color = if (playing) pal.accent else pal.barMuted)
         }
         Column(
-            Modifier.weight(1f).fillMaxHeight().clickable { audio?.nextRepeat() },
+            Modifier.weight(1f).fillMaxHeight().clickable { onRepeat() },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {

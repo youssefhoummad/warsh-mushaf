@@ -872,6 +872,18 @@ def s_audio_bar():
     for want in ("تكرار", "تشغيل", "الآيات"):
         if want not in texts:
             raise RuntimeError("the audio bar is missing %r (%r)" % (want, texts[-180:]))
+    # زر التكرار: كل ضغطة كتدور 1 ← 5 ← 10 ← مالانهاية، و الرقم اللي فوق «تكرار» كيتبدل.
+    rep = find(["تكرار"], 4)
+    if rep is None:
+        raise RuntimeError("the repeat control is not on the bar")
+    tap_node(rep)
+    time.sleep(0.9)
+    ns2 = nodes(dump())
+    above = [n for n in ns2 if n["text"] and abs(n["x"] - rep["x"]) < 120 and 0 < rep["y"] - n["y"] < 90]
+    print("repeat value after one tap:", [n["text"] for n in above])
+    if not any(n["text"] in ("5", "١٠", "10") for n in above):
+        raise RuntimeError("the repeat value did not change after tapping it (%r)" % [n["text"] for n in above])
+    shot("59b2-bar-repeat")
     swipe(int(w * 0.80), y, int(w * 0.30), y, 260)
     time.sleep(1.2)
     shot("59c-bar-back")

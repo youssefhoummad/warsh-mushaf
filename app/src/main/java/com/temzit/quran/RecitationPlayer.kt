@@ -7,6 +7,9 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
 
 /**
@@ -36,6 +39,25 @@ internal class RecitationPlayer(private val context: Context) {
     private var surah = 0
     private var title = ""
     private var artist = ""
+    private var surahName = ""
+    private var lastReciter: Reciter? = null
+    private var chaining = false
+
+    /**
+     * التكرار ف السورة كاملة: 1، 5، 10، ولا 0 = مالانهاية. نفس القيم اللي ف شريط الشاشة،
+     * و كيتطبق على المشغل الحقيقي: فاش كتسالي السورة كتعاود من الأول حتى يكمل العدد.
+     */
+    var repeatValue by mutableIntStateOf(1)
+        private set
+    private var pass = 1
+
+    /** كيدور 1 ← 5 ← 10 ← مالانهاية ← 1، بحال زر الشريط. */
+    fun nextRepeat(): Int {
+        repeatValue = when (repeatValue) { 1 -> 5; 5 -> 10; 10 -> 0; else -> 1 }
+        pass = 1
+        android.util.Log.i("RECITE", "repeat -> value=$repeatValue")
+        return repeatValue
+    }
 
     fun dir(reciter: Reciter): File = File(File(context.filesDir, "audio"), reciter.key).apply { mkdirs() }
 
@@ -58,6 +80,9 @@ internal class RecitationPlayer(private val context: Context) {
     fun play(reciter: Reciter, surah: Int, surahName: String) {
         stop()
         this.surah = surah
+        this.surahName = surahName
+        lastReciter = reciter
+        if (!chaining) pass = 1 else chaining = false
         title = "سورة $surahName"
         artist = reciter.name
         val target = file(reciter, surah)
@@ -68,7 +93,22 @@ internal class RecitationPlayer(private val context: Context) {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
-        mp.setOnCompletionListener { stop() }
+        mp.setOnCompletionListener {
+            // التكرار: كنعاودو نفس السورة من الأول حتى يكمل العدد، و إلا كنسدو كيف العادة.
+            val r = lastReciter
+            val again = r != null && surah > 0 && (repeatValue == 0 || pass < repeatValue)
+            if (again) {
+                val s = surah
+                val name = surahName
+                pass++
+                chaining = true
+                android.util.Log.i("RECITE", "repeat pass=$pass value=$repeatValue surah=$s")
+                play(r!!, s, name)
+            } else {
+                pass = 1
+                stop()
+            }
+        }
         mp.setOnErrorListener { _, _, _ -> stop(); true }
         try {
             if (isSaved(reciter, surah)) {
