@@ -1030,6 +1030,26 @@ def s_tafsir_pack():
         shell("svc data enable")
         net_ready(150)
 
+    # 2b) التفسير دابا حزمة وحدة: التمرين اللي فوق حيدها من الديسك، فخاصنا نعاودو ننزلوها
+    #     قبل ما نجرّبو التخطيط القديم، و إلا ما بقى والو يتحرك.
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open before reinstalling the pack")
+    _open_settings()
+    if not open_tafsir_section():
+        raise RuntimeError("tafsir section not found before reinstalling the pack")
+    n = bring_into_view("تنزيل")
+    if n is None:
+        raise RuntimeError("no download button to reinstall the pack")
+    tap_node(n)
+    for _ in range(240):
+        time.sleep(1)
+        if installed_rows():
+            break
+    if not installed_rows():
+        raise RuntimeError("the pack did not reinstall after the offline test")
+    print("pack reinstalled after the offline test")
+
     # 3) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
     shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/all files/tafsir_pack'" % PKG)
     print(shell("run-as %s ls files" % PKG)[:300])
