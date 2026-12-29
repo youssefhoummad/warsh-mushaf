@@ -914,7 +914,7 @@ def s_tafsir_pack():
     shot("55-tafsir-pack-1-installed")
     if first is not True:
         raise RuntimeError("the first pack did not end in an installed row (%r)" % first)
-    for want in (2, 3, 4, 5):
+    for want in range(2, 12):     # كل الحزم المعروضة، ماشي عدد ثابت
         r = install_one()
         if r is None:
             break
