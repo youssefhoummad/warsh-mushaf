@@ -842,6 +842,10 @@ def s_tafsir_pack():
         shot("54b-tafsir-offline-error")
         if err is None:
             raise RuntimeError("a failed download left no error line on screen")
+        # الخطأ خاصو يكون باين ف الشاشة، ماشي غير موجود ف الـdump تحت الشاشة.
+        w2, h2 = screen()
+        if err["y"] > int(h2 * 0.88):
+            raise RuntimeError("the error line is below the visible window (y=%d of %d)" % (err["y"], h2))
         print("offline download error line:", err["text"] or err["desc"])
     finally:
         shell("svc wifi enable")

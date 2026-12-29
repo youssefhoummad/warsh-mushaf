@@ -245,6 +245,7 @@ fun ComposeMushaf(
     var tafsirPackBusyId by remember { mutableStateOf<String?>(null) }
     var tafsirPackProgress by remember { mutableIntStateOf(0) }
     var tafsirPackError by remember { mutableStateOf<String?>(null) }
+    var tafsirPackErrorId by remember { mutableStateOf<String?>(null) }
     var tafsirPackTick by remember { mutableIntStateOf(0) }
     // التلاوة كتكمل فاش كتسد نافذة الشرح، و كتوقف فاش كتسد الشاشة.
     DisposableEffect(Unit) { onDispose { ayahGloss.audio?.stop() } }
@@ -545,6 +546,9 @@ fun ComposeMushaf(
                                                 Triple(
                                                     offer.title,
                                                     if (have != null) "مثبّتة: ${have.surahs} سورة · الإصدار ${have.version} · ${have.scope}"
+                                                    // الخطأ كيبان ف صف الحزمة نفسها، ماشي تحت القسم (اللي يمكن يكون
+                                                    // تحت الشاشة). إلا طاح التنزيل، المستخدم كيقرا السبب ف بلاصتو.
+                                                    else if (tafsirPackErrorId == offer.id && tafsirPackError != null) tafsirPackError!!
                                                     else "غير مثبّتة · ${offer.scope}",
                                                     if (have != null) "حذف" else "تنزيل",
                                                 )
@@ -565,6 +569,7 @@ fun ComposeMushaf(
                                                     tafsirPackBusyId = offer.id
                                                     tafsirPackProgress = 0
                                                     tafsirPackError = null
+                                                    tafsirPackErrorId = null
                                                     scope.launch {
                                                         // كلشي داخل try: ما كتبقاش الواجهة عالقة إلا طاح شي حاجة.
                                                         val err = try {
@@ -580,6 +585,7 @@ fun ComposeMushaf(
                                                         tafsirPackBusyId = null
                                                         tafsirPackProgress = 0
                                                         tafsirPackError = err
+                                                        tafsirPackErrorId = if (err != null) offer.id else null
                                                         tafsirPackTick++
                                                     }
                                                 }
