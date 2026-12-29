@@ -950,14 +950,15 @@ def s_tafsir_pack():
     installed = installed_rows()
     print("tafsir packs installed:", len(installed))
     shot("55b-tafsir-packs-both")
-    if len(installed) < 4:
-        raise RuntimeError("only %d tafsir pack(s) installed, expected at least 4 side by side" % len(installed))
+    # التفسير دابا حزمة وحدة («تفسير القرآن»): صف واحد، تنزيل واحد، و مثبّتة كتقول الحجم.
+    if len(installed) < 1:
+        raise RuntimeError("no tafsir pack is installed after the single download")
     if find(["تنزيل"], 3) is not None:
         raise RuntimeError("a pack row still shows تنزيل after the installs")
 
     # 2) بلا شبكة: كنحيدو حزمة من الديسك، كنضغطو زر التنزيل ديالها، و خاص سطر خطأ يبان
     #    ف الصف نفسو و داخل الشاشة — ماشي غير موجود ف الـdump تحت الشاشة.
-    shell("run-as %s rm -rf files/tafsir_packs/juz27" % PKG)
+    shell("run-as %s rm -rf files/tafsir_packs/all" % PKG)
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open after a pack was removed")
@@ -993,7 +994,7 @@ def s_tafsir_pack():
         net_ready(150)
 
     # 3) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
-    shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/juz30 files/tafsir_pack'" % PKG)
+    shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/all files/tafsir_pack'" % PKG)
     print(shell("run-as %s ls files" % PKG)[:300])
     launch()
     if find(["الحزب"], 60) is None:

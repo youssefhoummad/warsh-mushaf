@@ -545,11 +545,12 @@ fun ComposeMushaf(
                                                 val have = packs.firstOrNull { it.scope == offer.scope }
                                                 Triple(
                                                     offer.title,
-                                                    if (have != null) "مثبّتة: ${have.surahs} سورة · الإصدار ${have.version} · ${have.scope}"
+                                                    // التفسير حزمة وحدة: مثبّتة كتقول عدد السور و الحجم، و الباقي عرض واحد.
+                                                    if (have != null) "مثبّتة · ${have.surahs} سورة · ${formatSize(TafsirPacks.bytesOf(context, have.id))}"
                                                     // الخطأ كيبان ف صف الحزمة نفسها، ماشي تحت القسم (اللي يمكن يكون
                                                     // تحت الشاشة). إلا طاح التنزيل، المستخدم كيقرا السبب ف بلاصتو.
                                                     else if (tafsirPackErrorId == offer.id && tafsirPackError != null) tafsirPackError!!
-                                                    else "غير مثبّتة · ${offer.scope}",
+                                                    else "غير مثبّتة · القرآن كامل",
                                                     if (have != null) "حذف" else "تنزيل",
                                                 )
                                             },
