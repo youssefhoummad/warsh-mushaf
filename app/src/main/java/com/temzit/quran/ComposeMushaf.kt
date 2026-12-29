@@ -674,12 +674,15 @@ fun ComposeMushaf(
                                         onOpenReciters = { reciterReturn = "السماع"; window = "القراء" },
                                         onPick = { sc ->
                                             listenScope = sc
+                                            // «آيات محددة» كتخلي النافذة محلولة باش يبان قسم المدى،
+                                            // و الجوج الآخرين كيسدو و يرجعو للشريط.
                                             if (sc == "آيات محددة") {
                                                 val n = ayahGloss.resolver?.ayahsOnPage(page)?.firstOrNull()?.number ?: 1
                                                 if (rangeFrom <= 0) rangeFrom = n
                                                 if (rangeTo <= 0) rangeTo = n + 4
+                                            } else {
+                                                window = ""
                                             }
-                                            window = ""
                                         },
                                         onFrom = { rangeFrom = it },
                                         onTo = { rangeTo = it },

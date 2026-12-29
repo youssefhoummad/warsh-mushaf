@@ -498,8 +498,9 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             val dark = pal.bg.luminance() < 0.5f
                             // الآية: ظل ذهبي خفيف و خط المصحف. الحديث: ظل زمردي هادي.
                             val verseBg = pal.gold.copy(alpha = if (dark) 0.22f else 0.18f)
+                            // الحديث: ظل زمردي باين، ماشي خفيف بزاف — التظليل خاصو يتشاف.
                             val hadithBg = androidx.compose.ui.graphics.Color(0xFF1E7A5A)
-                                .copy(alpha = if (dark) 0.26f else 0.12f)
+                                .copy(alpha = if (dark) 0.34f else 0.22f)
                             // وين كنحلو: ف بلاصة الآية اللي ضغط عليها، ماشي ف بداية السورة.
                             // إلا ما كانش ليها وسم (الآيات المشكوك فيها ما توسمتش)، كنمشيو لأقرب
                             // آية موسومة من بعدها، و إلا ما كان والو، كنبقاو ف بداية السورة.

@@ -1202,7 +1202,7 @@ def s_tafsir_marks():
     shell("svc data disable")
     time.sleep(4)
     try:
-        launch(["--es", "gloss", "103:1"])
+        launch(["--es", "gloss", "97:1"])
         if find(["الحزب"], 60) is None:
             raise RuntimeError("reader did not open for 60:1")
         btn = find(["تفسير الآية"], 20)
@@ -1211,7 +1211,7 @@ def s_tafsir_marks():
         tap_node(btn)
         time.sleep(3.5)
         if find(["من حزمة التفسير المحلية"], 4) is None:
-            raise RuntimeError("103:1 is not reading from the pack")
+            raise RuntimeError("97:1 is not reading from the pack")
         w, h = screen()
         best = (0, 0)
         for i in range(4):
