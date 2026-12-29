@@ -9,6 +9,12 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
+/**
+ * وسم داخل نص التفسير: من [start] حتى [end]، نوعو «v» آية ولا «h» حديث، و [ayah] هو رقم الآية
+ * ف المصحف إلا كان الوسم آية (باش النافذة تحل ف بلاصة الآية، ماشي ف بداية السورة).
+ */
+internal data class TafsirSpan(val start: Int, val end: Int, val kind: String, val ayah: Int?)
+
 /** حزمة تفسير مثبّتة: المعرّف، المدى (مثلا 78-114)، الإصدار، و عدد السور. */
 internal data class InstalledTafsirPack(val id: String, val scope: String, val version: Int, val surahs: Int)
 
@@ -47,8 +53,8 @@ internal object TafsirPacks {
             id = "all",
             title = "تفسير القرآن",
             scope = "1-114",
-            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-all-v4/tafsir-all-v4.zip",
-            zipSha256 = "009bd34c5ab2c2c2c9b8a91c257061c60aa8854d377e497716ea5fad7840667c",
+            url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-all-v5/tafsir-all-v5.zip",
+            zipSha256 = "62f34c54ec8e190aced00b5aa36d5feec07b4d8ed14268c529e4a0faff9a81fc",
         ),
     )
 
@@ -126,19 +132,23 @@ internal object TafsirPacks {
      * وسوم الآيات و الأحاديث ف نص سورة: [بداية، نهاية، نوع] حيث النوع «v» آية و «h» حديث.
      * الوسم كيتدار وقت بناء الحزمة (ماشي ف التطبيق)، و اللي مشكوك فيه كيبقى بلا وسم.
      */
-    fun spans(ctx: Context, surah: Int): List<Triple<Int, Int, String>> {
+    fun spans(ctx: Context, surah: Int): List<TafsirSpan> {
         val pack = packFor(ctx, surah) ?: return emptyList()
         val f = File(folderOf(ctx, pack), SPANS)
         if (!f.isFile) return emptyList()
         val root = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return emptyList()
         val arr = root.optJSONObject("spans")?.optJSONArray(surah.toString()) ?: return emptyList()
-        val out = ArrayList<Triple<Int, Int, String>>(arr.length())
+        val out = ArrayList<TafsirSpan>(arr.length())
         for (i in 0 until arr.length()) {
             val row = arr.optJSONArray(i) ?: continue
             val a = row.optInt(0, -1)
             val b = row.optInt(1, -1)
             val k = row.optString(2, "")
-            if (a in 0 until b && (k == "v" || k == "h")) out.add(Triple(a, b, k))
+            // الرقم الرابع = رقم الآية ف المصحف (غير للآيات). الحزم القديمة ما كانش عندها.
+            val ay = row.optInt(3, -1)
+            if (a in 0 until b && (k == "v" || k == "h")) {
+                out.add(TafsirSpan(a, b, k, if (ay > 0) ay else null))
+            }
         }
         return out
     }

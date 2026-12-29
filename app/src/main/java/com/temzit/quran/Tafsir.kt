@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,8 +98,8 @@ internal class TafsirState {
     /** النص جاء من حزمة التفسير المحلية، ماشي من الشبكة. */
     var fromPack by mutableStateOf(false)
         internal set
-    /** وسوم الآيات و الأحاديث اللي جايّة من الحزمة: (بداية، نهاية، «v»/«h»). */
-    var spans by mutableStateOf<List<Triple<Int, Int, String>>>(emptyList())
+    /** وسوم الآيات و الأحاديث اللي جايّة من الحزمة، و معاها رقم الآية ف المصحف. */
+    var spans by mutableStateOf<List<TafsirSpan>>(emptyList())
         internal set
 
     var generation by mutableIntStateOf(0)
@@ -454,8 +455,12 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                 Spacer(Modifier.height(10.dp))
+                val tafsirScroll = remember(state.generation) { ScrollState(0) }
+                var tafsirLayout by remember(state.generation) {
+                    mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null)
+                }
                 Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.62f)
-                    .verticalScroll(rememberScrollState())) {
+                    .verticalScroll(tafsirScroll)) {
                     when {
                         state.loading -> Row(Modifier.fillMaxWidth().padding(vertical = 24.dp),
                             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
@@ -495,25 +500,48 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             val verseBg = pal.gold.copy(alpha = if (dark) 0.22f else 0.18f)
                             val hadithBg = androidx.compose.ui.graphics.Color(0xFF1E7A5A)
                                 .copy(alpha = if (dark) 0.26f else 0.12f)
-                            val body = remember(state.text, state.spans) {
+                            // وين كنحلو: ف بلاصة الآية اللي ضغط عليها، ماشي ف بداية السورة.
+                            // إلا ما كانش ليها وسم (الآيات المشكوك فيها ما توسمتش)، كنمشيو لأقرب
+                            // آية موسومة من بعدها، و إلا ما كان والو، كنبقاو ف بداية السورة.
+                            val target = remember(state.text, state.spans, state.number) {
+                                val verses = state.spans.filter { it.kind == "v" }
+                                val exact = verses.firstOrNull { it.ayah == state.number }
+                                val next = verses.filter { it.ayah != null && it.ayah!! > state.number }
+                                    .minByOrNull { it.ayah!! }
+                                (exact ?: next)?.start ?: 0
+                            }
+                            val body = remember(state.text, state.spans, state.number) {
                                 buildAnnotatedString {
                                     append(state.text ?: "")
                                     for (sp in state.spans) {
-                                        val end = minOf(sp.second, length)
-                                        if (sp.first < 0 || sp.first >= end) continue
-                                        if (sp.third == "v") {
+                                        val end = minOf(sp.end, length)
+                                        if (sp.start < 0 || sp.start >= end) continue
+                                        // الوسم اللي جينا منو كيبان بوضوح: ظل أقوى، باش المستخدم
+                                        // يشوف فين حطّو التطبيق بلا ما يقلب.
+                                        val here = sp.kind == "v" && sp.ayah != null && sp.ayah == state.number
+                                        if (sp.kind == "v") {
                                             addStyle(SpanStyle(
                                                 fontFamily = pageFont, fontSize = 22.sp,
-                                                color = pal.ink, background = verseBg), sp.first, end)
+                                                color = pal.ink,
+                                                background = if (here) pal.gold.copy(alpha = if (dark) 0.42f else 0.34f) else verseBg,
+                                                fontWeight = if (here) FontWeight.SemiBold else null), sp.start, end)
                                         } else {
                                             addStyle(SpanStyle(
-                                                color = pal.ink, background = hadithBg), sp.first, end)
+                                                color = pal.ink, background = hadithBg), sp.start, end)
                                         }
                                     }
                                 }
                             }
+                            LaunchedEffect(state.generation, target, tafsirLayout) {
+                                val lr = tafsirLayout ?: return@LaunchedEffect
+                                val len = lr.layoutInput.text.length
+                                if (len == 0) return@LaunchedEffect
+                                val line = lr.getLineForOffset(target.coerceIn(0, len - 1))
+                                tafsirScroll.scrollTo(lr.getLineTop(line).toInt())
+                            }
                             Text(body, color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Justify,
+                                onTextLayout = { tafsirLayout = it },
                                 modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(14.dp))
                             Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))

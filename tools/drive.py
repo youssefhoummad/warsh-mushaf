@@ -1049,6 +1049,40 @@ def s_tafsir():
         time.sleep(6)
 
 
+def s_tafsir_ayah():
+    """تفسير آية ماشي أول السورة: النافذة خاصها تحل ف بلاصة الآية ف الشرح، ماشي ف بدايتها."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(4)
+    try:
+        launch(["--es", "gloss", "8:41"])
+        if find(["الحزب"], 60) is None:
+            raise RuntimeError("reader did not open for 8:41")
+        btn = find(["تفسير الآية"], 20)
+        if btn is None:
+            raise RuntimeError("tafsir button not found for 8:41")
+        tap_node(btn)
+        time.sleep(3.5)
+        shot("58-tafsir-ayah-8-41")
+        ns = nodes(dump())
+        w, h = screen()
+        # غير الجسم: العنوان و سطر الآية فوق، ماشي دليل على فين حلات النافذة.
+        body = [n for n in ns if n["text"] and n["y"] > int(h * 0.45)]
+        joined = " ".join(n["text"] for n in body)
+        print("tafsir 8:41 body chars:", len(joined))
+        if "الغنائم" not in joined:
+            raise RuntimeError("the window did not land on the 8:41 passage (%r)" % joined[:160])
+        if "سورة الأعراف المكية" in joined:
+            raise RuntimeError("the window is still showing the surah opening")
+    finally:
+        shell("svc wifi enable")
+        shell("svc data enable")
+        time.sleep(6)
+
+
 def s_tafsir_marks():
     """الآية و الحديث ف نفس النافذة بلا شبكة: الآية بخط المصحف و ظل ذهبي، و الحديث بظل زمردي."""
     launch()
@@ -1131,6 +1165,7 @@ def main():
     step("tafsir-pack", s_tafsir_pack)
     step("tafsir", s_tafsir)
     step("tafsir-marks", s_tafsir_marks)
+    step("tafsir-ayah", s_tafsir_ayah)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)
