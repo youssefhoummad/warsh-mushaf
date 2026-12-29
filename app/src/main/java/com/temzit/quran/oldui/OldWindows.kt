@@ -1782,7 +1782,8 @@ internal fun SettingsWindow(
     downloadsCount: Int,
     downloadsSize: String,
     tafsirRows: List<Triple<String, String, String>>,
-    tafsirBusy: Boolean,
+    tafsirBusyTitle: String?,
+    tafsirProgress: Int,
     tafsirError: String?,
     onTafsirPack: (String) -> Unit,
     onOpenReciters: () -> Unit,
@@ -1822,10 +1823,18 @@ internal fun SettingsWindow(
             SettingsSection("التفسير", pal) {
                 // كل حزمة بصفها: العنوان، المدى و حالة التثبيت، و الزر (تنزيل / حذف).
                 tafsirRows.forEach { row ->
+                    val busyHere = tafsirBusyTitle == row.first
                     SettingsRow(row.first, pal, row.second,
                         control = {
-                            if (tafsirBusy) Text("جارٍ التنزيل…", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
-                            else SettingsAction(row.third, pal) { onTafsirPack(row.first) }
+                            if (busyHere) {
+                                Text(
+                                    if (tafsirProgress > 0) "جارٍ التنزيل… $tafsirProgress%" else "جارٍ التنزيل…",
+                                    color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
+                            } else if (tafsirBusyTitle != null) {
+                                Text("…", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
+                            } else {
+                                SettingsAction(row.third, pal) { onTafsirPack(row.first) }
+                            }
                         })
                 }
                 if (tafsirError != null) {

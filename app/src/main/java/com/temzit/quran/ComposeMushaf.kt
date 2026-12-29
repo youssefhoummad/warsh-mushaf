@@ -242,7 +242,8 @@ fun ComposeMushaf(
     // النقر على الآية لشرح كلماتها: AyahGloss.kt، ف الوضع العمودي وحده.
     val ayahGloss = rememberAyahGlossState(context)
     // حزمة التفسير: الحالة ف الواجهة فقط، و التنزيل ف خيط الخلفية (TafsirPack.kt).
-    var tafsirPackBusy by remember { mutableStateOf(false) }
+    var tafsirPackBusyId by remember { mutableStateOf<String?>(null) }
+    var tafsirPackProgress by remember { mutableIntStateOf(0) }
     var tafsirPackError by remember { mutableStateOf<String?>(null) }
     var tafsirPackTick by remember { mutableIntStateOf(0) }
     // التلاوة كتكمل فاش كتسد نافذة الشرح، و كتوقف فاش كتسد الشاشة.
@@ -540,7 +541,7 @@ fun ComposeMushaf(
                                             downloadsSize = formatSize(saved.sumOf { it.third }),
                                             // كل حزمة متوفرة بصف: مثبتة (بالسور و المدى) ولا للتنزيل.
                                             tafsirRows = TafsirPacks.offers.map { offer ->
-                                                val have = packs.firstOrNull { it.id == offer.id }
+                                                val have = packs.firstOrNull { it.scope == offer.scope }
                                                 Triple(
                                                     offer.title,
                                                     if (have != null) "مثبّتة: ${have.surahs} سورة · الإصدار ${have.version} · ${have.scope}"
@@ -548,23 +549,36 @@ fun ComposeMushaf(
                                                     if (have != null) "حذف" else "تنزيل",
                                                 )
                                             },
-                                            tafsirBusy = tafsirPackBusy,
+                                            tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
+                                            tafsirProgress = tafsirPackProgress,
                                             tafsirError = tafsirPackError,
                                             onTafsirPack = { title ->
-                                                if (tafsirPackBusy) return@SettingsWindow
+                                                if (tafsirPackBusyId != null) return@SettingsWindow
                                                 val offer = TafsirPacks.offers.firstOrNull { it.title == title }
                                                 if (offer == null) return@SettingsWindow
-                                                val have = TafsirPacks.installed(context).firstOrNull { it.id == offer.id }
+                                                val have = TafsirPacks.installed(context).firstOrNull { it.scope == offer.scope }
                                                 if (have != null) {
                                                     TafsirPacks.remove(context, have.id)
                                                     tafsirPackError = null
                                                     tafsirPackTick++
                                                 } else {
-                                                    tafsirPackBusy = true
+                                                    tafsirPackBusyId = offer.id
+                                                    tafsirPackProgress = 0
                                                     tafsirPackError = null
                                                     scope.launch {
-                                                        val err = withContext(Dispatchers.IO) { TafsirPacks.downloadAndInstall(context, offer) }
-                                                        tafsirPackBusy = false
+                                                        // كلشي داخل try: ما كتبقاش الواجهة عالقة إلا طاح شي حاجة.
+                                                        val err = try {
+                                                            withContext(Dispatchers.IO) {
+                                                                TafsirPacks.downloadAndInstall(context, offer) { done, total ->
+                                                                    tafsirPackProgress =
+                                                                        if (total > 0) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
+                                                                }
+                                                            }
+                                                        } catch (e: Throwable) {
+                                                            "تعذر تركيب الحزمة (${e.javaClass.simpleName})"
+                                                        }
+                                                        tafsirPackBusyId = null
+                                                        tafsirPackProgress = 0
                                                         tafsirPackError = err
                                                         tafsirPackTick++
                                                     }

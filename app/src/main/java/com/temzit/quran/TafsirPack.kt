@@ -55,6 +55,16 @@ internal object TafsirPacks {
 
     fun dir(ctx: Context): File = File(ctx.filesDir, DIR_NAME)
 
+    /**
+     * معرّف ثابت للحزمة. الحزمة القديمة (v1) ما كانش عندها "id"، و سميّناها بمداها «78-114»،
+     * و من بعد ولى معرّفها «juz30» ف العروض — ف كانت كتبان «غير مثبّتة» حتى و هي مثبتة.
+     * دابا المعرّف كيتحسب من المدى إلا ما كانش مكتوب ف البيان.
+     */
+    private fun idFor(manifestId: String?, scope: String): String =
+        manifestId?.takeIf { it.isNotBlank() }
+            ?: offers.firstOrNull { it.scope == scope }?.id
+            ?: scope
+
     /** الحزم المثبتة، مرتبة بالمدى. */
     fun installed(ctx: Context): List<InstalledTafsirPack> {
         migrate(ctx)
@@ -64,16 +74,27 @@ internal object TafsirPacks {
             if (!File(d, MANIFEST).isFile || !File(d, DATA).isFile) return@forEach
             val m = runCatching { JSONObject(File(d, MANIFEST).readText()) }.getOrNull() ?: return@forEach
             if (m.optString("kind", "") != "tafsir") return@forEach
+            val scope = m.optString("scope", "")
             out.add(
                 InstalledTafsirPack(
-                    id = d.name,
-                    scope = m.optString("scope", ""),
+                    id = idFor(m.optString("id", ""), scope),
+                    scope = scope,
                     version = m.optInt("version", 0),
                     surahs = m.optInt("surahs", 0),
                 )
             )
         }
         return out.sortedBy { it.scope }
+    }
+
+    /** مجلد الحزمة على القرص (اسم المجلد ماشي بالضرورة هو المعرّف). */
+    private fun folderOf(ctx: Context, pack: InstalledTafsirPack): File {
+        val root = dir(ctx)
+        File(root, pack.id).takeIf { it.isDirectory }?.let { return it }
+        return root.listFiles { f -> f.isDirectory }?.firstOrNull { d ->
+            val m = runCatching { JSONObject(File(d, MANIFEST).readText()) }.getOrNull()
+            m != null && m.optString("scope", "") == pack.scope
+        } ?: File(root, pack.id)
     }
 
     /** الحزمة المثبتة اللي كتغطي سورة، ولا null. */
@@ -94,7 +115,7 @@ internal object TafsirPacks {
     fun text(ctx: Context, surah: Int): String? {
         val pack = packFor(ctx, surah) ?: return null
         val root = cache[pack.id] ?: runCatching {
-            JSONObject(File(File(dir(ctx), pack.id), DATA).readText())
+            JSONObject(File(folderOf(ctx, pack), DATA).readText())
         }.getOrNull()?.also { cache[pack.id] = it } ?: return null
         return runCatching {
             root.getJSONObject("surahs").optJSONObject(surah.toString())
@@ -107,9 +128,9 @@ internal object TafsirPacks {
         val old = File(ctx.filesDir, OLD_DIR_NAME)
         if (!old.isDirectory) return
         val m = runCatching { JSONObject(File(old, MANIFEST).readText()) }.getOrNull()
-        val id = m?.optString("id", "")?.takeIf { it.isNotBlank() }
-            ?: m?.optString("scope", "")?.takeIf { it.isNotBlank() }
-            ?: return
+        val scope = m?.optString("scope", "") ?: ""
+        if (scope.isBlank()) return
+        val id = idFor(m?.optString("id", ""), scope)
         val target = File(dir(ctx), id)
         if (target.exists()) return
         dir(ctx).mkdirs()
@@ -181,9 +202,9 @@ internal object TafsirPacks {
             val err = verify(tmp)
             if (err != null) return err
             val m = runCatching { JSONObject(File(tmp, MANIFEST).readText()) }.getOrNull()
-            val id = m?.optString("id", "")?.takeIf { it.isNotBlank() }
-                ?: m?.optString("scope", "")?.takeIf { it.isNotBlank() }
-                ?: return "الحزمة بلا معرّف"
+            val scope = m?.optString("scope", "") ?: ""
+            if (scope.isBlank()) return "الحزمة بلا مدى سور"
+            val id = idFor(m?.optString("id", ""), scope)
             val root = dir(ctx)
             root.mkdirs()
             val target = File(root, id)
@@ -191,8 +212,13 @@ internal object TafsirPacks {
             old.deleteRecursively()
             if (target.exists() && !target.renameTo(old)) return "تعذر تبديل الحزمة القديمة"
             if (!tmp.renameTo(target)) {
-                old.renameTo(target)
-                return "تعذر تثبيت الحزمة"
+                // بعض الأجهزة كترفض rename بين مجلدين: كننسخو بدل ما نطيحو.
+                val ok = runCatching { tmp.copyRecursively(target, overwrite = true); true }.getOrDefault(false)
+                if (!ok) {
+                    old.renameTo(target)
+                    return "تعذر تثبيت الحزمة"
+                }
+                tmp.deleteRecursively()
             }
             old.deleteRecursively()
             cache.remove(id)
@@ -209,43 +235,74 @@ internal object TafsirPacks {
         } ?: throw IllegalStateException("تعذر قراءة الملف")
     }
 
-    /** تنزيل حزمة من إصدار GitHub ثم تركيبها. كيتنادى من خيط الخلفية. */
-    fun downloadAndInstall(ctx: Context, offer: Offer): String? {
+    /**
+     * تنزيل حزمة من إصدار GitHub ثم تركيبها. كيتنادى من خيط الخلفية.
+     * كيرجع null إلا نجح، ولا رسالة قصيرة بالعربية كتبان للمستخدم. كل خطوة داخلة ف try:
+     * حتى خطأ غير متوقع كيرجع برسالة، فما كتبقاش الواجهة عالقة ف «جارٍ التنزيل…» بلا خبر.
+     */
+    fun downloadAndInstall(ctx: Context, offer: Offer, onProgress: (Long, Long) -> Unit = { _, _ -> }): String? {
         val zip = File(ctx.cacheDir, "tafsir_${offer.id}.zip")
-        zip.delete()
-        val c = URL(offer.url).openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = 15000
-            c.readTimeout = 60000
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "WarshMushaf")
-            val code = c.responseCode
-            if (code !in 200..299) return "تعذر تنزيل الحزمة (HTTP $code)"
-            c.inputStream.use { input -> zip.outputStream().use { out -> input.copyTo(out) } }
-        } catch (e: Exception) {
-            android.util.Log.w("TAFSIRPACK", "download ${offer.id} failed: ${e.javaClass.simpleName}: ${e.message}")
-            return "تعذر تنزيل الحزمة. تحقق من اتصالك بالإنترنت."
-        } finally {
-            c.disconnect()
-        }
-        val got = sha256(zip)
-        if (!got.equals(offer.zipSha256, ignoreCase = true)) {
-            android.util.Log.w("TAFSIRPACK", "zip check failed for ${offer.id}: $got")
+        return try {
             zip.delete()
-            return "الحزمة المنزّلة ما كتطابقش البصمة"
-        }
-        val err = installFrom(ctx) { into ->
-            zip.inputStream().use { input ->
-                val e = unzip(input, into)
-                if (e != null) throw IllegalStateException(e)
+            val c = URL(offer.url).openConnection() as HttpURLConnection
+            var total = -1L
+            try {
+                c.connectTimeout = 15000
+                c.readTimeout = 60000
+                c.instanceFollowRedirects = true
+                c.setRequestProperty("User-Agent", "WarshMushaf")
+                val code = c.responseCode
+                if (code !in 200..299) {
+                    android.util.Log.w("TAFSIRPACK", "download ${offer.id} http=$code")
+                    return "تعذر تنزيل الحزمة (HTTP $code)"
+                }
+                total = c.contentLengthLong
+                c.inputStream.use { input ->
+                    zip.outputStream().use { out ->
+                        val buf = ByteArray(1 shl 14)
+                        var done = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            done += n
+                            onProgress(done, total)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("TAFSIRPACK", "download ${offer.id} failed: ${e.javaClass.simpleName}: ${e.message}")
+                return "تعذر تنزيل الحزمة. تحقق من اتصالك بالإنترنت. (${e.javaClass.simpleName})"
+            } finally {
+                c.disconnect()
             }
+            val size = zip.length()
+            if (size <= 0) return "تعذر تنزيل الحزمة (الملف خاوي)"
+            val got = sha256(zip)
+            if (!got.equals(offer.zipSha256, ignoreCase = true)) {
+                android.util.Log.w("TAFSIRPACK", "zip check failed for ${offer.id}: got=$got size=$size total=$total")
+                zip.delete()
+                return "الحزمة المنزّلة ما كتطابقش البصمة"
+            }
+            val err = installFrom(ctx) { into ->
+                zip.inputStream().use { input ->
+                    val e = unzip(input, into)
+                    if (e != null) throw IllegalStateException(e)
+                }
+            }
+            zip.delete()
+            if (err == null) android.util.Log.i("TAFSIRPACK", "installed ${offer.id} ${offer.scope}")
+            err
+        } catch (e: Throwable) {
+            android.util.Log.w("TAFSIRPACK", "install ${offer.id} crashed: ${e.javaClass.simpleName}: ${e.message}")
+            runCatching { zip.delete() }
+            "تعذر تركيب الحزمة (${e.javaClass.simpleName})"
         }
-        zip.delete()
-        if (err == null) android.util.Log.i("TAFSIRPACK", "installed ${offer.id} ${offer.scope}")
-        return err
     }
 
     fun remove(ctx: Context, id: String) {
+        val pack = installed(ctx).firstOrNull { it.id == id }
+        if (pack != null) folderOf(ctx, pack).deleteRecursively()
         File(dir(ctx), id).deleteRecursively()
         cache.remove(id)
     }

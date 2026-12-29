@@ -806,7 +806,7 @@ def _open_settings():
 
 
 def s_tafsir_pack():
-    """حزم التفسير: كل حزمة كتتنزّل من داخل التطبيق (بلا منتقي الملفات) و كتعيش حدا الأخرى."""
+    """حزم التفسير: زر التنزيل كيخدم، الفشل كيبان مكتوب، و الحزمة القديمة كتتعرف من بعد الترحيل."""
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
@@ -821,29 +821,81 @@ def s_tafsir_pack():
         time.sleep(0.5)
     if node is None:
         raise RuntimeError("tafsir section not found in settings")
-    # حزمتين معروضتين: كل وحدة عندها زر «تنزيل» حتى تتثبت.
-    for i in (1, 2):
-        if find(["تنزيل"], 3) is None:
-            break
+    if find(["تنزيل"], 5) is None:
+        raise RuntimeError("no download button in the tafsir section")
+
+    # 1) بلا شبكة: الضغط خاصو يعطي سطر خطأ مكتوب، ماشي سكوت.
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(4)
+    try:
         if not tap_text(["تنزيل"], 10):
-            raise RuntimeError("download button not found for pack %d" % i)
-        done = False
-        for _ in range(90):
+            raise RuntimeError("download button not found (offline attempt)")
+        err = None
+        for _ in range(45):
+            time.sleep(1)
+            err = find(["تعذر", "ما كتطابقش"], 1)
+            if err is not None:
+                break
+            if find(["مثبّتة"], 1) is not None:
+                break
+        shot("54b-tafsir-offline-error")
+        if err is None:
+            raise RuntimeError("a failed download left no error line on screen")
+        print("offline download error line:", err["text"] or err["desc"])
+    finally:
+        shell("svc wifi enable")
+        shell("svc data enable")
+        time.sleep(8)
+
+    # 2) بالشبكة: نفس الزر خاصو يوصل ل «مثبّتة».
+    if not tap_text(["تنزيل"], 10):
+        raise RuntimeError("download button not found (online attempt)")
+    done = False
+    for _ in range(120):
+        time.sleep(1)
+        if find(["مثبّتة"], 1) is not None:
+            done = True
+            break
+        if find(["تعذر", "ما كتطابقش"], 1) is not None:
+            break
+    shot("55-tafsir-pack-1-installed")
+    if not done:
+        raise RuntimeError("the download did not end in an installed pack")
+    # 3) الحزمة الثانية من نفس القسم
+    time.sleep(1.5)
+    if find(["تنزيل"], 5) is not None:
+        if not tap_text(["تنزيل"], 10):
+            raise RuntimeError("second download button not found")
+        for _ in range(120):
             time.sleep(1)
             if find(["مثبّتة"], 1) is not None:
-                done = True
                 break
-            if find(["تعذر تنزيل الحزمة", "ما كتطابقش", "لم تُثبَّت"], 1) is not None:
+            if find(["تعذر", "ما كتطابقش"], 1) is not None:
                 break
-        shot("55-tafsir-pack-%d-installed" % i)
-        if not done:
-            raise RuntimeError("tafsir pack %d did not install" % i)
-        time.sleep(1.5)
     installed = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
     print("tafsir packs installed:", len(installed))
+    shot("55b-tafsir-packs-both")
     if len(installed) < 2:
         raise RuntimeError("only %d tafsir pack(s) installed, expected 2 side by side" % len(installed))
-    shot("55b-tafsir-packs-both")
+
+    # 4) التخطيط القديم: حزمة وحدة ف files/tafsir_pack. من بعد الترحيل خاصها تبقى «مثبّتة».
+    shell("run-as %s sh -c 'rm -rf files/tafsir_pack; mv files/tafsir_packs/juz30 files/tafsir_pack'" % PKG)
+    print(shell("run-as %s ls files" % PKG)[:300])
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open after the old layout was restored")
+    _open_settings()
+    for _ in range(8):
+        if find(["التفسير"], 2) is not None:
+            break
+        swipe(w // 2, int(h * 0.62), w // 2, int(h * 0.42), 300)
+        time.sleep(0.5)
+    time.sleep(1)
+    shot("55c-tafsir-after-migration")
+    rows = [n for n in nodes(dump()) if "مثبّتة" in n["text"] or "مثبّتة" in n["desc"]]
+    if not rows:
+        raise RuntimeError("the migrated old pack is not recognised as installed")
 
 
 def s_tafsir():
