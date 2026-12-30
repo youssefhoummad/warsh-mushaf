@@ -1240,8 +1240,9 @@ def s_tafsir_ayah():
             ns = nodes(dump())
             has_win = any("تفسير الآية" in n["text"] or "تفسير الآية" in n["desc"] for n in ns)
             loading = any("تحميل التفسير" in n["text"] for n in ns)
+            # نص الآية تحيّد من الرأس (طلب المستخدم)، فما بقاش كاين غير الشرح: نص طويل وحد كافي.
             longs = len([n for n in ns if len(n["text"]) > 120])
-            stable = stable + 1 if (has_win and not loading and longs >= 2) else 0
+            stable = stable + 1 if (has_win and not loading and longs >= 1) else 0
             if stable >= 3:
                 break
             time.sleep(0.7)
