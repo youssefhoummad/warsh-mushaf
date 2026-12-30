@@ -128,6 +128,7 @@ internal fun ListenScopeWindow(
     surahName: String,
     ayahCount: Int,
     reciterName: String,
+    ayahVoiceNote: String?,
     onOpenReciters: () -> Unit,
     onPick: (String) -> Unit,
     onFrom: (Int) -> Unit,
@@ -150,6 +151,11 @@ internal fun ListenScopeWindow(
                     Column(Modifier.weight(1f)) {
                         Text("القارئ", color = pal.ink, fontSize = 16.sp, fontFamily = AppType.ui)
                         Text(reciterName, color = pal.muted, fontSize = 12.5.sp, fontFamily = AppType.ui)
+                        // إلا كان القارئ ما عندوش تلاوة بالآية، كنقولو بصوت شكون غادي تتسمع —
+                        // ماشي نسكتو و نسمعو صوت آخر.
+                        if (ayahVoiceNote != null) {
+                            Text(ayahVoiceNote, color = pal.accent, fontSize = 11.5.sp, fontFamily = AppType.ui)
+                        }
                     }
                     SettingsAction("تغيير", pal) { onOpenReciters() }
                 }

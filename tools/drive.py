@@ -1189,6 +1189,21 @@ def s_tafsir_ayah():
         print("first-screen difference between 8:41 and 8:1: %.1f" % diff)
         if diff < 6.0:
             raise RuntimeError("the window looks identical for 8:41 and 8:1 (diff %.1f): it still opens at the surah start" % diff)
+        # حالة أخرى: آية ف وسط سورة طويلة (2:100) — ماشي أول السورة و ماشي آخرها.
+        launch(["--es", "gloss", "2:100"])
+        if find(["الحزب"], 60) is None:
+            raise RuntimeError("reader did not open for 2:100")
+        b2 = find(["تفسير الآية"], 20)
+        if b2 is None:
+            raise RuntimeError("tafsir button not found for 2:100")
+        tap_node(b2)
+        time.sleep(3.5)
+        shot("58c-tafsir-ayah-2-100")
+        diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
+                            os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
+        print("difference between 2:100 and 8:1 first screens: %.1f" % diff2)
+        if diff2 < 6.0:
+            raise RuntimeError("the window for 2:100 looks like a surah opening (diff %.1f)" % diff2)
     finally:
         shell("svc wifi enable")
         shell("svc data enable")

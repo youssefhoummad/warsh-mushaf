@@ -95,6 +95,10 @@ internal class TafsirState {
     /** السبب القصير اللي كيبان تحت الرسالة: شبكة، ولا رد غير متوقع، ولا ربع بلا تفسير. */
     var reason by mutableStateOf("")
         internal set
+    /** الآية اللي وقف عليها الشرح فعلا (كتكون مختلفة على اللي ضغط إلا ما كانش ليها وسم). */
+    var landedAyah by mutableIntStateOf(0)
+        internal set
+
     /** النص جاء من حزمة التفسير المحلية، ماشي من الشبكة. */
     var fromPack by mutableStateOf(false)
         internal set
@@ -449,6 +453,14 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                         fontFamily = AppType.ui, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
                 }
+                // إلا ما كانش شرح بالضبط لهاد الآية، كنقولو عند شمن آية وقف — ماشي نسكتو
+                // و نخليوه يحسب راسو ف بداية السورة.
+                val landedAyah = state.landedAyah
+                if (landedAyah > 0 && landedAyah != state.number) {
+                    Text("الشرح المتوفر هنا عند الآية $landedAyah", color = pal.accent, fontSize = 11.sp,
+                        fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
+                }
                 // الآية اللي ضغط عليها، بخط المصحف، فوق الشرح.
                 Text(state.ayahText, color = pal.ink, fontFamily = pageFont, fontSize = 24.sp,
                     lineHeight = 46.sp, textAlign = TextAlign.Center,
@@ -504,14 +516,17 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             // وين كنحلو: ف بلاصة الآية اللي ضغط عليها، ماشي ف بداية السورة.
                             // إلا ما كانش ليها وسم (الآيات المشكوك فيها ما توسمتش)، كنمشيو لأقرب
                             // آية موسومة من بعدها، و إلا ما كان والو، كنبقاو ف بداية السورة.
-                            val target = remember(state.text, state.spans, state.number) {
-                                val verses = state.spans.filter { it.kind == "v" }
-                                val exact = verses.firstOrNull { it.ayah == state.number }
-                                val next = verses.filter { it.ayah != null && it.ayah!! > state.number }
-                                    .minByOrNull { it.ayah!! }
-                                (exact ?: next)?.start ?: 0
+                            // الوسم اللي غادي نحلو عليه: الآية نفسها، و إلا أقرب آية موسومة من
+                            // بعدها، و إلا أقرب وحدة من قبلها. إلا ما كان حتى وسم، كنبقاو ف الأول
+                            // و كنقولو للمستخدم عند شمن آية وقف الشرح.
+                            val targetSpan = remember(state.text, state.spans, state.number) {
+                                val verses = state.spans.filter { it.kind == "v" && it.ayah != null }
+                                verses.firstOrNull { it.ayah == state.number }
+                                    ?: verses.filter { it.ayah!! > state.number }.minByOrNull { it.ayah!! }
+                                    ?: verses.filter { it.ayah!! < state.number }.maxByOrNull { it.ayah!! }
                             }
-                            val body = remember(state.text, state.spans, state.number) {
+                            val target = targetSpan?.start ?: 0
+                            val body = remember(state.text, state.spans, state.number, targetSpan) {
                                 buildAnnotatedString {
                                     append(state.text ?: "")
                                     for (sp in state.spans) {
@@ -519,7 +534,8 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                         if (sp.start < 0 || sp.start >= end) continue
                                         // الوسم اللي جينا منو كيبان بوضوح: ظل أقوى، باش المستخدم
                                         // يشوف فين حطّو التطبيق بلا ما يقلب.
-                                        val here = sp.kind == "v" && sp.ayah != null && sp.ayah == state.number
+                                        val here = sp.kind == "v" && sp.ayah != null &&
+                                            sp.ayah == (targetSpan?.ayah ?: state.number)
                                         if (sp.kind == "v") {
                                             addStyle(SpanStyle(
                                                 fontFamily = pageFont, fontSize = 22.sp,
@@ -539,6 +555,7 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                 if (len == 0) return@LaunchedEffect
                                 val line = lr.getLineForOffset(target.coerceIn(0, len - 1))
                                 tafsirScroll.scrollTo(lr.getLineTop(line).toInt())
+                                state.landedAyah = targetSpan?.ayah ?: 0
                             }
                             Text(body, color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Justify,

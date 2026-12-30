@@ -671,6 +671,8 @@ fun ComposeMushaf(
                                             it.number == (pageMeta.getOrNull(page - 1)?.surah ?: 0)
                                         }?.ayahs ?: 0,
                                         reciterName = reciter.name,
+                                        ayahVoiceNote = if (AyahAudio.hasPerAyah(reciter.key)) null
+                                            else "الآيات بصوت ${AyahAudio.perAyahName(reciter.key)}",
                                         onOpenReciters = { reciterReturn = "السماع"; window = "القراء" },
                                         onPick = { sc ->
                                             listenScope = sc

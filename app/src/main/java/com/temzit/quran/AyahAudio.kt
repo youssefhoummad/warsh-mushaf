@@ -75,6 +75,20 @@ internal object AyahAudio {
 
     fun folder(reciterKey: String): String = PER_AYAH[reciterKey] ?: PER_AYAH.getValue(FALLBACK_KEY)
 
+    /** أسماء الأصوات اللي عندها تلاوة بالآية (everyayah): كنسميوها باش المستخدم يعرف شكون كيسمع. */
+    private val PER_AYAH_NAME = mapOf(
+        "warsh_yassin_al_jazaery_64kbps" to "القارئ ياسين",
+        "warsh_ibrahim_aldosary_128kbps" to "إبراهيم الدوسري",
+        "warsh_Abdul_Basit_128kbps" to "عبدالباسط عبدالصمد",
+    )
+
+    /** واش هاد القارئ عندو تلاوة بالآية بوحدو، ولا غادي يتسمع صوت آخر. */
+    fun hasPerAyah(reciterKey: String): Boolean = PER_AYAH.containsKey(reciterKey)
+
+    /** اسم الصوت اللي غادي يتسمع ف الآيات إلا القارئ المختار ما عندوش تلاوة بالآية. */
+    fun perAyahName(reciterKey: String): String =
+        PER_AYAH_NAME[folder(reciterKey)] ?: "قارئ آخر"
+
     fun url(folder: String, surah: Int, ayah: Int): String =
         "https://everyayah.com/data/warsh/$folder/%03d%03d.mp3".format(surah, ayah)
 
