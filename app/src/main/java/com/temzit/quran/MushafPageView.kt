@@ -406,8 +406,8 @@ class MushafPageView @JvmOverloads constructor(
                     val p0 = textPaint
                     p0.typeface = pageTypeface
                     p0.textSize = size
-                    val centred = narrowPage || i in centeredLineIndices ||
-                        p0.measureText(ln) < maxW * SHORT_LINE_RATIO
+                    // التوسيط بقى بنيوي وحدو (الأسطر اللي كتوسط ف المصحف المطبوع).
+                    val centred = narrowPage || i in centeredLineIndices
                     val p = if (centred) centerPaint else textPaint
                     p.typeface = pageTypeface
                     p.textSize = size
@@ -444,20 +444,14 @@ class MushafPageView @JvmOverloads constructor(
                 } else {
                     val lineWidth = textPaint.measureText(ln)
                     if (lineWidth > 0f) {
-                        if (lineWidth < maxW * SHORT_LINE_RATIO) {
-                            // سطر قصير (آخر سطر ف صفحة، ولا آخر سطر ف سورة): كيتوسط كما ف المصحف
-                            // المطبوع، ما كيتمدّدش على العرض كامل.
-                            centerPaint.typeface = pageTypeface
-                            centerPaint.textSize = size
-                            centerPaint.textAlign = Paint.Align.CENTER
-                            canvas.drawText(ln, w / 2f, baseline, centerPaint)
-                        } else {
-                            val stretchX = maxW / lineWidth
-                            canvas.save()
-                            canvas.scale(stretchX, 1f, w - mx, baseline)
-                            canvas.drawText(ln, w - mx, baseline, textPaint)
-                            canvas.restore()
-                        }
+                        // كل سطر كيتمدّد على العرض كامل، إلا اللي كيتوسط بنيويا (قبل البسملة،
+                        // آخر سطر ف سورة، آخر صفحة). قبل، كان كل سطر أقصر من 0.93 كيتوسط،
+                        // فكانت كتطلع سطور ف وسط الصفحة واقفة قبل الهامش الأيسر (عطب 590).
+                        val stretchX = maxW / lineWidth
+                        canvas.save()
+                        canvas.scale(stretchX, 1f, w - mx, baseline)
+                        canvas.drawText(ln, w - mx, baseline, textPaint)
+                        canvas.restore()
                     }
                 }
             }

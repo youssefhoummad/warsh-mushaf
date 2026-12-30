@@ -285,6 +285,19 @@ fun ComposeMushaf(
     // تبديل واحد فقط كل 250 مللي ثانية، فلا تنقلب الحالة مرتين من لمسة واحدة.
     var lastToggleAt by remember { mutableLongStateOf(0L) }
     var page by remember { mutableIntStateOf(startPage) }
+    // تشخيص للـdebug وحدو: طبع الأسطر اللي كانت كتوسط بقاعدة العرض، باش نعرفو بالضبط شنو
+    // تبدّل ف الصفحات كاملة بعد ما ولّى كل سطر كيتمدّد.
+    if (com.temzit.quran.BuildConfig.DEBUG && ReaderProbe.scanJustify) {
+        LaunchedEffect(pages) {
+            val hits = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                JustifyProbe.scan(pages, { n -> MushafRepository.pageTypeface(context, n) },
+                    { n -> pages.getOrNull(n - 1)?.centeredLineIndices ?: emptySet() })
+            }
+            android.util.Log.i("JUSTIFY", "lines that change: ${hits.size} on ${hits.map { it.page }.distinct().size} pages")
+            for (h in hits.take(200)) android.util.Log.i("JUSTIFY", "page=${h.page} line=${h.line} ratio=${"%.3f".format(h.ratio)}")
+            ReaderProbe.scanJustify = false
+        }
+    }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
     // نافذة وحدة فوق الصفحة: إلا كانت نبذة السورة محلولة (من الضغطة المطولة على اسم السورة

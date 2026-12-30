@@ -669,6 +669,44 @@ def s_search():
     shot("24b-search-opened-page-bars-hidden")
 
 
+def line_extents(path):
+    """حدود الحبر لكل سطر ف صورة صفحة: (y0, y1, left, right)."""
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    w, h = im.size
+    px = im.load()
+    rows = []
+    for y in range(h):
+        xs = [x for x in range(w) if px[x, y] < 120]
+        if xs:
+            rows.append((y, min(xs), max(xs)))
+    bands, cur, last = [], [], -9
+    for y, a, b in rows:
+        if y - last > 6 and cur:
+            bands.append(cur); cur = []
+        cur.append((y, a, b)); last = y
+    if cur:
+        bands.append(cur)
+    out = []
+    for band in bands:
+        out.append((band[0][0], band[-1][0], min(r[1] for r in band), max(r[2] for r in band)))
+    return out
+
+
+def short_lines(path, tol=12):
+    """الأسطر اللي ما كتوصلش للهوامش (متوسطة ولا واقفة قبل الحافة)."""
+    bands = line_extents(path)
+    if not bands:
+        return []
+    left = min(b[2] for b in bands)
+    right = max(b[3] for b in bands)
+    bad = []
+    for (y0, y1, a, b) in bands:
+        if a > left + tol or b < right - tol:
+            bad.append((y0, y1, a, b, left, right))
+    return bad
+
+
 def s_back():
     """زر الرجوع كيسد اللي محلول: التفسير، شرح الكلمة، السور، الصفحات، النبذة — و آخر شي كيخرج."""
     def has(t, timeout=1):
@@ -760,6 +798,49 @@ def s_back():
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("the reader did not come back after the exit test")
+
+
+def s_justify():
+    """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
+    def report(path, label):
+        bad = short_lines(path)
+        for (y0, y1, a, b, left, right) in bad:
+            print("%s: line y=%d..%d ink x=%d..%d (margins %d..%d)" % (label, y0, y1, a, b, left, right))
+        return bad
+
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    # 590: السطر اللي شكا منو المستخدم
+    launch(["--es", "page", "590", "--es", "justifyscan", "1"])
+    time.sleep(6)
+    shot("70-page-590")
+    bad = report(os.path.join(SHOTS, "70-page-590.png"), "590")
+    # سطر واحد مسموح: السطر الأول (آخر سورة قبل البسملة) كيتوسط بنيويا.
+    if len(bad) > 1:
+        raise RuntimeError("page 590 still has %d lines that do not reach the margins" % len(bad))
+    # اللوغ كيقول بالضبط شمن سطور تبدلو ف الصفحات كاملة
+    log = adb("logcat", "-d", "-s", "JUSTIFY")
+    print(log[-2000:])
+    m = re.search(r"lines that change: (\d+) on (\d+) pages", log)
+    if m:
+        print("justify scan: %s lines on %s pages" % (m.group(1), m.group(2)))
+    # صفحة أخرى فيها نفس الشكل: أول صفحة ف اللوغ غير 590
+    other = None
+    for mm in re.finditer(r"page=(\d+) line=(\d+) ratio=([0-9.]+)", log):
+        pg = int(mm.group(1))
+        if pg != 590:
+            other = pg
+            break
+    if other:
+        launch(["--es", "page", str(other)])
+        time.sleep(5)
+        shot("71-page-%d" % other)
+        bad2 = report(os.path.join(SHOTS, "71-page-%d.png" % other), str(other))
+        if len(bad2) > 1:
+            raise RuntimeError("page %d still has %d lines that do not reach the margins" % (other, len(bad2)))
+    else:
+        print("no other page reported by the scan")
 
 
 def s_old_pack():
@@ -1525,6 +1606,7 @@ def main():
     step("tafsir-ayah", s_tafsir_ayah)
     step("sheet-stack", s_sheet_stack)
     step("back-closes", s_back)
+    step("justify", s_justify)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)

@@ -40,8 +40,13 @@ object MushafRepository {
                     centered[pageIndex].add(before)
                 }
             }
-            if (pageIndex > 0 && pageLines.firstOrNull() == MushafPageView.BASMALA) {
-                centered[pageIndex - 1].add(out[pageIndex - 1].lines.lastIndex)
+            // آخر سطر ف الصفحة كيتوسط إلا كانت الصفحة اللي من بعدها كتبدا ببسملة و لا بعنوان سورة:
+            // ف الحالتين هاد السطر هو آخر سطر ف السورة، و ف المصحف المطبوع كيتوسط.
+            if (pageIndex > 0) {
+                val firstNext = out[pageIndex].lines.firstOrNull { it.isNotBlank() }
+                if (firstNext == MushafPageView.BASMALA || firstNext?.startsWith(MushafPageView.TITLE_MARK) == true) {
+                    centered[pageIndex - 1].add(out[pageIndex - 1].lines.lastIndex)
+                }
             }
         }
         if (out.isNotEmpty()) {
