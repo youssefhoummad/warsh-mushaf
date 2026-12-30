@@ -261,52 +261,11 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
         WindowSurface(win, "", bottomPad = bottomPad, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
-                // سطر علوي: زر واحد (تشغيل/إيقاف) ف اليمين، ترس المدى ف اليسار، و العنوان ف الوسط.
-                Box(Modifier.fillMaxWidth()) {
-                    Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 96.dp))
-                    Box(Modifier.align(androidx.compose.ui.Alignment.CenterStart)) {
-                        AyahPlayToggle(audio.state) {
-                            if (audio.state == AyahAudioState.IDLE) {
-                                val ayat = state.rangeFor?.invoke(a, rangeMode, customEnd) ?: listOf(a)
-                                val tracks = ayat.map { it.surah to it.number }
-                                audio.play(reciterKey, tracks, rangeTitle(a, rangeMode, customEnd))
-                            } else {
-                                audio.stop()
-                            }
-                        }
-                    }
-                    Row(Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        AyahRepeatButton(repeatOpen || audio.repeatMode != AyahRepeatMode.ONCE) {
-                            repeatOpen = !repeatOpen
-                            if (repeatOpen) rangeOpen = false
-                        }
-                        AyahRangeGear(rangeOpen || rangeMode != AyahRangeMode.AYAH) {
-                            rangeOpen = !rangeOpen
-                            if (rangeOpen) repeatOpen = false
-                        }
-                    }
-                }
-                RepeatCard(
-                    visible = repeatOpen,
-                    mode = audio.repeatMode,
-                    count = audio.repeatCount,
-                    onMode = { m -> audio.repeatMode = m },
-                    onCount = { v -> audio.repeatCount = v },
-                    onDismiss = { repeatOpen = false },
-                )
-                if (rangeOpen) {
-                    AyahRangePanel(
-                        mode = rangeMode,
-                        onMode = { m -> rangeMode = m; audio.stop() },
-                        currentAyah = a.number,
-                        customEnd = customEnd,
-                        lastAyah = lastAyah,
-                        onCustomEnd = { v -> customEnd = v; audio.stop() },
-                    )
-                }
+                // سطر علوي: العنوان وحدو (سورة كذا، الآية كذا). المستخدم طلب يحيد زر التشغيل،
+                // زر التكرار و الترس من هاد النافذة — ما بقى فيها غير العنوان و الشرح.
+                Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 AyahAudioNote(audio.state, audio.failed)
                 Spacer(Modifier.height(10.dp))
                 HorizontalPager(
