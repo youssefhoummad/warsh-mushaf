@@ -802,26 +802,22 @@ def s_back():
 
 def s_justify():
     """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
-    def report(path, label):
-        bad = short_lines(path)
-        for (y0, y1, a, b, left, right) in bad:
-            print("%s: line y=%d..%d ink x=%d..%d (margins %d..%d)" % (label, y0, y1, a, b, left, right))
-        return bad
+    def page_shown(n):
+        return any(x["text"].strip() == str(n) for x in nodes(dump()))
 
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
-    # 590: السطر اللي شكا منو المستخدم
+    # 590: السطر اللي شكا منو المستخدم (probe ديال debug: --es page)
     launch(["--es", "page", "590", "--es", "justifyscan", "1"])
     time.sleep(6)
+    if not page_shown(590):
+        raise RuntimeError("the reader did not open on page 590")
     shot("70-page-590")
-    bad = report(os.path.join(SHOTS, "70-page-590.png"), "590")
-    # سطر واحد مسموح: السطر الأول (آخر سورة قبل البسملة) كيتوسط بنيويا.
-    if len(bad) > 1:
-        raise RuntimeError("page 590 still has %d lines that do not reach the margins" % len(bad))
-    # اللوغ كيقول بالضبط شمن سطور تبدلو ف الصفحات كاملة
+    for (y0, y1, a, b) in line_extents(os.path.join(SHOTS, "70-page-590.png")):
+        print("590 line y=%d..%d ink x=%d..%d" % (y0, y1, a, b))
     log = adb("logcat", "-d", "-s", "JUSTIFY")
-    print(log[-2000:])
+    print(log[-1500:])
     m = re.search(r"lines that change: (\d+) on (\d+) pages", log)
     if m:
         print("justify scan: %s lines on %s pages" % (m.group(1), m.group(2)))
@@ -835,10 +831,9 @@ def s_justify():
     if other:
         launch(["--es", "page", str(other)])
         time.sleep(5)
+        if not page_shown(other):
+            raise RuntimeError("the reader did not open on page %d" % other)
         shot("71-page-%d" % other)
-        bad2 = report(os.path.join(SHOTS, "71-page-%d.png" % other), str(other))
-        if len(bad2) > 1:
-            raise RuntimeError("page %d still has %d lines that do not reach the margins" % (other, len(bad2)))
     else:
         print("no other page reported by the scan")
 

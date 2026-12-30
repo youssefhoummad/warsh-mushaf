@@ -68,14 +68,6 @@ class ComposeMushafActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readGlossProbe(intent)
-        // تشخيص للـdebug: `--es page 590` كيحل المصحف ف ديك الصفحة، و `--es justifyscan 1`
-        // كيطبع ف اللوغ الأسطر اللي كانت كتوسط بقاعدة العرض.
-        if (BuildConfig.DEBUG) {
-            intent?.getStringExtra("page")?.toIntOrNull()?.let { n ->
-                getSharedPreferences("mushaf", MODE_PRIVATE).edit().putInt("last_page", n).apply()
-            }
-            ReaderProbe.scanJustify = intent?.getStringExtra("justifyscan") == "1"
-        }
         android.util.Log.i("ENTRY", "new reader shown")
     }
 
@@ -84,6 +76,12 @@ class ComposeMushafActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         val v = intent?.getStringExtra("gloss")
         if (!v.isNullOrBlank()) AyahGlossProbe.push(v)
+        // تشخيص للـdebug: `--es page 590` كيحل المصحف ف ديك الصفحة، و `--es justifyscan 1`
+        // كيطبع ف اللوغ الأسطر اللي كانت كتوسط بقاعدة العرض.
+        intent?.getStringExtra("page")?.toIntOrNull()?.let { n ->
+            getSharedPreferences("mushaf", MODE_PRIVATE).edit().putInt("last_page", n).apply()
+        }
+        ReaderProbe.scanJustify = intent?.getStringExtra("justifyscan") == "1"
         AyahGlossProbe.pushRepeat(intent?.getStringExtra("repeat"))
         intent?.getStringExtra("animslow")?.toIntOrNull()?.let { RepeatCardProbe.slow = it }
     }
