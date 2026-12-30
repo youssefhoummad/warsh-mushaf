@@ -600,32 +600,54 @@ def s_new_items():
 
 
 def s_search():
+    """شاشة البحث بتصميم المستخدم: كتحل خاوية، العدّاد و الصفوف كما ف التصميم."""
+    def rows_now():
+        # صف النتيجة ف التصميم: «آية N» تحت اسم السورة (ما بقاتش «صفحة … الآية …»).
+        return [n for n in nodes(dump()) if n["text"].startswith("آية ")]
+
     # نبداو دايما من القارئ: أي نافذة باقية من خطوة سابقة كتخبي أيقونة البحث
     launch()
     if find(["الحزب"], 40) is None:
         raise RuntimeError("reader did not open")
-    if find(["بحث"], 3) is None:
-        raise RuntimeError("search icon not found on the reader")
     if not tap_text(["بحث"], 20):
         raise RuntimeError("search icon not found on the reader")
     time.sleep(1.5)
     shot("22-search-open")
-    if not type_arabic("الحمد"):
+    # الشاشة خاوية: ما كاين حتى نص إرشادي ف الخانة و لا سطر تلميح تحتها.
+    filler = [t for t in ("ابحث في القرآن", "ابحث عن سورة", "رقم صفحة", "باسمها") if find([t], 1) is not None]
+    if filler:
+        raise RuntimeError("the search screen is not empty: " + "، ".join(filler))
+    if rows_now():
+        raise RuntimeError("the search screen shows rows before anything was typed")
+    if not type_arabic("هدى ورحمة"):
         raise RuntimeError("Arabic input needs the ADBKeyboard IME (set ADB_KB_APK in the workflow)")
-    # the search runs over the whole text, so wait for the rows rather than shooting the spinner
+    # البحث كيدور على النص كامل، فكنتسناو الصفوف ماشي السبينر
     for _ in range(40):
-        if [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]:
+        if rows_now():
             break
         time.sleep(1)
     time.sleep(1)
     shot("23-search-results")
-    w, h = screen()
-    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    rows = rows_now()
     if not rows:
         raise RuntimeError("no result rows")
+    if find(["نص الايات ("], 2) is None:
+        raise RuntimeError("the result count line «نص الايات (N)» is missing")
     tap_node(rows[0])
     time.sleep(3)
     shot("24-search-opened-page")
+    # و فاش كترجع للبحث من جديد، خاصو يبدا خاوي: بلا كلمات البحث القديمة و بلا نتائجها.
+    if not tap_text(["بحث"], 15):
+        raise RuntimeError("search icon not found after opening a result")
+    time.sleep(1.6)
+    shot("24c-search-fresh-again")
+    if rows_now():
+        raise RuntimeError("the previous search results are still there on a new open")
+    stale = [t for t in ("هدى ورحمة", "الحمد") if find([t], 1) is not None]
+    if stale:
+        raise RuntimeError("the previous query is still in the field: " + "، ".join(stale))
+    tap_text(["رجوع"], 8)
+    time.sleep(1.0)
     w2, h2 = screen()
     shell("input tap %d %d" % (w2 // 2, int(h2 * 0.45)))
     time.sleep(1.2)
@@ -635,7 +657,7 @@ def s_search():
     if not type_arabic("الحمد"):
         raise RuntimeError("Arabic input unavailable")
     time.sleep(3)
-    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    rows = rows_now()
     if rows:
         long_press(rows[0]["x"], rows[0]["y"])
         time.sleep(1.5)

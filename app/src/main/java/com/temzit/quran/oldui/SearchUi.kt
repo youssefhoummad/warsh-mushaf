@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,14 +24,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -51,9 +56,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,6 +75,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -74,7 +83,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-/** The search results as a page: the count, then one row per hit. [bottomPad] keeps the last row clear of the page bar. */
+/**
+ * نتائج البحث كما ف التصميم: عدّاد «نص الايات (N)» بالذهبي على اليمين، من بعد صف لكل نتيجة،
+ * و خط رقيق بين الصفوف. بلا سطور تلميح (التصميم ما فيهاش).
+ */
 @Composable
 internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loaded: Boolean, loadError: String, font: FontFamily?,
                               bottomPad: Dp, modifier: Modifier = Modifier, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
@@ -90,14 +102,19 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
             Text("لا توجد نتائج في القرآن الكامل", color = pal.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
         } else {
             Column(Modifier.fillMaxSize()) {
-                val note = if (outcome.total > outcome.hits.size)
-                    "تم عرض أول ${westernNumber(outcome.hits.size)} نتيجة من أصل ${westernNumber(outcome.total)}. ضيّق كلمات البحث لرؤية نتائج أقل."
-                else "عدد النتائج: ${westernNumber(outcome.total)}"
-                Text(note, color = pal.muted, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp))
-                Text("اضغط نتيجة لفتح صفحتها، واضغط مطولاً لرؤية الآية وما قبلها وما بعدها.", color = pal.muted, fontSize = 12.sp,
-                    lineHeight = 18.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp))
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 4.dp, bottom = bottomPad + 16.dp)) {
-                    items(outcome.hits) { hit -> SearchHitRow(hit, font, onPeek, onOpen) }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    // العدّاد: على اليمين، بالذهبي، بالأرقام الغربية داخل قوسين.
+                    Text("نص الايات (${westernNumber(outcome.total)})", color = pal.gold, fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp))
+                }
+                LazyColumn(Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 0.dp, bottom = bottomPad + 16.dp)) {
+                    items(outcome.hits) { hit ->
+                        SearchHitRow(hit, font, onPeek, onOpen)
+                        HorizontalDivider(color = pal.divider, thickness = 1.dp,
+                            modifier = Modifier.padding(horizontal = 14.dp))
+                    }
                 }
             }
         }
@@ -108,43 +125,28 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
 @Composable
 internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
     val pal = LocalPalette.current
-    // الحدود ديال التلوين: كنبداو من الحروف، ماشي من الحركات ولا الفراغ.
-    var from = hit.from.coerceIn(0, hit.snippet.length)
-    var to = hit.to.coerceIn(from, hit.snippet.length)
-    while (from < to && isMarkOrSpace(hit.snippet[from])) from++
-    while (to > from && isMarkOrSpace(hit.snippet[to - 1])) to--
-    // التلوين كيتحسب من المستطيل اللي كتحتلو الكلمة فعليا بعد ما يتلاى النص بخط ورش، ماشي من عدد الحروف:
-    // هكذا الصندوق ما كيتعداش للكلمة اللي حداها.
-    var highlight by remember(hit.snippet, from, to, font) { mutableStateOf<Rect?>(null) }
-    val snippet = buildAnnotatedString {
-        append(hit.snippet.substring(0, from))
-        withStyle(SpanStyle(color = pal.accent, fontWeight = FontWeight.Bold)) {
-            append(hit.snippet.substring(from, to))
-        }
-        append(hit.snippet.substring(to))
-    }
-    Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(18.dp))
-        .combinedClickable(onClick = { onOpen(hit.ayah) }, onLongClick = { onPeek(hit.ayah) }),
-        shape = RoundedCornerShape(18.dp), color = pal.surface) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text("${hit.ayah.surahName} - الآية ${westernNumber(hit.ayah.number)} · صفحة ${westernNumber(hit.ayah.page)}",
-                color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Box {
-                Canvas(Modifier.matchParentSize()) {
-                    highlight?.let { r ->
-                        // شوية توسيع (3dp) باش الديل ديال الحرف الكبير (دال «الحمد») يدخل فالصندوق:
-                        // ذيل الدال كيخرج شوية على مستطيل الحرف نفسو. الجيران بعيدين بزاف على 3dp.
-                        val pad = 3.dp.toPx()
-                        drawRoundRect(color = pal.accent.copy(alpha = .16f),
-                            topLeft = Offset(r.left - pad, r.top - pad),
-                            size = Size(r.width + pad * 2f, r.height + pad * 2f),
-                            cornerRadius = CornerRadius(6.dp.toPx()))
-                    }
-                }
-                Text(snippet, color = pal.ink, fontSize = 17.sp, lineHeight = 28.sp, fontFamily = AppType.quran(font),
-                    onTextLayout = { layout -> highlight = wordRect(layout, from, to) })
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 14.dp)
+            .combinedClickable(onClick = { onOpen(hit.ayah) }, onLongClick = { onPeek(hit.ayah) }),
+            verticalAlignment = Alignment.CenterVertically) {
+            // العدسة ف حد الصف على اليمين.
+            SearchGlyph(pal.muted, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            // اسم السورة بخط عريض، و تحته رقم الآية.
+            Column(Modifier.width(94.dp), horizontalAlignment = Alignment.End) {
+                Text(hit.ayah.surahName, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = AppType.ui, maxLines = 1)
+                Text("آية ${westernNumber(hit.ayah.number)}", color = pal.muted, fontSize = 12.sp,
+                    fontFamily = AppType.ui, maxLines = 1)
             }
+            Spacer(Modifier.width(10.dp))
+            // بداية الآية، مقطوعة بـ«…» ف حد السطر.
+            Text(hit.ayah.text, color = pal.ink, fontSize = 18.sp, lineHeight = 26.sp,
+                fontFamily = AppType.quran(font), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(6.dp))
+            // سهم «‹» على اليسار.
+            ChevronLeftGlyph(pal.muted, Modifier.size(18.dp), strokeDp = 1.6f)
         }
     }
 }
@@ -259,8 +261,12 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
 }
 
 /**
- * خانة البحث و نتائجها، فوق الصفحة داخل مساحة القراءة. الخانة كتاخد التركيز فاش كتحل.
- * [onOpen] كتحل صفحة الآية، و [onPeek] كتحل نافذة النظرة (الآيات اللي قبل و بعد).
+ * شاشة البحث كما ف تصميم المستخدم: رأس فيه «بحث» و سهم رجوع على اليمين، خانة مدوّرة فيها
+ * العدسة على اليمين و «×» على اليسار كتفرّغ الكلمات، من بعد عدّاد «نص الايات (N)» بالذهبي،
+ * و صف لكل نتيجة: اسم السورة بخط عريض و تحته «آية N»، و بداية الآية مقطوعة بـ«…»،
+ * و عدسة ف حد الصف على اليمين، و سهم «‹» على اليسار، و خط رقيق بين الصفوف.
+ * الشاشة كتحل خاوية: بلا نص إرشادي ف الخانة و بلا سطر تلميح تحتها (طلب المستخدم).
+ * [onOpen] كتحل صفحة الآية، و [onPeek] كتحل نافذة النظرة (الضغط المطول).
  */
 @Composable
 internal fun SearchSheet(
@@ -295,21 +301,49 @@ internal fun SearchSheet(
     }
     Column(Modifier.fillMaxSize().background(pal.bg)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(50), color = pal.surface, shadowElevation = 6.dp) {
-                OutlinedTextField(query, onQuery, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                    shape = RoundedCornerShape(50),
-                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = pal.surface, unfocusedContainerColor = pal.surface,
-                        focusedBorderColor = pal.accent, unfocusedBorderColor = pal.divider, cursorColor = pal.accent,
-                        focusedTextColor = pal.ink, unfocusedTextColor = pal.ink),
-                    placeholder = { Text("ابحث في القرآن كله", color = pal.muted) }, trailingIcon = {
-                        TextButton(onClick = onClose) { Text("إغلاق", color = pal.accent) }
-                    })
+            // الرأس: سهم الرجوع ف اليمين و «بحث» حده.
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(pal.surfaceHigh)
+                    .clickable { onClose() }.semantics { contentDescription = "رجوع" },
+                    contentAlignment = Alignment.Center) {
+                    ChevronRightGlyph(pal.accent, Modifier.size(20.dp), strokeDp = 2.2f)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text("بحث", color = pal.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = AppType.ui)
+                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(6.dp))
+            // الخانة: العدسة على اليمين داخل الخانة، و «×» على اليسار كتفرّغها. بلا نص إرشادي.
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                shape = RoundedCornerShape(50), color = pal.surface, shadowElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    SearchGlyph(pal.muted, Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        singleLine = true,
+                        textStyle = TextStyle(color = pal.ink, fontSize = 17.sp, fontFamily = AppType.ui,
+                            textAlign = TextAlign.End),
+                        cursorBrush = SolidColor(pal.accent),
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                    )
+                    if (query.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(26.dp).clip(CircleShape).background(pal.divider)
+                            .clickable { onQuery("") }.semantics { contentDescription = "مسح" },
+                            contentAlignment = Alignment.Center) {
+                            CloseGlyph(pal.surface, Modifier.size(14.dp))
+                        }
+                    }
+                }
             }
         }
         if (query.isNotBlank()) {
             SearchResultsPage(outcome, query, loaded = loaded, loadError = loadError, font = font,
-                bottomPad = 0.dp, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp),
+                bottomPad = 0.dp, modifier = Modifier.fillMaxWidth().weight(1f),
                 onPeek = onPeek, onOpen = onOpen)
         }
     }

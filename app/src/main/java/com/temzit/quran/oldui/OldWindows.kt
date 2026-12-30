@@ -371,6 +371,9 @@ private val SearchOutline by lazy { lucidePaths("M11 19a8 8 0 1 0 0-16 8 8 0 0 0
 private val CloseOutline by lazy { lucidePaths("M18 6 6 18", "m6 6 12 12") }
 
 private val ChevronUpOutline by lazy { lucidePaths("m18 15-6-6-6 6") }
+// سهم لليسار (Lucide "chevron-left"): ديل صف نتيجة البحث. و سهم لليمن: زر الرجوع ف رأس البحث.
+private val ChevronLeftOutline by lazy { lucidePaths("m15 18-6-6 6-6") }
+private val ChevronRightOutline by lazy { lucidePaths("m9 18 6-6-6-6") }
 
 private val PlayOutline by lazy { lucidePaths("M6 3l14 9-14 9Z") }
 // Two vertical bars (pause), drawn with a thick stroke.
@@ -1289,6 +1292,16 @@ internal fun CloseGlyph(color: Color, modifier: Modifier = Modifier) {
 @Composable
 private fun ChevronUpGlyph(color: Color, modifier: Modifier = Modifier) {
     LucideGlyph(ChevronUpOutline, color, modifier)
+}
+
+@Composable
+internal fun ChevronLeftGlyph(color: Color, modifier: Modifier = Modifier, strokeDp: Float = 2f) {
+    LucideGlyph(ChevronLeftOutline, color, modifier, strokeDp = strokeDp)
+}
+
+@Composable
+internal fun ChevronRightGlyph(color: Color, modifier: Modifier = Modifier, strokeDp: Float = 2f) {
+    LucideGlyph(ChevronRightOutline, color, modifier, strokeDp = strokeDp)
 }
 
 // Play (Lucide "play"), filled so it keeps the solid look of the old triangle in the surah rows.
