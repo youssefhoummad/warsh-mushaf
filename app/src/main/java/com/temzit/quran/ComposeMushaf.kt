@@ -616,15 +616,19 @@ fun ComposeMushaf(
                                             // كل حزمة متوفرة بصف: مثبتة (بالسور و المدى) ولا للتنزيل.
                                             tafsirRows = TafsirPacks.offers.map { offer ->
                                                 val have = packs.firstOrNull { it.scope == offer.scope }
+                                                // حزمة قديمة: التطبيق كيعرض «تحديث» بدل ما يخلي المستخدم
+                                                // عالق ف حزمة ما كتحددش مواضع الآيات (كان كيقول «مثبتة» و خلاص).
+                                                val stale = have != null && offer.version > have.version
                                                 Triple(
                                                     offer.title,
                                                     // التفسير حزمة وحدة: مثبّتة كتقول عدد السور و الحجم، و الباقي عرض واحد.
-                                                    if (have != null) "مثبّتة · ${have.surahs} سورة · ${formatSize(TafsirPacks.bytesOf(context, have.id))}"
+                                                    if (stale) "مثبتة (v${have!!.version}) · تحديث متوفر (v${offer.version})"
+                                                    else if (have != null) "مثبّتة · ${have.surahs} سورة · ${formatSize(TafsirPacks.bytesOf(context, have.id))}"
                                                     // الخطأ كيبان ف صف الحزمة نفسها، ماشي تحت القسم (اللي يمكن يكون
                                                     // تحت الشاشة). إلا طاح التنزيل، المستخدم كيقرا السبب ف بلاصتو.
                                                     else if (tafsirPackErrorId == offer.id && tafsirPackError != null) tafsirPackError!!
                                                     else "غير مثبّتة · القرآن كامل",
-                                                    if (have != null) "حذف" else "تنزيل",
+                                                    if (stale) "تحديث" else if (have != null) "حذف" else "تنزيل",
                                                 )
                                             },
                                             tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
@@ -634,11 +638,14 @@ fun ComposeMushaf(
                                                 val offer = TafsirPacks.offers.firstOrNull { it.title == title }
                                                 if (offer == null) return@SettingsWindow
                                                 val have = TafsirPacks.installed(context).firstOrNull { it.scope == offer.scope }
+                                                val stale = have != null && offer.version > have.version
                                                 if (have != null) {
+                                                    // «تحديث» = نحيدو القديمة و من بعد ننزلو الجديدة؛ «حذف» = نحيدو و نسكتو.
                                                     TafsirPacks.remove(context, have.id)
                                                     tafsirPackError = null
                                                     tafsirPackTick++
-                                                } else {
+                                                }
+                                                if (have == null || stale) {
                                                     tafsirPackBusyId = offer.id
                                                     tafsirPackProgress = 0
                                                     tafsirPackError = null

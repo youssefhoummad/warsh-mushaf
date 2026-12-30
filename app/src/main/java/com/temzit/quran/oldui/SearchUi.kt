@@ -133,9 +133,10 @@ internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah
             SearchGlyph(pal.muted, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             // اسم السورة بخط عريض، و تحته رقم الآية.
-            Column(Modifier.width(94.dp), horizontalAlignment = Alignment.End) {
+            // اسم السورة لاصق ف اليمين حدا العدسة (Start ف RTL)، ماشي ف حد العمود من اليسار.
+            Column(Modifier.width(94.dp), horizontalAlignment = Alignment.Start) {
                 Text(hit.ayah.surahName, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    fontFamily = AppType.ui, maxLines = 1)
+                    fontFamily = AppType.ui, maxLines = 1, textAlign = TextAlign.Start)
                 Text("آية ${westernNumber(hit.ayah.number)}", color = pal.muted, fontSize = 12.sp,
                     fontFamily = AppType.ui, maxLines = 1)
             }
@@ -325,8 +326,9 @@ internal fun SearchSheet(
                         value = query,
                         onValueChange = onQuery,
                         singleLine = true,
+                        // النص كيبدا من اليمين حدا العدسة (Start ف RTL)، ماشي من اليسار حدا «×».
                         textStyle = TextStyle(color = pal.ink, fontSize = 17.sp, fontFamily = AppType.ui,
-                            textAlign = TextAlign.End),
+                            textAlign = TextAlign.Start),
                         cursorBrush = SolidColor(pal.accent),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )

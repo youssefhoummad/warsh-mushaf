@@ -457,14 +457,19 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                 // و نخليوه يحسب راسو ف بداية السورة.
                 val landedAyah = state.landedAyah
                 if (landedAyah > 0 && landedAyah != state.number) {
-                    Text("الشرح المتوفر هنا عند الآية $landedAyah", color = pal.accent, fontSize = 11.sp,
+                    Text("لا يوجد شرح مستقل لهذه الآية. الشرح المعروض يذكر الآية $landedAyah.",
+                        color = pal.accent, fontSize = 11.sp, lineHeight = 17.sp,
                         fontFamily = AppType.ui, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
                 }
-                // الآية اللي ضغط عليها، بخط المصحف، فوق الشرح.
-                Text(state.ayahText, color = pal.ink, fontFamily = pageFont, fontSize = 24.sp,
-                    lineHeight = 46.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                if (state.landedAyah == 0 && state.text != null && !state.loading) {
+                    Text("حزمة التفسير المثبتة لا تحدد مواضع الآيات، فما يمكنش نحلو عند الآية. حدّثها من الإعدادات.",
+                        color = pal.accent, fontSize = 11.sp, lineHeight = 17.sp,
+                        fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
+                }
+                // بلا نص الآية ف الرأس (طلب المستخدم): الرأس كيبقى غير العنوان و السورة/الآية.
+                Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
                 Spacer(Modifier.height(10.dp))
                 val tafsirScroll = remember(state.generation) { ScrollState(0) }
@@ -519,12 +524,20 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             // الوسم اللي غادي نحلو عليه: الآية نفسها، و إلا أقرب آية موسومة من
                             // بعدها، و إلا أقرب وحدة من قبلها. إلا ما كان حتى وسم، كنبقاو ف الأول
                             // و كنقولو للمستخدم عند شمن آية وقف الشرح.
-                            val targetSpan = remember(state.text, state.spans, state.number) {
-                                val verses = state.spans.filter { it.kind == "v" && it.ayah != null }
-                                verses.firstOrNull { it.ayah == state.number }
-                                    ?: verses.filter { it.ayah!! > state.number }.minByOrNull { it.ayah!! }
-                                    ?: verses.filter { it.ayah!! < state.number }.maxByOrNull { it.ayah!! }
+                            // الوسوم ف هاد الكتاب هي آيات مقتبسة داخل الشرح، ماشي عناوين للآية
+                            // المشروحة. فكنحلو غير على وسم كيسمّي الآية نفسها؛ و إلا قلنا بصراحة
+                            // شمن آية كيذكر الشرح المعروض — ما كنخبّيوش نقص الوسم بوراء نص آخر.
+                            val verses = remember(state.spans) {
+                                state.spans.filter { it.kind == "v" && it.ayah != null }
                             }
+                            val exactSpan = remember(verses, state.number) {
+                                verses.firstOrNull { it.ayah == state.number }
+                            }
+                            val targetSpan = remember(exactSpan, verses, state.number) {
+                                exactSpan ?: verses.minByOrNull { kotlin.math.abs((it.ayah ?: 0) - state.number) }
+                            }
+                            // حزمة قديمة (بلا أرقام آيات فالوسوم): ما كاين حتى وسم كيتسمى.
+                            val noSpanAtAll = state.spans.isEmpty() || verses.isEmpty()
                             val target = targetSpan?.start ?: 0
                             val body = remember(state.text, state.spans, state.number, targetSpan) {
                                 buildAnnotatedString {

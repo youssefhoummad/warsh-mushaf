@@ -1254,6 +1254,31 @@ def s_tafsir_ayah():
             raise RuntimeError("the tafsir body never appeared for al-Baqara 2:100")
         time.sleep(0.4)
         shot("58c-tafsir-ayah-2-100")
+        # حالة بلا وسم للآية (النساء 34): خاص النافذة تقول ديك الحقيقة، ماشي تعرض نص آخر
+        # كأنه تفسير الآية. و ما بقاش نص الآية ف الرأس (طلب المستخدم).
+        launch(["--es", "gloss", "4:34"])
+        if find(["الحزب"], 60) is None:
+            raise RuntimeError("reader did not open for 4:34")
+        b3 = find(["تفسير الآية"], 20)
+        if b3 is None:
+            raise RuntimeError("tafsir button not found for 4:34")
+        tap_node(b3)
+        t1 = time.time()
+        ok3 = False
+        while time.time() - t1 < 60:
+            ns = nodes(dump())
+            has_win = any("تفسير الآية" in n["text"] or "تفسير الآية" in n["desc"] for n in ns)
+            loading = any("تحميل التفسير" in n["text"] for n in ns)
+            note = any("لا يوجد شرح مستقل لهذه الآية" in n["text"] or "لا تحدد مواضع الآيات" in n["text"] for n in ns)
+            if has_win and not loading and note:
+                ok3 = True
+                break
+            time.sleep(0.8)
+        print("4:34 landing note on screen: %s" % ok3)
+        time.sleep(0.4)
+        shot("58d-tafsir-ayah-4-34")
+        if not ok3:
+            raise RuntimeError("the window does not say plainly that the bundle has no span for 4:34")
         diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
                             os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
         print("difference between 2:100 and 8:1 first screens: %.1f" % diff2)

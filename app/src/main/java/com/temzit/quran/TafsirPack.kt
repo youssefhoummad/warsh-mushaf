@@ -41,6 +41,8 @@ internal object TafsirPacks {
         val scope: String,
         val url: String,
         val zipSha256: String,
+        /** إصدار الحزمة اللي ف هاد العرض: إلا كان المثبت أقدم، التطبيق كيعرض «تحديث». */
+        val version: Int,
     )
 
     /**
@@ -55,6 +57,7 @@ internal object TafsirPacks {
             scope = "1-114",
             url = "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-all-v5/tafsir-all-v5.zip",
             zipSha256 = "62f34c54ec8e190aced00b5aa36d5feec07b4d8ed14268c529e4a0faff9a81fc",
+            version = 5,
         ),
     )
 
