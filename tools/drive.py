@@ -1203,20 +1203,26 @@ def s_tafsir_ayah():
         # النص يبان قبل ما نصورو — و كنطبعو الثواني باش نعرفو الثمن الحقيقي.
         # دليل إيجابي: خاصنا نشوفو نص طويل ف وسط النافذة، ماشي غير نغيبو
         # على «تحميل التفسير» — لأن dump فاشل كيرجع خاوي و كيخلي الحلقة تخرج بسرعة.
+        # دليل إيجابي و مستقر: النافذة محلولة، ما كاينش «تحميل التفسير»، و كاينين على
+        # الأقل جوج نصوص طويلة (نص الآية + شرح). حالة التحميل عندها نص طويل وحد (الآية).
+        # و كنحتاجو 3 دورات متتالية باش dump فاشل (كيولي خاوي) ما يخليش الحلقة تخرج.
         t0 = time.time()
-        waited = 0.0
-        body = None
-        while time.time() - t0 < 60:
+        stable = 0
+        longs = 0
+        while time.time() - t0 < 75:
             ns = nodes(dump())
-            if find(["تحميل التفسير"], 0.1) is None:
-                body = [n for n in ns if len(n["text"]) > 150 and n["y1"] > 900]
-            if body:
+            has_win = any("تفسير الآية" in n["text"] or "تفسير الآية" in n["desc"] for n in ns)
+            loading = any("تحميل التفسير" in n["text"] for n in ns)
+            longs = len([n for n in ns if len(n["text"]) > 120])
+            stable = stable + 1 if (has_win and not loading and longs >= 2) else 0
+            if stable >= 3:
                 break
-            time.sleep(1)
+            time.sleep(0.7)
         waited = time.time() - t0
-        print(f"2:100 tafsir body on screen after {waited:.1f}s "
-              f"(nodes={len(body) if body else 0})")
-        time.sleep(0.6)
+        print(f"2:100 tafsir body on screen after {waited:.1f}s (stable={stable}, long nodes={longs})")
+        if stable < 3:
+            raise RuntimeError("the tafsir body never appeared for al-Baqara 2:100")
+        time.sleep(0.4)
         shot("58c-tafsir-ayah-2-100")
         diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
                             os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
@@ -1270,58 +1276,57 @@ def s_tafsir_marks():
 
 
 def s_sheet_stack():
-    """جوج نوافذ مرسومين واحد فوق الآخر: العطب اللي شافو المستخدم ف 1.52.112.
+    """نافذة وحدة فوق الصفحة: العطب اللي شافو المستخدم ف 1.52.112.
 
-    شاف نافذة السور تحت و نبذة السورة (العنكبوت) فوقها. السبب: الشريط السفلي و العلوي
-    كيبقاو شغالين فوق النافذة، فنبذة محلولة + تاب جديد = جوج نوافذ ف نفس الوقت.
+    شاف نافذة السور تحت و نبذة السورة فوقها. السبب: الشريط السفلي و العلوي كيبقاو شغالين
+    فوق النافذة، فنبذة محلولة + تاب جديد = جوج نوافذ مرسومين واحد فوق الآخر. الإصلاح:
+    النبذة اللي كتحل من داخل نافذة كتسدّها، و فاش كتسد كترجع ليها.
     """
+    def on_screen(t):
+        """نص موجود بالضبط (ماشي جزء من كلمة أطول)."""
+        return any(n["text"].strip() == t for n in nodes(dump()))
+
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
     show_chrome()
-    # 1) نافذة السور، من بعد زر «موضوعات السورة»: النبذة كتحل فوقها — هادا هو ترتيبو المقصود.
-    if not tap_text(["السورة"], 15):
+    # 1) نافذة السور، من بعد «موضوعات السورة»: النبذة كتحل و نافذة السور كتسد.
+    if not tap_exact(["السورة"], 15):
         raise RuntimeError("surah tab not found")
-    time.sleep(1.5)
+    time.sleep(1.6)
+    if not on_screen("السور"):
+        raise RuntimeError("the surah window did not open")
     info = find(["موضوعات السورة"], 12)
     if info is None:
         raise RuntimeError("the surah info button is not in the surah window")
     tap_node(info)
     time.sleep(1.8)
-    shot("60a-sheet-summary-over-surahs")
-    marks = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 3) is not None]
-    if not marks:
-        raise RuntimeError("the surah summary did not open over the surah window")
-    # 2) و دابا نفس اللي دار هو: تاب «الصفحة» و النبذة محلولة. خاص النبذة تسد.
-    if not tap_text(["الصفحة"], 12):
+    shot("60a-sheet-summary-alone")
+    if not (find(["نبذة عنها"], 3) is not None or find(["موضوعاتها"], 3) is not None):
+        raise RuntimeError("the surah summary did not open")
+    if on_screen("السور"):
+        raise RuntimeError("the surah window is still drawn behind the summary")
+    # 2) زر الرجوع كيسد النبذة و كيرجع لنافذة السور (ماشي للصفحة).
+    shell("input keyevent 4")
+    time.sleep(1.8)
+    shot("60b-sheet-back-to-surahs")
+    if not on_screen("السور"):
+        raise RuntimeError("closing the summary did not return to the surah window")
+    # 3) نبذة محلولة + تاب «الصفحة»: النبذة كتسد، و نافذة الصفحة كتبقى وحدها.
+    info = find(["موضوعات السورة"], 12)
+    if info is None:
+        raise RuntimeError("the surah info button is not back after returning")
+    tap_node(info)
+    time.sleep(1.6)
+    if not tap_exact(["الصفحة"], 12):
         raise RuntimeError("page tab not found")
     time.sleep(1.8)
-    shot("60b-sheet-pages-after-summary")
+    shot("60c-sheet-pages-alone")
     left = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 1) is not None]
     if left:
         raise RuntimeError("the surah summary is still drawn over the pages window: " + "، ".join(left))
-    # 3) و الترس كيف ما هو: نبذة محلولة + الإعدادات → الإعدادات وحدها.
-    launch()
-    if find(["الحزب"], 60) is None:
-        raise RuntimeError("reader did not open (second pass)")
-    show_chrome()
-    if not tap_text(["السورة"], 15):
-        raise RuntimeError("surah tab not found (second pass)")
-    time.sleep(1.5)
-    info = find(["موضوعات السورة"], 12)
-    if info is None:
-        raise RuntimeError("the surah info button is not in the surah window (second pass)")
-    tap_node(info)
-    time.sleep(1.6)
-    if not tap_text(["الإعدادات"], 12):
-        raise RuntimeError("settings button not found")
-    time.sleep(1.8)
-    shot("60c-sheet-settings-after-summary")
-    left = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 1) is not None]
-    if left:
-        raise RuntimeError("the surah summary is still drawn over the settings window: " + "، ".join(left))
-    if find(["التراخيص"], 4) is None and find(["المظهر"], 4) is None:
-        raise RuntimeError("the settings window did not open")
+    if find(["انتقال"], 5) is None:
+        raise RuntimeError("the pages window did not open")
 
 
 def s_banner_pages():

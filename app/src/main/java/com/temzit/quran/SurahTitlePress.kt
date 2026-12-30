@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,7 +43,11 @@ import com.temzit.quran.oldui.WindowSurface
  */
 internal class SurahTitlePressState {
     var surah by mutableIntStateOf(0)
-    fun show(number: Int) { surah = number }
+    // من وين تحلّات: «السورة» إلا كانت من زر «موضوعات السورة» داخل نافذة السور، و «» إلا
+    // كانت من الضغطة المطولة على اسم السورة ف الصفحة. النافذة اللي كتحل من داخل نافذة
+    // كتسدّها (باش ما يبقاش جوج مرسومين فوق بعضهم)، و فاش كتسد كترجع ليها.
+    var returnTo by mutableStateOf("")
+    fun show(number: Int, from: String = "") { surah = number; returnTo = from }
     fun close() { surah = 0 }
 }
 
@@ -51,11 +56,14 @@ internal fun rememberSurahTitlePress(): SurahTitlePressState = remember { SurahT
 
 /** النافذة اللي كتحل بالضغطة المطولة، و بنفس المفتاح من زر (i) ف قائمة السور. */
 @Composable
-internal fun SurahTitlePressHost(state: SurahTitlePressState, surahs: List<SurahInfo>) {
+internal fun SurahTitlePressHost(state: SurahTitlePressState, surahs: List<SurahInfo>,
+                                 onClosed: (String) -> Unit = {}) {
     if (state.surah > 0) {
         val s = surahs.firstOrNull { it.number == state.surah }
-        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = state.surah, onDismiss = { state.close() })
-        BackHandler { state.close() }
+        // سدّ النبذة كيرجع للنافذة اللي حلّاتها (نافذة السور)، ماشي للصفحة.
+        val dismiss = { val back = state.returnTo; state.close(); onClosed(back) }
+        SurahThemesWindow(surahName = s?.name ?: "", surahNumber = state.surah, onDismiss = dismiss)
+        BackHandler { dismiss() }
     }
 }
 

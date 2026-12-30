@@ -745,7 +745,9 @@ fun ComposeMushaf(
                                             player.play(reciter, number, s?.name ?: "")
                                             window = ""
                                         },
-                                        onInfo = { surahPress.show(it) },
+                                        // نبذة السورة كتحل من هنا: نافذة السور كتسد قبل، و كترجع
+                                        // ليها فاش كتسد النبذة — نافذة وحدة مرئية ف كل مرة.
+                                        onInfo = { n -> surahPress.show(n, from = "السورة"); window = "" },
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
@@ -793,7 +795,8 @@ fun ComposeMushaf(
                         }
                     }
                     // نبذة السورة و موضوعاتها: نافذة SurahTitlePress.kt، فوق نافذة السور.
-                    SurahTitlePressHost(surahPress, surahs)
+                    SurahTitlePressHost(surahPress, surahs,
+                        onClosed = { back -> if (back.isNotEmpty()) window = back })
                 // الشريط العلوي: طبقة فوق الصفحة (zIndex 2f) باش الـ AndroidView ما تغطيهش،
                 // و الصفحة عندها padding علوي 48dp فالأسفل منو. يختفي مع الشريط السفلي بلمسة على الصفحة.
                 // شريط علوي رفيع فيه زر الإعدادات في اليمين (في RTL المركز الأول هو اليمين)،
