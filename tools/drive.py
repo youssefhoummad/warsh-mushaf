@@ -1269,6 +1269,61 @@ def s_tafsir_marks():
         time.sleep(6)
 
 
+def s_sheet_stack():
+    """جوج نوافذ مرسومين واحد فوق الآخر: العطب اللي شافو المستخدم ف 1.52.112.
+
+    شاف نافذة السور تحت و نبذة السورة (العنكبوت) فوقها. السبب: الشريط السفلي و العلوي
+    كيبقاو شغالين فوق النافذة، فنبذة محلولة + تاب جديد = جوج نوافذ ف نفس الوقت.
+    """
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    show_chrome()
+    # 1) نافذة السور، من بعد زر «موضوعات السورة»: النبذة كتحل فوقها — هادا هو ترتيبو المقصود.
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.5)
+    info = find(["موضوعات السورة"], 12)
+    if info is None:
+        raise RuntimeError("the surah info button is not in the surah window")
+    tap_node(info)
+    time.sleep(1.8)
+    shot("60a-sheet-summary-over-surahs")
+    marks = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 3) is not None]
+    if not marks:
+        raise RuntimeError("the surah summary did not open over the surah window")
+    # 2) و دابا نفس اللي دار هو: تاب «الصفحة» و النبذة محلولة. خاص النبذة تسد.
+    if not tap_text(["الصفحة"], 12):
+        raise RuntimeError("page tab not found")
+    time.sleep(1.8)
+    shot("60b-sheet-pages-after-summary")
+    left = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 1) is not None]
+    if left:
+        raise RuntimeError("the surah summary is still drawn over the pages window: " + "، ".join(left))
+    # 3) و الترس كيف ما هو: نبذة محلولة + الإعدادات → الإعدادات وحدها.
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open (second pass)")
+    show_chrome()
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found (second pass)")
+    time.sleep(1.5)
+    info = find(["موضوعات السورة"], 12)
+    if info is None:
+        raise RuntimeError("the surah info button is not in the surah window (second pass)")
+    tap_node(info)
+    time.sleep(1.6)
+    if not tap_text(["الإعدادات"], 12):
+        raise RuntimeError("settings button not found")
+    time.sleep(1.8)
+    shot("60c-sheet-settings-after-summary")
+    left = [t for t in ("نبذة عنها", "موضوعاتها", "مقاصدها") if find([t], 1) is not None]
+    if left:
+        raise RuntimeError("the surah summary is still drawn over the settings window: " + "، ".join(left))
+    if find(["التراخيص"], 4) is None and find(["المظهر"], 4) is None:
+        raise RuntimeError("the settings window did not open")
+
+
 def s_banner_pages():
     """زخرفة عنوان السورة على الجهاز: الصفحة 2 (البقرة) و الصفحة 604 (الناس)."""
     launch()
@@ -1313,6 +1368,7 @@ def main():
     step("tafsir", s_tafsir)
     step("tafsir-marks", s_tafsir_marks)
     step("tafsir-ayah", s_tafsir_ayah)
+    step("sheet-stack", s_sheet_stack)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)

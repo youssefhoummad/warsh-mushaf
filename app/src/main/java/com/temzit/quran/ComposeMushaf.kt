@@ -287,6 +287,14 @@ fun ComposeMushaf(
     var page by remember { mutableIntStateOf(startPage) }
     var tab by remember { mutableStateOf("الصفحة") }
     var window by remember { mutableStateOf("") }
+    // نافذة وحدة فوق الصفحة: إلا كانت نبذة السورة محلولة (من الضغطة المطولة على اسم السورة
+    // ولا من زر «موضوعات السورة» داخل نافذة السور) و تحلّات نافذة من الشريط، النبذة كتسد
+    // قبل. بلا هاد السطر، الشريط كيبقى شغال فوق النافذة، فكيولّيو جوج نوافذ مرسومين واحد
+    // فوق الآخر — و هو العطب اللي شافو المستخدم: نافذة السور تحت و النبذة فوقها.
+    // النبذة اللي كتحل من داخل نافذة السور كتبقى فوقها و كترجع ليها فاش كتسد (window ما تبدلش).
+    LaunchedEffect(window) {
+        if (window.isNotEmpty() && surahPress.surah > 0) surahPress.close()
+    }
     // الهدف المؤقت ديال النافذتين: الصفحة و الحزب اللي كيبينو دابا قبل «انتقال».
     // بلا هاد الحالة، onTarget كان فارغ و الهدف ما كيتبدلش، ف«انتقال» كيرجع لنفس الصفحة.
     var pageTarget by remember { mutableIntStateOf(startPage) }
