@@ -600,12 +600,11 @@ def s_new_items():
 
 
 def s_search():
-    """شاشة البحث بتصميم المستخدم: كتحل خاوية، العدّاد و الصفوف كما ف التصميم."""
+    """شاشة البحث بتصميم المستخدم: كتحل خاوية، العدّاد و الصفوف كما ف التصميم، و كل فتح بحث جديد."""
     def rows_now():
         # صف النتيجة ف التصميم: «آية N» تحت اسم السورة (ما بقاتش «صفحة … الآية …»).
         return [n for n in nodes(dump()) if n["text"].startswith("آية ")]
 
-    # نبداو دايما من القارئ: أي نافذة باقية من خطوة سابقة كتخبي أيقونة البحث
     launch()
     if find(["الحزب"], 40) is None:
         raise RuntimeError("reader did not open")
@@ -621,7 +620,6 @@ def s_search():
         raise RuntimeError("the search screen shows rows before anything was typed")
     if not type_arabic("هدى ورحمة"):
         raise RuntimeError("Arabic input needs the ADBKeyboard IME (set ADB_KB_APK in the workflow)")
-    # البحث كيدور على النص كامل، فكنتسناو الصفوف ماشي السبينر
     for _ in range(40):
         if rows_now():
             break
@@ -633,12 +631,20 @@ def s_search():
         raise RuntimeError("no result rows")
     if find(["نص الايات ("], 2) is None:
         raise RuntimeError("the result count line «نص الايات (N)» is missing")
-    tap_node(rows[0])
-    time.sleep(3)
-    shot("24-search-opened-page")
-    # و فاش كترجع للبحث من جديد، خاصو يبدا خاوي: بلا كلمات البحث القديمة و بلا نتائجها.
+    # نافذة النظرة من نفس الشاشة (ضغطة مطولة)، و البحث كيبقى فيه اللي كتب من بعدها
+    long_press(rows[0]["x"], rows[0]["y"])
+    time.sleep(1.6)
+    shot("25-search-peek")
+    shell("input keyevent 4")
+    time.sleep(1.2)
+    if not rows_now():
+        raise RuntimeError("the search lost its results after the peek window")
+    # الرجوع للقارئ ثم فتح البحث من جديد: خاصو يبدا خاوي
+    if not tap_text(["رجوع"], 10):
+        raise RuntimeError("the back arrow is not on the search header")
+    time.sleep(1.4)
     if not tap_text(["بحث"], 15):
-        raise RuntimeError("search icon not found after opening a result")
+        raise RuntimeError("search icon not found after closing the search")
     time.sleep(1.6)
     shot("24c-search-fresh-again")
     if rows_now():
@@ -646,22 +652,24 @@ def s_search():
     stale = [t for t in ("هدى ورحمة", "الحمد") if find([t], 1) is not None]
     if stale:
         raise RuntimeError("the previous query is still in the field: " + "، ".join(stale))
-    tap_text(["رجوع"], 8)
-    time.sleep(1.0)
+    # و من هنا: بحث جديد كامل، و فتح نتيجة ف صفحتها
+    if not type_arabic("الحمد"):
+        raise RuntimeError("Arabic input unavailable")
+    for _ in range(40):
+        if rows_now():
+            break
+        time.sleep(1)
+    time.sleep(1)
+    rows = rows_now()
+    if not rows:
+        raise RuntimeError("no result rows for the second query")
+    tap_node(rows[0])
+    time.sleep(3)
+    shot("24-search-opened-page")
     w2, h2 = screen()
     shell("input tap %d %d" % (w2 // 2, int(h2 * 0.45)))
     time.sleep(1.2)
     shot("24b-search-opened-page-bars-hidden")
-    tap_text(["بحث"], 15)
-    time.sleep(1.5)
-    if not type_arabic("الحمد"):
-        raise RuntimeError("Arabic input unavailable")
-    time.sleep(3)
-    rows = rows_now()
-    if rows:
-        long_press(rows[0]["x"], rows[0]["y"])
-        time.sleep(1.5)
-        shot("25-search-peek")
 
 
 def s_old_pack():
@@ -768,7 +776,7 @@ def s_themes_gloss():
     if not type_arabic("الحمد"):
         raise RuntimeError("Arabic input needs the ADBKeyboard IME")
     time.sleep(3)
-    rows = [n for n in nodes(dump()) if "صفحة" in n["text"] and "الآية" in n["text"]]
+    rows = [n for n in nodes(dump()) if n["text"].startswith("آية ")]
     if not rows:
         raise RuntimeError("no search result rows")
     long_press(rows[0]["x"], rows[0]["y"])
@@ -1304,9 +1312,13 @@ def s_sheet_stack():
     فوق النافذة، فنبذة محلولة + تاب جديد = جوج نوافذ مرسومين واحد فوق الآخر. الإصلاح:
     النبذة اللي كتحل من داخل نافذة كتسدّها، و فاش كتسد كترجع ليها.
     """
+    def bare(x):
+        """بلا تشكيل: عنوان النافذة مرسوم بضمّة «السُّور»، فالمقارنة الحرفية كتفشل."""
+        return "".join(c for c in x if not ("\u064B" <= c <= "\u0652"))
+
     def on_screen(t):
         """نص موجود بالضبط (ماشي جزء من كلمة أطول)."""
-        return any(n["text"].strip() == t for n in nodes(dump()))
+        return any(bare(n["text"]).strip() == t for n in nodes(dump()))
 
     launch()
     if find(["الحزب"], 60) is None:
