@@ -1201,18 +1201,23 @@ def s_tafsir_ayah():
         # (ماشي نصورو شاشة «جارٍ تحميل التفسير» و نحسبوها نجاح).
         # البقرة كبيرة (145 ألف حرف): أول فتح كيقرا و كيفك الحزمة كاملة، فكنتسناو
         # النص يبان قبل ما نصورو — و كنطبعو الثواني باش نعرفو الثمن الحقيقي.
+        # دليل إيجابي: خاصنا نشوفو نص طويل ف وسط النافذة، ماشي غير نغيبو
+        # على «تحميل التفسير» — لأن dump فاشل كيرجع خاوي و كيخلي الحلقة تخرج بسرعة.
         t0 = time.time()
         waited = 0.0
+        body = None
         while time.time() - t0 < 60:
-            time.sleep(1)
-            if find(["تحميل التفسير"], 1) is None:
+            ns = nodes(dump())
+            if find(["تحميل التفسير"], 0.1) is None:
+                body = [n for n in ns if len(n["text"]) > 150 and n["y1"] > 900]
+            if body:
                 break
+            time.sleep(1)
         waited = time.time() - t0
-        print(f"2:100 tafsir content appeared after {waited:.1f}s")
+        print(f"2:100 tafsir body on screen after {waited:.1f}s "
+              f"(nodes={len(body) if body else 0})")
         time.sleep(0.6)
         shot("58c-tafsir-ayah-2-100")
-        if find(["تحميل التفسير"], 1) is not None:
-            print("2:100 STILL LOADING at shot time")
         diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
                             os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
         print("difference between 2:100 and 8:1 first screens: %.1f" % diff2)
