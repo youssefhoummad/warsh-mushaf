@@ -639,30 +639,27 @@ def s_search():
     time.sleep(1.2)
     if not rows_now():
         raise RuntimeError("the search lost its results after the peek window")
-    # الرجوع للقارئ ثم فتح البحث من جديد: خاصو يبدا خاوي
+    # الرجوع للقارئ ثم فتح البحث من جديد: البحث كيتفكّر — نفس الكلمات و نفس النتائج.
     if not tap_text(["رجوع"], 10):
         raise RuntimeError("the back arrow is not on the search header")
     time.sleep(1.4)
     if not tap_text(["بحث"], 15):
         raise RuntimeError("search icon not found after closing the search")
-    time.sleep(1.6)
-    shot("24c-search-fresh-again")
-    if rows_now():
-        raise RuntimeError("the previous search results are still there on a new open")
-    stale = [t for t in ("هدى ورحمة", "الحمد") if find([t], 1) is not None]
-    if stale:
-        raise RuntimeError("the previous query is still in the field: " + "، ".join(stale))
-    # و من هنا: بحث جديد كامل، و فتح نتيجة ف صفحتها
-    if not type_arabic("الحمد"):
-        raise RuntimeError("Arabic input unavailable")
-    for _ in range(40):
+    time.sleep(1.8)
+    shot("24c-search-remembered")
+    if find(["هدى ورحمة"], 3) is None:
+        raise RuntimeError("the previous query is not in the field when the search reopens")
+    for _ in range(30):
         if rows_now():
             break
         time.sleep(1)
-    time.sleep(1)
+    time.sleep(0.8)
+    if not rows_now():
+        raise RuntimeError("the previous results did not come back when the search reopened")
+    if find(["نص الايات ("], 2) is None:
+        raise RuntimeError("the result count line is missing on the remembered search")
+    shot("24d-search-remembered-results")
     rows = rows_now()
-    if not rows:
-        raise RuntimeError("no result rows for the second query")
     tap_node(rows[0])
     time.sleep(3)
     shot("24-search-opened-page")

@@ -43,21 +43,13 @@ internal class SearchState {
     var peek by mutableStateOf<Ayah?>(null)
     var font by mutableStateOf<FontFamily?>(null)
 
-    // كل فتح من القارئ بحث جديد: الكلمات و النتائج كيتفرّغو قبل ما تبان الشاشة.
-    // (الرجوع لبحث مازال محلول — نافذة النظرة مثلا — ما كيمسّش اللي كتب.)
-    fun toggle() { if (open) close() else openFresh() }
-
-    fun openFresh() {
-        query = ""
-        outcome = null
-        peek = null
-        open = true
-    }
+    // المستخدم بغا البحث يتفكّر: فاش كيرجع للبحث كيلقى آخر كلمات كتب و نتائجها.
+    // بحث واحد كيتفكّر، ماشي ليستة تاريخ.
+    fun toggle() { open = !open }
 
     fun close() {
+        // الكلمات و النتائج كيبقاو: البحث كيتفكّر فاش كيتفتح من جديد.
         open = false
-        query = ""
-        outcome = null
         peek = null
     }
 }
