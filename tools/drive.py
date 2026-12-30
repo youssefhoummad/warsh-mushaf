@@ -727,17 +727,17 @@ def s_back():
         raise RuntimeError("tafsir button not found")
     tap_node(b)
     time.sleep(4)
-    if find(["تفسير الآية"], 6) is None:
+    # علامة النافذة وحدها: «من حزمة التفسير المحلية». «تفسير الآية» كاينة حتى ف زر نافذة الشرح.
+    if find(["من حزمة التفسير المحلية"], 8) is None:
         raise RuntimeError("the tafsir window did not open")
     shot("61-back-tafsir-open")
     shell("input keyevent 4")
     time.sleep(1.6)
     shot("61b-back-tafsir-closed")
-    if find(["تفسير الآية"], 2) is not None:
+    if find(["من حزمة التفسير المحلية"], 2) is not None:
         raise RuntimeError("back did not close the tafsir window")
-    if find(["الحزب"], 2) is None and find(["تفسير الآية"], 2) is None:
-        # الشرح تحت التفسير خاصو يبقى محلول
-        pass
+    if find(["تفسير الآية"], 3) is None:
+        raise RuntimeError("the gloss under the tafsir was closed too — back closed two windows")
     # 2) الرجوع الثاني كيسد شرح الكلمة و كيرجع للقارئ
     shell("input keyevent 4")
     time.sleep(1.6)
@@ -749,12 +749,12 @@ def s_back():
     if not tap_exact(["السورة"], 15):
         raise RuntimeError("surah tab not found")
     time.sleep(1.5)
-    if find(["السور"], 4) is None:
+    if find(["موضوعات السورة"], 6) is None:
         raise RuntimeError("the surah window did not open")
     shell("input keyevent 4")
     time.sleep(1.5)
     shot("62-back-surahs-closed")
-    if find(["السور"], 2) is not None:
+    if find(["موضوعات السورة"], 2) is not None:
         raise RuntimeError("back did not close the surah window")
     # 4) نافذة الصفحة
     show_chrome()
@@ -784,7 +784,7 @@ def s_back():
     time.sleep(1.5)
     if find(["نبذة عنها"], 2) is not None:
         raise RuntimeError("back did not close the summary")
-    if find(["السور"], 4) is None:
+    if find(["موضوعات السورة"], 5) is None:
         raise RuntimeError("back from the summary did not return to the surah window")
     shell("input keyevent 4")
     time.sleep(1.4)
