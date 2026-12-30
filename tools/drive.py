@@ -1199,12 +1199,20 @@ def s_tafsir_ayah():
         tap_node(b2)
         # البقرة كبيرة: أول فتح كياخد وقت ف التحميل، فكنتسناو المحتوى يبان
         # (ماشي نصورو شاشة «جارٍ تحميل التفسير» و نحسبوها نجاح).
-        for _ in range(30):
+        # البقرة كبيرة (145 ألف حرف): أول فتح كيقرا و كيفك الحزمة كاملة، فكنتسناو
+        # النص يبان قبل ما نصورو — و كنطبعو الثواني باش نعرفو الثمن الحقيقي.
+        t0 = time.time()
+        waited = 0.0
+        while time.time() - t0 < 60:
             time.sleep(1)
-            if find(["جارٍ تحميل التفسير"], 1) is None:
+            if find(["تحميل التفسير"], 1) is None:
                 break
-        time.sleep(0.8)
+        waited = time.time() - t0
+        print(f"2:100 tafsir content appeared after {waited:.1f}s")
+        time.sleep(0.6)
         shot("58c-tafsir-ayah-2-100")
+        if find(["تحميل التفسير"], 1) is not None:
+            print("2:100 STILL LOADING at shot time")
         diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
                             os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
         print("difference between 2:100 and 8:1 first screens: %.1f" % diff2)
