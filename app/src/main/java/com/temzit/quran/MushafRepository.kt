@@ -33,6 +33,11 @@ object MushafRepository {
         for (pageIndex in out.indices) {
             val pageLines = out[pageIndex].lines
             for (lineIndex in pageLines.indices) {
+                // آخر سطر ف سورة كيتوسط دايما: السطر اللي قبل البسملة، و اللي قبل عنوان السورة
+                // (سورة التوبة ما عندهاش بسملة، فالعنوان هو اللي كيبدا السورة).
+                if (pageLines[lineIndex].startsWith(MushafPageView.TITLE_MARK) && lineIndex > 0) {
+                    centered[pageIndex].add(lineIndex - 1)
+                }
                 if (pageLines[lineIndex] == MushafPageView.BASMALA && lineIndex > 0) {
                     // السطر اللي قبل البسملة كيتوسط؛ إلا كان سطر عنوان سورة، فالسطر اللي قبلو هو اللي كيتوسط.
                     var before = lineIndex - 1
