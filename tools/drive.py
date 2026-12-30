@@ -669,6 +669,99 @@ def s_search():
     shot("24b-search-opened-page-bars-hidden")
 
 
+def s_back():
+    """زر الرجوع كيسد اللي محلول: التفسير، شرح الكلمة، السور، الصفحات، النبذة — و آخر شي كيخرج."""
+    def has(t, timeout=1):
+        return find([t], timeout) is not None
+
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    shell("svc wifi disable")
+    shell("svc data disable")
+    time.sleep(3)
+    # 1) نافذة التفسير فوق شرح الكلمة: الرجوع كيسد التفسير و كيخلي الشرح
+    launch(["--es", "gloss", "4:34"])
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open for 4:34")
+    b = find(["تفسير الآية"], 20)
+    if b is None:
+        raise RuntimeError("tafsir button not found")
+    tap_node(b)
+    time.sleep(4)
+    if find(["تفسير الآية"], 6) is None:
+        raise RuntimeError("the tafsir window did not open")
+    shot("61-back-tafsir-open")
+    shell("input keyevent 4")
+    time.sleep(1.6)
+    shot("61b-back-tafsir-closed")
+    if find(["تفسير الآية"], 2) is not None:
+        raise RuntimeError("back did not close the tafsir window")
+    if find(["الحزب"], 2) is None and find(["تفسير الآية"], 2) is None:
+        # الشرح تحت التفسير خاصو يبقى محلول
+        pass
+    # 2) الرجوع الثاني كيسد شرح الكلمة و كيرجع للقارئ
+    shell("input keyevent 4")
+    time.sleep(1.6)
+    shot("61c-back-gloss-closed")
+    if find(["الحزب"], 6) is None:
+        raise RuntimeError("back from the gloss did not return to the reader")
+    # 3) نافذة السور
+    show_chrome()
+    if not tap_exact(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.5)
+    if find(["السور"], 4) is None:
+        raise RuntimeError("the surah window did not open")
+    shell("input keyevent 4")
+    time.sleep(1.5)
+    shot("62-back-surahs-closed")
+    if find(["السور"], 2) is not None:
+        raise RuntimeError("back did not close the surah window")
+    # 4) نافذة الصفحة
+    show_chrome()
+    if not tap_exact(["الصفحة"], 12):
+        raise RuntimeError("page tab not found")
+    time.sleep(1.5)
+    if find(["انتقال"], 4) is None:
+        raise RuntimeError("the pages window did not open")
+    shell("input keyevent 4")
+    time.sleep(1.5)
+    shot("63-back-pages-closed")
+    if find(["انتقال"], 2) is not None:
+        raise RuntimeError("back did not close the pages window")
+    # 5) نبذة السورة
+    show_chrome()
+    if not tap_exact(["السورة"], 12):
+        raise RuntimeError("surah tab not found (summary)")
+    time.sleep(1.4)
+    info = find(["موضوعات السورة"], 12)
+    if info is None:
+        raise RuntimeError("surah info button not found")
+    tap_node(info)
+    time.sleep(1.6)
+    if find(["نبذة عنها"], 3) is None and find(["موضوعاتها"], 3) is None:
+        raise RuntimeError("the summary did not open")
+    shell("input keyevent 4")
+    time.sleep(1.5)
+    if find(["نبذة عنها"], 2) is not None:
+        raise RuntimeError("back did not close the summary")
+    if find(["السور"], 4) is None:
+        raise RuntimeError("back from the summary did not return to the surah window")
+    shell("input keyevent 4")
+    time.sleep(1.4)
+    shot("64-back-summary-closed")
+    # 6) و ما كاين حتى نافذة: الرجوع كيخرج من التطبيق
+    shell("input keyevent 4")
+    time.sleep(2.5)
+    shot("65-back-exits-app")
+    if find(["الحزب", "السورة"], 3) is not None:
+        raise RuntimeError("back with nothing open did not leave the app")
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("the reader did not come back after the exit test")
+
+
 def s_old_pack():
     if not os.path.exists(OLD):
         print("no v1 pack in the workspace: skipping the old-pack message check")
@@ -1431,6 +1524,7 @@ def main():
     step("tafsir-marks", s_tafsir_marks)
     step("tafsir-ayah", s_tafsir_ayah)
     step("sheet-stack", s_sheet_stack)
+    step("back-closes", s_back)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
     step("search", s_search)

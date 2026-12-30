@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -378,6 +379,9 @@ private fun loadQuarter(context: android.content.Context, surah: Int, ayah: Int)
 @Composable
 internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.Dp) {
     if (!state.open) return
+    // زر الرجوع كيسد نافذة التفسير الأولى (كان ناقص: الرجوع كان كيدير حاجة أخرى و النافذة كتبقى).
+    // كتتركب من بعد نافذة شرح الكلمة، فكتغلبها: الرجوع كيسد اللي فوق، من بعد اللي تحتها.
+    BackHandler { state.close() }
     val pal = LocalPalette.current
     val context = LocalContext.current
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
