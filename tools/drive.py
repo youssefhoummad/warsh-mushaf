@@ -1197,7 +1197,13 @@ def s_tafsir_ayah():
         if b2 is None:
             raise RuntimeError("tafsir button not found for 2:100")
         tap_node(b2)
-        time.sleep(3.5)
+        # البقرة كبيرة: أول فتح كياخد وقت ف التحميل، فكنتسناو المحتوى يبان
+        # (ماشي نصورو شاشة «جارٍ تحميل التفسير» و نحسبوها نجاح).
+        for _ in range(30):
+            time.sleep(1)
+            if find(["جارٍ تحميل التفسير"], 1) is None:
+                break
+        time.sleep(0.8)
         shot("58c-tafsir-ayah-2-100")
         diff2 = region_diff(os.path.join(SHOTS, "58c-tafsir-ayah-2-100.png"),
                             os.path.join(SHOTS, "58b-tafsir-ayah-8-1.png"))
