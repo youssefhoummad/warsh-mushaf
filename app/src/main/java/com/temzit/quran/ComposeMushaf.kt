@@ -773,6 +773,18 @@ fun ComposeMushaf(
                                     "الحزب" -> {
                                         val target = hizbTarget
                                         val hizbInfo = hizbs.getOrNull(target - 1)
+                                        // أول سطر من نص الحزب: نص أول آية فيه (البسملة ف أول حزب).
+                                        var hizbPreview by remember(hizbInfo?.surah, hizbInfo?.ayah) {
+                                            mutableStateOf("")
+                                        }
+                                        LaunchedEffect(hizbInfo?.surah, hizbInfo?.ayah) {
+                                            val h = hizbInfo ?: return@LaunchedEffect
+                                            hizbPreview = withContext(Dispatchers.Default) {
+                                                runCatching {
+                                                    MushafRepository.ayahText(context, h.surah, h.ayah)
+                                                }.getOrDefault("")
+                                            }
+                                        }
                                         HizbPickerWindow(
                                             drag = drag,
                                             target = target,
@@ -781,6 +793,8 @@ fun ComposeMushaf(
                                                 // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
                                                 Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
+                                            preview = hizbPreview,
+                                            font = listFont,
                                             onTarget = { hizbTarget = it },
                                             onToggleBookmark = {
                                                 // علامة واحدة للحزب، كما في التطبيق السابق: ضغطها مرة أخرى يرفعها.

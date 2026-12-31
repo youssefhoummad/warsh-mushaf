@@ -148,6 +148,16 @@ object MushafRepository {
     /** نص القرآن الكامل (للبحث): quran_text.json من الحزمة v2، بنفس ترتيب التطبيق السابق. */
     fun hasText(ctx: Context): Boolean = java.io.File(MushafPack.dir(ctx), "quran_text.json").isFile
 
+    private var ayahTexts: Map<Long, String>? = null
+
+    /** نص آية واحدة من غير ما نعاودو نقراو الملف كامل ف كل مرة (كيتبنى مرة ف الخلفية). */
+    fun ayahText(ctx: Context, surah: Int, ayah: Int): String {
+        val idx = ayahTexts ?: loadAyahs(ctx).associate {
+            ((it.surah.toLong() shl 32) or it.number.toLong()) to it.text
+        }.also { ayahTexts = it }
+        return idx[(surah.toLong() shl 32) or ayah.toLong()].orEmpty()
+    }
+
     fun loadAyahs(ctx: Context): List<com.temzit.quran.oldui.Ayah> {
         val f = java.io.File(MushafPack.dir(ctx), "quran_text.json")
         if (!f.isFile) return emptyList()

@@ -944,6 +944,8 @@ internal fun HizbPickerWindow(
     target: Int,
     bookmark: Int,
     start: Ayah?,
+    preview: String,
+    font: FontFamily?,
     onTarget: (Int) -> Unit,
     onToggleBookmark: () -> Unit,
     onGo: (Ayah) -> Unit,
@@ -967,6 +969,12 @@ internal fun HizbPickerWindow(
                                 Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                                     .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
+                            // أول سطر من نص الحزب فوق، بنفس معالجة سطر بداية الصفحة ف نافذة الصفحة:
+                            // نفس الخط و نفس الحجم و نفس التوسيط و نفس الحد (سطرين).
+                            Text(preview, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                color = pal.strong, fontSize = 22.sp, lineHeight = 36.sp,
+                                fontFamily = AppType.quran(font), textAlign = TextAlign.Center,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                             // العجلة في الوسط: فراغ مرن فوقها وآخر تحتها، فيتوسطها الفراغ بين الرأس والأزرار.
                             Spacer(Modifier.weight(1f))
                             // The hizb ruler: hizbs only, top to bottom from hizb 1 to hizb 60. Ticks at the ends look smaller and fainter.
