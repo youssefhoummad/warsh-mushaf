@@ -800,11 +800,31 @@ def s_back():
         raise RuntimeError("the reader did not come back after the exit test")
 
 
+BAR_SURAH_FOR = {590: "الانشقاق"}
+
+
+def s_gloss_trim():
+    """نافذة شرح الكلمة بلا زر التشغيل و التكرار و الترس: العنوان، الكلمة، شرحها، و «تفسير الآية»."""
+    shell("am force-stop com.temzit.quran")
+    time.sleep(1.2)
+    launch(["--es", "gloss", "4:34"])
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    if find(["تفسير الآية"], 20) is None:
+        raise RuntimeError("the word-explanation window did not open")
+    time.sleep(1.0)
+    shot("53-gloss-window")
+    if find(["سورة النساء، الآية 34"], 4) is None:
+        raise RuntimeError("the gloss header lost its surah/ayah line")
+    if find(["تفسير الآية"], 4) is None:
+        raise RuntimeError("the gloss window lost its tafsir button")
+
+
 def s_justify():
     """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
     def page_shown(n):
-        # شريط الأسفل كيعرض رقم الصفحة؛ الـdump كيرجعو بأشكال مختلفة، فالمقارنة الجزئية أوسع.
-        return any(str(n) in x["text"] for x in nodes(dump()))
+        # رقم الصفحة ف الشريط مرسوم ماشي نص ف الـdump، فكنعتمدو على اسم السورة اللي ف نفس الشريط.
+        return find([BAR_SURAH_FOR.get(n, "\u0000")], 1) is not None
 
     launch()
     if find(["الحزب"], 60) is None:
@@ -1608,6 +1628,7 @@ def main():
     step("tafsir-ayah", s_tafsir_ayah)
     step("sheet-stack", s_sheet_stack)
     step("back-closes", s_back)
+    step("gloss-trim", s_gloss_trim)
     step("justify", s_justify)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)
