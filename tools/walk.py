@@ -111,15 +111,24 @@ def main():
             time.sleep(0.6)
             path = D.shot("p%03d" % n)
             b = bands_of(path)
-            if len(b) >= 4:
+            if len(b) >= 6:
                 break
             time.sleep(1.5)
-        if len(b) < 4:
+        if len(b) < 6:
             missed.append(n)
             if path and os.path.exists(path):
                 os.remove(path)
             continue
+        if n <= 3:
+            ev = os.path.join(D.SHOTS, "evidence")
+            os.makedirs(ev, exist_ok=True)
+            if os.path.exists(path):
+                import shutil
+                shutil.copy(path, os.path.join(ev, "p%03d.png" % n))
         per_page[n] = b
+        if n == 15 and len(per_page) < 8:
+            print("ABORT: only %d of the first 15 pages measured, the walk is not seeing pages" % len(per_page), flush=True)
+            break
         if n % 25 == 0:
             print("walked %d/%d, %.1f min" % (n, PAGES, (time.time() - t0) / 60), flush=True)
 

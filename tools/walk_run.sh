@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# كيدير الجهاز: كيثبّت الـAPK اللي تدفع، كيحط الحزمة ف ملفات التطبيق (adb root، حيت
-# الـrelease ماشي debuggable)، و من بعد كيدير الدوران على 604 صفحة (tools/walk.py).
+# كيدير الجهاز: كيثبّت الـAPK اللي تدفع، كيدخّل الحزمة من داخل التطبيق (منتقي الملفات)،
+# و من بعد كيدير الدوران على 604 صفحة (tools/walk.py). قراءة فقط.
 set -uo pipefail
-APK="${APK:-app-walk.apk}"
-PACK_UNZ="${PACK_UNZ:-$PWD/pack_unz}"
 mkdir -p shots
 
 adb wait-for-device
@@ -17,25 +15,12 @@ adb shell settings put global animator_duration_scale 1.0
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell svc wifi disable >/dev/null 2>&1 || true
+adb shell svc data disable >/dev/null 2>&1 || true
 sleep 10
-
-adb root >/dev/null 2>&1 || true
-adb wait-for-device
-sleep 3
-echo "adb whoami: $(adb shell whoami | tr -d '\r')"
 
 adb install -r "$APK" || { echo "the APK did not install"; exit 1; }
-adb shell am start -n com.temzit.quran/.ComposeMushafActivity >/dev/null 2>&1 || true
-sleep 10
-adb shell am force-stop com.temzit.quran
 
-OWNER=$(adb shell stat -c '%u:%g' /data/data/com.temzit.quran | tr -d '\r')
-echo "app owner: $OWNER"
-if [ -z "$OWNER" ]; then echo "the app's data dir is not there"; exit 1; fi
-adb shell mkdir -p /data/data/com.temzit.quran/files/mushaf_pack
-adb push "$PACK_UNZ/." /data/data/com.temzit.quran/files/mushaf_pack/ >/dev/null
-adb shell chown -R "$OWNER" /data/data/com.temzit.quran/files/mushaf_pack
-adb shell restorecon -R /data/data/com.temzit.quran/files >/dev/null 2>&1 || true
-echo "pack files:"; adb shell ls /data/data/com.temzit.quran/files/mushaf_pack | head
+python3 tools/walk_setup.py 2>&1 | tee shots/setup.log || { echo "SETUP FAILED"; exit 1; }
 
 python3 tools/walk.py 2>&1 | tee shots/walk.log
