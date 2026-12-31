@@ -23,6 +23,7 @@ except Exception:
     np = None
 
 PAGES = int(os.environ.get("WALK_PAGES", "604"))
+LIST = [int(x) for x in os.environ.get("WALK_LIST", "").replace(" ", "").split(",") if x]
 PACK = os.environ.get("PACK_UNZ", "pack_unz")
 TOP, BOT = 0.105, 0.87
 INK = 120
@@ -102,7 +103,8 @@ def main():
     per_page = {}
     missed = []
     t0 = time.time()
-    for n in range(1, PAGES + 1):
+    todo = LIST if LIST else list(range(1, PAGES + 1))
+    for n in todo:
         path = None
         for attempt in (1, 2):
             D.shell("am force-stop com.temzit.quran")
@@ -119,17 +121,17 @@ def main():
             if path and os.path.exists(path):
                 os.remove(path)
             continue
-        if n <= 3:
+        if n <= 3 or LIST:
             ev = os.path.join(D.SHOTS, "evidence")
             os.makedirs(ev, exist_ok=True)
             if os.path.exists(path):
                 import shutil
                 shutil.copy(path, os.path.join(ev, "p%03d.png" % n))
         per_page[n] = b
-        if n == 15 and len(per_page) < 8:
+        if not LIST and n == 15 and len(per_page) < 8:
             print("ABORT: only %d of the first 15 pages measured, the walk is not seeing pages" % len(per_page), flush=True)
             break
-        if n % 25 == 0:
+        if n % 25 == 0 and not LIST:
             print("walked %d/%d, %.1f min" % (n, PAGES, (time.time() - t0) / 60), flush=True)
 
     w = Image.open(os.path.join(D.SHOTS, "p%03d.png" % next(iter(per_page)))).size[0]
@@ -159,7 +161,7 @@ def main():
             os.remove(os.path.join(D.SHOTS, "p%03d.png" % p))
 
     head = [
-        "pages walked: %d of %d" % (len(per_page) + len(missed), PAGES),
+        "pages walked: %d of %d" % (len(per_page) + len(missed), len(todo)),
         "pages rendered and measured: %d" % len(per_page),
         "page margins used: left=%d right=%d tolerance=%d px (frame width %d)" % (L, R, tol, w),
         "pages flagged: %d" % len(flagged),

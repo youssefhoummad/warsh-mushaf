@@ -25,6 +25,23 @@ sleep 10
 
 adb install -r "$APK" || { echo "the APK did not install"; exit 1; }
 
+# الحزمة كتدخل ب adb root (الـrelease ماشي debuggable)، و إلا ما قدرناش، من المنتقي.
+adb root >/dev/null 2>&1 || true
+adb wait-for-device
+sleep 3
+adb install -r "$APK" >/dev/null || { echo "the APK did not install"; exit 1; }
+adb shell am start -n com.temzit.quran/.ComposeMushafActivity >/dev/null 2>&1 || true
+sleep 10
+adb shell am force-stop com.temzit.quran
+OWNER=$(adb shell stat -c '%u:%g' /data/data/com.temzit.quran | tr -d '\r')
+echo "app owner: $OWNER"
+if [ -n "$OWNER" ] && [ -d "$PACK_UNZ" ]; then
+  adb shell mkdir -p /data/data/com.temzit.quran/files/mushaf_pack
+  adb push "$PACK_UNZ/." /data/data/com.temzit.quran/files/mushaf_pack/ >/dev/null
+  adb shell chown -R "$OWNER" /data/data/com.temzit.quran/files/mushaf_pack
+  adb shell restorecon -R /data/data/com.temzit.quran/files >/dev/null 2>&1 || true
+  echo "pack files:"; adb shell ls /data/data/com.temzit.quran/files/mushaf_pack | head -5
+fi
 python3 tools/walk_setup.py 2>&1 | tee shots/setup.log || { echo "SETUP FAILED"; exit 1; }
 
 python3 tools/walk.py 2>&1 | tee shots/walk.log

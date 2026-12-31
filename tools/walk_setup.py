@@ -15,6 +15,12 @@ import drive as D  # noqa: E402
 def main():
     os.makedirs(D.SHOTS, exist_ok=True)
     D.adb("push", "good.zip", "/sdcard/Download/good.zip", timeout=600)
+    D.launch()
+    if D.find(["الحزب"], 40) is not None:
+        time.sleep(1.5)
+        D.shot("00-setup")
+        print("setup ok: the pack is in place already")
+        return 0
     D.shell("settings put global hide_error_dialogs 1")
     D.launch()
     # المنتقي يمكن يكون محلول من قبل على «Recent» و الملف باين: كندوسو عليه دغيا.

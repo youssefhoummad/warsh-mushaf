@@ -5,6 +5,11 @@ name: Walk (604 pages, read-only)
 # اللي تدفع للمستخدم (release asset «walk-1.52.120»).
 on:
   workflow_dispatch:
+    inputs:
+      pages:
+        description: 'Pages to walk, comma separated (empty = all 604)'
+        required: false
+        default: ''
 
 jobs:
   walk:
@@ -46,6 +51,7 @@ jobs:
         env:
           PACK_UNZ: ${{ github.workspace }}/pack_unz
           APK: ${{ github.workspace }}/app-walk.apk
+          WALK_LIST: ${{ github.event.inputs.pages }}
         with:
           api-level: 34
           arch: x86_64
