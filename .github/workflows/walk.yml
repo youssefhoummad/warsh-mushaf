@@ -1,0 +1,105 @@
+name: Walk (604 pages, read-only)
+
+# قراءة فقط: كيدور على الصفحات كاملة، كيصوّر كل واحدة، و كيقيس حدود الحبر ديال كل سطر
+# مقارنة مع هوامش الصفحة نفسها. ما كيبدل والو ف التطبيق و ما كيبنيش: كيستعمل نفس الـAPK
+# اللي تدفع للمستخدم (release asset «walk-1.52.120»).
+on:
+  workflow_dispatch:
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pillow and numpy
+        run: python3 -m pip install --quiet pillow numpy
+
+      - name: The delivered APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release download walk-1.52.120 --pattern 'WarshMushaf-1.52.120.apk' --dir . --clobber
+          mv WarshMushaf-1.52.120.apk app-walk.apk
+          sha256sum app-walk.apk
+
+      - name: The pack (56 MB, not in the repo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release download pack-v2 --pattern 'warsh-mushaf-pack-v2.zip' --dir . --clobber
+          mv warsh-mushaf-pack-v2.zip good.zip
+          rm -rf pack_unz && mkdir -p pack_unz && unzip -q good.zip -d pack_unz
+          ls pack_unz | head
+          ls -l pack_unz/quran_text.json
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator run
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PACK_UNZ: ${{ github.workspace }}/pack_unz
+          APK: ${{ github.workspace }}/app-walk.apk
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -uo pipefail
+            adb wait-for-device
+            for i in $(seq 1 120); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+              sleep 2
+            done
+            adb shell settings put global window_animation_scale 0.5
+            adb shell settings put global transition_animation_scale 0.5
+            adb shell settings put system screen_off_timeout 1800000
+            adb shell svc power stayon true || true
+            adb shell wm dismiss-keyguard || true
+            sleep 10
+            mkdir -p shots
+            # The pack goes straight into the app's files dir. The release APK is not debuggable,
+            # so this needs adb root (google_apis image), not run-as.
+            adb root >/dev/null 2>&1 || true
+            adb wait-for-device
+            sleep 3
+            adb install -r "$APK"
+            adb shell am start -n com.temzit.quran/.ComposeMushafActivity >/dev/null 2>&1 || true
+            sleep 8
+            adb shell am force-stop com.temzit.quran
+            OWNER=$(adb shell stat -c '%u:%g' /data/data/com.temzit.quran | tr -d '\r')
+            echo "app owner: $OWNER"
+            adb shell mkdir -p /data/data/com.temzit.quran/files/mushaf_pack
+            adb push "$PACK_UNZ/." /data/data/com.temzit.quran/files/mushaf_pack/ >/dev/null
+            adb shell chown -R "$OWNER" /data/data/com.temzit.quran/files/mushaf_pack
+            adb shell restorecon -R /data/data/com.temzit.quran/files >/dev/null 2>&1 || true
+            adb shell ls /data/data/com.temzit.quran/files/mushaf_pack | head
+            python3 tools/walk.py 2>&1 | tee shots/walk.log
+
+      - name: The report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walk-report
+          path: |
+            shots/walk-report.txt
+            shots/walk.log
+            shots/bands.json
+          if-no-files-found: warn
+
+      - name: Frames of the flagged pages
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walk-flagged
+          path: shots/flagged
+          if-no-files-found: warn
