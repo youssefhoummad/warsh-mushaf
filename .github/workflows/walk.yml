@@ -52,7 +52,7 @@ jobs:
           target: google_apis
           profile: pixel_5
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
           script: ./tools/walk_run.sh
 
       - name: The report

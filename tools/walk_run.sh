@@ -15,6 +15,10 @@ adb shell settings put global animator_duration_scale 1.0
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# حوارات «التطبيق ما كيجاوبش» ديال المشغّل كتوقف الشاشة و كتخلي كل تصويرة حوار.
+# هاد الإعداد كيخبيها، و التطبيق راسو ما كيتأثرش.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0 || true
 adb shell svc wifi disable >/dev/null 2>&1 || true
 adb shell svc data disable >/dev/null 2>&1 || true
 sleep 10

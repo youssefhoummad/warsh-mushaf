@@ -15,7 +15,15 @@ import drive as D  # noqa: E402
 def main():
     os.makedirs(D.SHOTS, exist_ok=True)
     D.adb("push", "good.zip", "/sdcard/Download/good.zip", timeout=600)
+    D.shell("settings put global hide_error_dialogs 1")
     D.launch()
+    # المنتقي يمكن يكون محلول من قبل على «Recent» و الملف باين: كندوسو عليه دغيا.
+    tile = D.find(["good.zip"], 2)
+    if tile is not None:
+        print("the picker is already open on good.zip", flush=True)
+        D.shell("input tap %d %d" % (tile["x"], max(10, tile["y"] - 150)))
+        time.sleep(2)
+        D.find(["الحزب"], 150)
     if D.find(["الحزب"], 25) is None:
         for attempt in (1, 2, 3):
             print("installing the pack from the picker, attempt %d" % attempt, flush=True)
