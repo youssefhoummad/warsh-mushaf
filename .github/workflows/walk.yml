@@ -107,6 +107,9 @@ jobs:
             shots/setup.log
             shots/bands.json
             shots/evidence
+            shots/7*.png
+            shots/5*.png
+            shots/fail-*.png
             shots/00-setup.png
             shots/00-setup-failed.png
           if-no-files-found: warn
