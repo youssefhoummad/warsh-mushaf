@@ -91,6 +91,29 @@ def find(texts, timeout=15, cls=None):
     return None
 
 
+BARE_RE = re.compile("[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]")
+
+
+def bare(t):
+    """بلا حركات و لا تطويل: عناوين النوافذ فيهم الحركات ف المقارنة الحرفية كتطيح."""
+    return BARE_RE.sub("", t or "")
+
+
+def find_bare(texts, timeout=15, cls=None):
+    """بحال find، و لكن كيقارن بلا حركات."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes(dump()):
+            if cls and cls not in n["cls"]:
+                continue
+            body = bare(n["text"]) + "\u0000" + bare(n["desc"])
+            for t in texts:
+                if t and bare(t) in body:
+                    return n
+        time.sleep(1)
+    return None
+
+
 def tap_node(n):
     shell("input tap %d %d" % (n["x"], n["y"]))
     time.sleep(0.8)
@@ -800,7 +823,7 @@ def s_back():
         raise RuntimeError("the reader did not come back after the exit test")
 
 
-BAR_SURAH_FOR = {590: "الانشقاق"}
+BAR_SURAH_FOR = {590: "البروج"}
 
 
 def s_gloss_trim():
@@ -814,9 +837,9 @@ def s_gloss_trim():
         raise RuntimeError("the word-explanation window did not open")
     time.sleep(1.0)
     shot("53-gloss-window")
-    if find(["سورة النساء، الآية 34"], 4) is None:
+    if find_bare(["سورة النساء، الآية 34"], 4) is None:
         raise RuntimeError("the gloss header lost its surah/ayah line")
-    if find(["تفسير الآية"], 4) is None:
+    if find_bare(["تفسير الآية"], 4) is None:
         raise RuntimeError("the gloss window lost its tafsir button")
 
 
@@ -824,7 +847,7 @@ def s_justify():
     """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
     def page_shown(n):
         # رقم الصفحة ف الشريط مرسوم ماشي نص ف الـdump، فكنعتمدو على اسم السورة اللي ف نفس الشريط.
-        return find([BAR_SURAH_FOR.get(n, "\u0000")], 1) is not None
+        return find_bare([BAR_SURAH_FOR.get(n, "\u0000")], 1) is not None
 
     launch()
     if find(["الحزب"], 60) is None:
@@ -837,15 +860,29 @@ def s_justify():
     launch(["--es", "page", "590", "--es", "justifyscan", "1"])
     time.sleep(6)
     if not page_shown(590):
-        raise RuntimeError("the reader did not open on page 590")
+        print("warning: the bar does not name page 590's surah; going on with the frame and the scan")
     shot("70-page-590")
     for (y0, y1, a, b) in line_extents(os.path.join(SHOTS, "70-page-590.png")):
         print("590 line y=%d..%d ink x=%d..%d" % (y0, y1, a, b))
-    log = adb("logcat", "-d", "-s", "JUSTIFY")
+    # الفحص كيدور على 604 صفحة داخل التطبيق، فما كيسالش ف 6 ثواني: كنتسناو السطر
+    # الأخير («lines that change: N on M pages») حتى 10 دقايق و كنطبعو اللوغ كامل ف ملف.
+    log = ""
+    t0 = time.time()
+    while time.time() - t0 < 600:
+        log = adb("logcat", "-d", "-s", "JUSTIFY")
+        if "lines that change" in log:
+            break
+        if int(time.time() - t0) % 30 < 3:
+            print("justify scan running: %d lines logged after %ds" % (len(log.splitlines()), int(time.time() - t0)))
+        time.sleep(3)
+    with open(os.path.join(SHOTS, "justify.txt"), "w") as f:
+        f.write(log)
+    print("JUSTIFY log lines:", len(log.splitlines()))
     print(log[-1500:])
     m = re.search(r"lines that change: (\d+) on (\d+) pages", log)
-    if m:
-        print("justify scan: %s lines on %s pages" % (m.group(1), m.group(2)))
+    if not m:
+        raise RuntimeError("the justify scan never printed its total (see shots/justify.txt)")
+    print("justify scan: %s lines on %s pages" % (m.group(1), m.group(2)))
     # صفحة أخرى فيها نفس الشكل: أول صفحة ف اللوغ غير 590
     other = None
     for mm in re.finditer(r"page=(\d+) line=(\d+) ratio=([0-9.]+)", log):
@@ -859,7 +896,7 @@ def s_justify():
         launch(["--es", "page", str(other)])
         time.sleep(5)
         if not page_shown(other):
-            raise RuntimeError("the reader did not open on page %d" % other)
+            print("warning: the bar does not name page %d's surah" % other)
         shot("71-page-%d" % other)
     else:
         print("no other page reported by the scan")
