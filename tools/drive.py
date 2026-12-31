@@ -808,7 +808,11 @@ def s_justify():
     launch()
     if find(["الحزب"], 60) is None:
         raise RuntimeError("reader did not open")
-    # 590: السطر اللي شكا منو المستخدم (probe ديال debug: --es page)
+    # 590: السطر اللي شكا منو المستخدم (probe ديال debug: --es page).
+    # لازم force-stop: بلاها التطبيق كيبقى محلول، فالـextra كيمشي لـonNewIntent و
+    # الصفحة ما كتتبدلش (هادا علاش الفحص طاح ب «did not open on page 590»).
+    shell("am force-stop com.temzit.quran")
+    time.sleep(1.5)
     launch(["--es", "page", "590", "--es", "justifyscan", "1"])
     time.sleep(6)
     if not page_shown(590):
@@ -829,6 +833,8 @@ def s_justify():
             other = pg
             break
     if other:
+        shell("am force-stop com.temzit.quran")
+        time.sleep(1.2)
         launch(["--es", "page", str(other)])
         time.sleep(5)
         if not page_shown(other):
