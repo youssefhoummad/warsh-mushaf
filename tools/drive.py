@@ -837,10 +837,60 @@ def s_gloss_trim():
         raise RuntimeError("the word-explanation window did not open")
     time.sleep(1.0)
     shot("53-gloss-window")
-    if find_bare(["سورة النساء، الآية 34"], 4) is None:
-        raise RuntimeError("the gloss header lost its surah/ayah line")
+    # العنوان ولّى جوج عقد: «سورة» + اسم السورة بخط الأسماء، و «- الآية 34».
+    if find_bare(["النساء"], 4) is None:
+        raise RuntimeError("the gloss header lost its surah name")
+    if find_bare(["الآية 34"], 4) is None:
+        raise RuntimeError("the gloss header lost its ayah number")
     if find_bare(["تفسير الآية"], 4) is None:
         raise RuntimeError("the gloss window lost its tafsir button")
+
+
+def s_surah_font():
+    """اسم السورة بخط أسماء السور ف كل نافذة، و رقم الحزب حدا الدولاب بلا «الحزب 48» تحته."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    # 1) نافذة الصفحة: الاسم تحت «الصفحة N»
+    if not tap_text(["الصفحة"], 15):
+        raise RuntimeError("page tab not found")
+    time.sleep(1.5)
+    shot("72-page-sheet-surah-name")
+    texts = [n["text"] for n in nodes(dump()) if n["text"]]
+    if not any(t and len(t) > 2 and t != "الصفحة" for t in texts):
+        raise RuntimeError("the page sheet is empty")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    # 2) نافذة الحزب: الرقم حدا الدولاب، و ما بقاش «الحزب 48» تحتو
+    show_chrome()
+    if not tap_text(["الحزب"], 15):
+        raise RuntimeError("hizb tab not found")
+    time.sleep(1.6)
+    shot("73-hizb-sheet-number")
+    texts = [n["text"].strip() for n in nodes(dump()) if n["text"].strip()]
+    if not any(t.isdigit() for t in texts):
+        raise RuntimeError("the hizb sheet has no number beside the ruler: %r" % texts[:12])
+    if any(t == "الحزب" for t in texts):
+        raise RuntimeError("the «الحزب» label is still under the ruler")
+    if not any("سورة" in t for t in texts):
+        raise RuntimeError("the hizb sheet lost its surah line")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    # 3) نافذة موضوعات السورة: العنوان بخط الأسماء
+    show_chrome()
+    if not tap_text(["السورة"], 15):
+        raise RuntimeError("surah tab not found")
+    time.sleep(1.2)
+    n = find(["موضوعات السورة"], 10)
+    if n is None:
+        raise RuntimeError("surah info button not found")
+    tap_node(n)
+    time.sleep(1.8)
+    shot("74-themes-surah-name")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.0)
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.0)
 
 
 def s_justify():
@@ -1666,6 +1716,7 @@ def main():
     step("sheet-stack", s_sheet_stack)
     step("back-closes", s_back)
     step("gloss-trim", s_gloss_trim)
+    step("surah-font", s_surah_font)
     step("justify", s_justify)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)

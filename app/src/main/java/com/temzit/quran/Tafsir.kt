@@ -437,8 +437,9 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("تفسير الآية", color = pal.gold, fontSize = 17.sp,
                             fontWeight = FontWeight.Bold, fontFamily = AppType.ui)
-                        Text("سورة ${state.surahName}، الآية ${state.number}", color = pal.muted,
-                            fontSize = 13.sp, fontFamily = AppType.ui)
+                        SurahAyahLine(name = state.surahName, number = state.surah,
+                            before = "سورة ", after = "، الآية ${state.number}",
+                            color = pal.muted, fontSize = 13.sp)
                     }
                     Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape)
                         .clickable { state.close() }, contentAlignment = Alignment.Center) {

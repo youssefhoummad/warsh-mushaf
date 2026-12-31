@@ -54,7 +54,7 @@ internal fun GlossOverlay(state: GlossState) {
     val context = LocalContext.current
     state.target?.let { (a, wordNumber, word) ->
         val meaning = remember(a, wordNumber) { LocalExtras.gloss(context, a.surah, a.number, wordNumber) }
-        GlossWindow(word = word, surahName = a.surahName, ayahNumber = a.number, meaning = meaning,
+        GlossWindow(word = word, surahName = a.surahName, surahNumber = a.surah, ayahNumber = a.number, meaning = meaning,
             onDismiss = { state.close() })
         BackHandler { state.close() }
     }
@@ -65,13 +65,16 @@ internal fun GlossOverlay(state: GlossState) {
  * كلمة بلا شرح كتقول «لا يوجد شرح لهذه الكلمة» و ما كتخمّنش.
  */
 @Composable
-internal fun GlossWindow(word: String, surahName: String, ayahNumber: Int, meaning: String?, onDismiss: () -> Unit) {
+internal fun GlossWindow(word: String, surahName: String, surahNumber: Int, ayahNumber: Int, meaning: String?, onDismiss: () -> Unit) {
     val pal = LocalPalette.current
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     WindowLayer(onDismiss = onDismiss) { win ->
         WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 20.dp, vertical = 4.dp)) {
-                Text("سورة $surahName - الآية $ayahNumber", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui)
+                // اسم السورة بخط أسماء السور، و الباقي بخط الواجهة.
+                SurahAyahLine(name = surahName, number = surahNumber, before = "سورة ",
+                    after = " - الآية $ayahNumber", color = pal.muted, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth(), center = false)
                 Spacer(Modifier.height(6.dp))
                 Text(word, color = pal.accent, fontSize = 24.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold,
                     fontFamily = AppType.ui)

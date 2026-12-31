@@ -772,11 +772,12 @@ fun ComposeMushaf(
                                     )
                                     "الحزب" -> {
                                         val target = hizbTarget
+                                        val hizbInfo = hizbs.getOrNull(target - 1)
                                         HizbPickerWindow(
                                             drag = drag,
                                             target = target,
                                             bookmark = bookmarkHizb,
-                                            start = hizbs.getOrNull(target - 1)?.let { h ->
+                                            start = hizbInfo?.let { h ->
                                                 // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
                                                 Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
@@ -795,6 +796,7 @@ fun ComposeMushaf(
                                         target = pageTarget,
                                         preview = pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty(),
                                         surahName = pageMeta.getOrNull(pageTarget - 1)?.surahName.orEmpty(),
+                                        surahNumber = pageMeta.getOrNull(pageTarget - 1)?.surah ?: 0,
                                         bookmarked = pageTarget in bookmarkPages,
                                         bookmarks = bookmarkPages,
                                         pageTotal = pages.size,

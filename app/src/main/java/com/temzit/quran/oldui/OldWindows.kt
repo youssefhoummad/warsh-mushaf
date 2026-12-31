@@ -96,6 +96,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberUpdatedState
 import com.temzit.quran.MushafPageView
+import com.temzit.quran.SurahAyahLine
+import com.temzit.quran.SurahNameText
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -974,6 +976,10 @@ internal fun HizbPickerWindow(
                             // الدولاب و كيبقى فوقو و تحتو عدد صحيح من الأرقام: ما كيتقطع حتى حزب فالحافة.
                             BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 5)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
+                                // رقم الحزب الصغير حدا الدولاب من اليسار، ف محاذاة الصف المختار (وسط الدولاب).
+                                Text(westernNumber(target), color = pal.accent, fontSize = 14.sp,
+                                    fontFamily = AppType.ui, maxLines = 1,
+                                    modifier = Modifier.align(Alignment.CenterStart))
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
                                     onValueChange = { onTarget(it + 1) }) { v, centred ->
@@ -995,20 +1001,17 @@ internal fun HizbPickerWindow(
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            // The hizb title and its subtitle sit under the wheel, the same shape as the page window.
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                    Text("الحزب", color = pal.accent, fontSize = 24.sp, fontFamily = AppType.ui,
-                                        style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
-                                        modifier = Modifier.alignByBaseline())
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(westernNumber(target), color = pal.accent, fontSize = 21.sp, fontFamily = AppType.ui,
-                                        style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
-                                        modifier = Modifier.alignByBaseline())
-                                }
+                            if (start != null) {
+                                SurahAyahLine(
+                                    name = start.surahName, number = start.surah,
+                                    before = "سورة ",
+                                    after = " - الآية ${westernNumber(start.number)} - صفحة ${westernNumber(start.page)}",
+                                    color = pal.muted, fontSize = 15.sp,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                            } else {
+                                Text("غير متوفر", modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)
                             }
-                            Text(start?.let { "سورة ${it.surahName} - الآية ${westernNumber(it.number)} - صفحة ${westernNumber(it.page)}" } ?: "غير متوفر",
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)
                             // The button sits on the sheet's bottom edge whatever the sheet's height is.
                             Spacer(Modifier.weight(1f))
                             Button(onClick = {
@@ -1038,6 +1041,7 @@ internal fun PagePickerWindow(
     target: Int,
     preview: String,
     surahName: String,
+    surahNumber: Int,
     bookmarked: Boolean,
     bookmarks: Set<Int>,
     pageTotal: Int,
@@ -1081,8 +1085,9 @@ internal fun PagePickerWindow(
                     modifier = Modifier.alignByBaseline())
             }
         }
-        Text(surahName, modifier = Modifier.fillMaxWidth().padding(top = 3.dp), color = pal.muted,
-            fontSize = 17.sp, fontFamily = AppType.quran(font), textAlign = TextAlign.Center)
+        // اسم السورة بخط أسماء السور، كما ف زخرفة الصفحة و ف لائحة السور (طلب المستخدم).
+        SurahNameText(surahName, surahNumber, color = pal.muted, fontSize = 20.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // السهمان معكوسان: كل جهة تشير في الاتجاه الذي تتحرك فيه.
