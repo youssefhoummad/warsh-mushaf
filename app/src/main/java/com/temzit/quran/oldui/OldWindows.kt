@@ -984,10 +984,12 @@ internal fun HizbPickerWindow(
                             // الدولاب و كيبقى فوقو و تحتو عدد صحيح من الأرقام: ما كيتقطع حتى حزب فالحافة.
                             BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 5)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
-                                // رقم الحزب الصغير حدا الدولاب من اليسار، ف محاذاة الصف المختار (وسط الدولاب).
+                                // رقم الحزب الصغير حدا الدولاب من اليسار (ماشي ف حافة النافذة)،
+                                // ف محاذاة الصف المختار: وسط الدولاب.
+                                val sideGap = ((maxWidth - wheelWidth) / 2 - 26.dp).coerceAtLeast(0.dp)
                                 Text(westernNumber(target), color = pal.accent, fontSize = 14.sp,
                                     fontFamily = AppType.ui, maxLines = 1,
-                                    modifier = Modifier.align(Alignment.CenterStart))
+                                    modifier = Modifier.align(Alignment.CenterStart).offset(x = sideGap))
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
                                     onValueChange = { onTarget(it + 1) }) { v, centred ->
