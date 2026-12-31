@@ -803,7 +803,8 @@ def s_back():
 def s_justify():
     """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
     def page_shown(n):
-        return any(x["text"].strip() == str(n) for x in nodes(dump()))
+        # شريط الأسفل كيعرض رقم الصفحة؛ الـdump كيرجعو بأشكال مختلفة، فالمقارنة الجزئية أوسع.
+        return any(str(n) in x["text"] for x in nodes(dump()))
 
     launch()
     if find(["الحزب"], 60) is None:
