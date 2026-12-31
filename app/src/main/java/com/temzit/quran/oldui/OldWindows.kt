@@ -944,6 +944,8 @@ internal fun HizbPickerWindow(
     target: Int,
     bookmark: Int,
     start: Ayah?,
+    surahName: String,
+    surahNumber: Int,
     preview: String,
     font: FontFamily?,
     onTarget: (Int) -> Unit,
@@ -969,7 +971,10 @@ internal fun HizbPickerWindow(
                                 Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                                     .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
-                            // أول سطر من نص الحزب فوق، بنفس معالجة سطر بداية الصفحة ف نافذة الصفحة:
+                            // اسم السورة فوق سطر النص، بخط أسماء السور (طلب المستخدم).
+                            SurahAyahLine(name = surahName, number = surahNumber, before = "سورة ", after = "",
+                                color = pal.accent, fontSize = 17.sp, modifier = Modifier.fillMaxWidth())
+                            // أول سطر من نص الحزب تحتو، بنفس معالجة سطر بداية الصفحة ف نافذة الصفحة:
                             // نفس الخط و نفس الحجم و نفس التوسيط و نفس الحد (سطرين).
                             Text(preview, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                                 color = pal.strong, fontSize = 22.sp, lineHeight = 36.sp,
@@ -1012,12 +1017,11 @@ internal fun HizbPickerWindow(
                             }
                             Spacer(Modifier.height(10.dp))
                             if (start != null) {
-                                SurahAyahLine(
-                                    name = start.surahName, number = start.surah,
-                                    before = "سورة ",
-                                    after = " - الآية ${westernNumber(start.number)} - صفحة ${westernNumber(start.page)}",
-                                    color = pal.muted, fontSize = 15.sp,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                                // بلا اسم السورة: هو دابا فوق. هنا غير رقم الآية و رقم الصفحة.
+                                Text("الآية ${westernNumber(start.number)} - صفحة ${westernNumber(start.page)}",
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    color = pal.muted, fontSize = 15.sp, fontFamily = AppType.ui,
+                                    textAlign = TextAlign.Center)
                             } else {
                                 Text("غير متوفر", modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                     color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)

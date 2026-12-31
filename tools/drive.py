@@ -217,6 +217,10 @@ def type_arabic(text):
 
 
 def step(name, fn):
+    only = globals().get("_ONLY")
+    if only and name not in only:
+        print("\n=== %s === skipped (ONLY=%s)" % (name, ",".join(sorted(only))))
+        return
     print("\n=== %s ===" % name)
     try:
         fn()
@@ -870,7 +874,9 @@ def s_surah_font():
     texts = [n["text"].strip() for n in nodes(dump()) if n["text"].strip()]
     if not any(t.isdigit() for t in texts):
         raise RuntimeError("the hizb sheet has no number beside the ruler: %r" % texts[:12])
-    if any(t == "الحزب" for t in texts):
+    # «الحزب» ف الشريط السفلي كاين دايما؛ الممنوع هو اللي فوق الشريط، تحت الدولاب.
+    w0, h0 = screen()
+    if any(n["text"].strip() == "الحزب" and n["y"] < int(h0 * 0.86) for n in nodes(dump())):
         raise RuntimeError("the «الحزب» label is still under the ruler")
     if not any("سورة" in t for t in texts):
         raise RuntimeError("the hizb sheet lost its surah line")
@@ -1698,6 +1704,9 @@ def main():
     for f in (GOOD, BAD, OLD):
         if os.path.exists(f):
             adb("push", f, "/sdcard/Download/" + f, timeout=300)
+    only = [x for x in os.environ.get("ONLY", "").replace(" ", "").split(",") if x]
+    if only:
+        globals()["_ONLY"] = set(only)
     step("installer-no-pack", s_installer)
     step("installer-bad-pack", s_bad_pack)
     step("pack-direct", s_pack_direct)

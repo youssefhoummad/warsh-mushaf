@@ -25,6 +25,11 @@ sleep 10
 
 adb install -r "$APK" || { echo "the APK did not install"; exit 1; }
 
+if [ -n "${UI_STEPS:-}" ]; then
+  ONLY="$UI_STEPS" python3 tools/drive.py "$APK" 2>&1 | tee shots/walk.log
+  exit 0
+fi
+
 # الحزمة كتدخل ب adb root (الـrelease ماشي debuggable)، و إلا ما قدرناش، من المنتقي.
 adb root >/dev/null 2>&1 || true
 adb wait-for-device

@@ -793,6 +793,8 @@ fun ComposeMushaf(
                                                 // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
                                                 Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
                                             },
+                                            surahName = hizbInfo?.surahName.orEmpty(),
+                                            surahNumber = hizbInfo?.surah ?: 0,
                                             preview = hizbPreview,
                                             font = listFont,
                                             onTarget = { hizbTarget = it },
