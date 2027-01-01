@@ -37,6 +37,9 @@ class RecitationService : Service() {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: ""
         val artist = intent?.getStringExtra(EXTRA_ARTIST) ?: ""
         val playing = intent?.getBooleanExtra(EXTRA_PLAYING, true) ?: true
+        // المقترح 7: الموضع الحقيقي، باش شاشة القفل تعرض شحال مشى من السورة.
+        val positionMs = intent?.getIntExtra(EXTRA_POSITION, 0) ?: 0
+        val durationMs = intent?.getIntExtra(EXTRA_DURATION, 0) ?: 0
         // التكرار كيبان ف ميديا النظام حدا اسم القارئ: «تكرار: دائما» ولا «تكرار: 2 من 3».
         val repeat = intent?.getStringExtra(EXTRA_REPEAT) ?: ""
         val sub = if (repeat.isBlank()) artist else "$artist · $repeat"
@@ -55,7 +58,11 @@ class RecitationService : Service() {
             .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
             .build())
         s.setPlaybackState(PlaybackState.Builder()
-            .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+            .setState(
+                if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                positionMs.toLong(),
+                if (playing) 1f else 0f,
+            )
             .setActions(PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP)
             .build())
         val nm = getSystemService(NotificationManager::class.java)
@@ -100,6 +107,8 @@ class RecitationService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"
         const val EXTRA_PLAYING = "playing"
+        const val EXTRA_POSITION = "position"
+        const val EXTRA_DURATION = "duration"
         const val EXTRA_REPEAT = "repeat"
         const val CHANNEL = "recitation"
         const val ID = 42

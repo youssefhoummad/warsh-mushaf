@@ -209,6 +209,8 @@ fun ComposeMushaf(
     var crashDetails by remember { mutableStateOf(false) }
     // الاستماع: مشغل واحد للشاشة، شريط فوق الشريط السفلي، و قارئ محفوظ في الإعدادات.
     val player = remember { RecitationPlayer(context) }
+    // «السورة التالية» كتحتاج اسم السورة من رقمها.
+    SideEffect { player.surahNameOf = { n -> surahs.firstOrNull { it.number == n }?.name ?: "" } }
     var pendingPlay by remember { mutableStateOf<Triple<Reciter, Int, String>?>(null) }
     var pendingSize by remember { mutableStateOf(-1L) }
     val requestPlay: (Reciter, Int, String) -> Unit = { r, n, name ->
@@ -437,7 +439,10 @@ fun ComposeMushaf(
                 }) {
                     if (playerTitle.isNotEmpty()) {
                         PlayerBar(playing = playing, title = playerTitle, artist = playerArtist, pal = pal,
-                            onToggle = { player.toggle() }, onStop = { player.stop() })
+                            onToggle = { player.toggle() }, onStop = { player.stop() },
+                            positionMs = player.position, durationMs = player.duration,
+                            onSeek = { player.seekTo(it) },
+                            onPrev = { player.skip(-1) }, onNext = { player.skip(1) })
                     }
                 // بلاصة الشريط السفلي كتبقى محفوظة حتى فاش كيتخبى: الارتفاع ما كيتبدلش،
                 // فالتباعد بين السطور كيبقى هو هو، ظاهر الشريط أو مخفي.

@@ -32,7 +32,24 @@ internal class RecitationPlayer(private val context: Context) {
     /** حالة المشغل للواجهة: تعمل/متوقفة، عنوان، و من يقرأ. */
     var onState: ((playing: Boolean, title: String, artist: String) -> Unit)? = null
     var playing: Boolean = false
+    // المقترح 7: الموضع و المدة باش الشريط يعرض المنقضي و المتبقي، و يتسحب للتقديم.
+    var position: Int = 0
         private set
+    var duration: Int = 0
+        private set
+    /** اسم السورة من رقمها، كيتعطى من القارئ باش «السورة التالية» تعرف اسمها. */
+    var surahNameOf: ((Int) -> String)? = null
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            val mp = player
+            if (mp != null) {
+                position = runCatching { mp.currentPosition }.getOrDefault(position)
+                duration = runCatching { mp.duration }.getOrDefault(duration).coerceAtLeast(0)
+                if (playing) ticker.postDelayed(this, 500)
+            }
+        }
+    }
 
     val currentSurah: Int get() = surah
 
@@ -70,6 +87,23 @@ internal class RecitationPlayer(private val context: Context) {
         dir(r).listFiles { f -> f.isFile && f.name.endsWith(".mp3") && !f.name.endsWith(".part") }
             ?.mapNotNull { f -> f.nameWithoutExtension.toIntOrNull()?.let { n -> Triple(r, n, f.length()) } }
             ?: emptyList()
+    }
+
+    /** التقديم و التأخير من الشريط: نفس الموضع ف المشغل و ف ميديا النظام. */
+    fun seekTo(ms: Int) {
+        val mp = player ?: return
+        runCatching { mp.seekTo(ms.coerceAtLeast(0)) }
+        position = ms.coerceAtLeast(0)
+        publish()
+        startService()
+    }
+
+    /** السورة التالية أو السابقة بنفس القارئ (المقترح 7). */
+    fun skip(delta: Int) {
+        val r = lastReciter ?: return
+        val s = surah + delta
+        if (s < 1 || s > 114) return
+        play(r, s, surahNameOf?.invoke(s) ?: "")
     }
 
     fun delete(reciter: Reciter, surah: Int) {
@@ -148,6 +182,10 @@ internal class RecitationPlayer(private val context: Context) {
             mp.start()
             player = mp
             playing = true
+            position = 0
+            duration = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
+            ticker.removeCallbacks(tick)
+            ticker.post(tick)
             publish()
             startService()
         } catch (t: Throwable) {
@@ -239,6 +277,8 @@ internal class RecitationPlayer(private val context: Context) {
             .putExtra(RecitationService.EXTRA_TITLE, title)
             .putExtra(RecitationService.EXTRA_ARTIST, artist)
             .putExtra(RecitationService.EXTRA_PLAYING, playing)
+            .putExtra(RecitationService.EXTRA_POSITION, position)
+            .putExtra(RecitationService.EXTRA_DURATION, duration)
         runCatching {
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
         }
