@@ -516,11 +516,6 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                         else -> {
                             // الوضع الداكن كيتعرف من لون الخلفية، ماشي من إعداد زايد.
                             val dark = pal.bg.luminance() < 0.5f
-                            // الآية: ظل ذهبي خفيف و خط المصحف. الحديث: ظل زمردي هادي.
-                            val verseBg = pal.gold.copy(alpha = if (dark) 0.22f else 0.18f)
-                            // الحديث: ظل زمردي باين، ماشي خفيف بزاف — التظليل خاصو يتشاف.
-                            val hadithBg = androidx.compose.ui.graphics.Color(0xFF1E7A5A)
-                                .copy(alpha = if (dark) 0.34f else 0.22f)
                             // وين كنحلو: ف بلاصة الآية اللي ضغط عليها، ماشي ف بداية السورة.
                             // إلا ما كانش ليها وسم (الآيات المشكوك فيها ما توسمتش)، كنمشيو لأقرب
                             // آية موسومة من بعدها، و إلا ما كان والو، كنبقاو ف بداية السورة.
@@ -542,34 +537,52 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                             // حزمة قديمة (بلا أرقام آيات فالوسوم): ما كاين حتى وسم كيتسمى.
                             val noSpanAtAll = state.spans.isEmpty() || verses.isEmpty()
                             val target = targetSpan?.start ?: 0
-                            val body = remember(state.text, state.spans, state.number, targetSpan) {
-                                buildAnnotatedString {
-                                    append(state.text ?: "")
-                                    for (sp in state.spans) {
-                                        val end = minOf(sp.end, length)
-                                        if (sp.start < 0 || sp.start >= end) continue
-                                        // الوسم اللي جينا منو كيبان بوضوح: ظل أقوى، باش المستخدم
-                                        // يشوف فين حطّو التطبيق بلا ما يقلب.
-                                        val here = sp.kind == "v" && sp.ayah != null &&
-                                            sp.ayah == (targetSpan?.ayah ?: state.number)
-                                        if (sp.kind == "v") {
-                                            addStyle(SpanStyle(
-                                                fontFamily = pageFont, fontSize = 22.sp,
-                                                color = pal.ink,
-                                                background = if (here) pal.gold.copy(alpha = if (dark) 0.42f else 0.34f) else verseBg,
-                                                fontWeight = if (here) FontWeight.SemiBold else null), sp.start, end)
-                                        } else {
-                                            addStyle(SpanStyle(
-                                                color = pal.ink, background = hadithBg), sp.start, end)
-                                        }
+                            // الآيات المقتبسة ف الشرح: بأقواس مزخرفة (﴿ ﴾) و بخط الآيات نفسو، كيما ف
+                            // الصفحة. و التظليل الزمردي ديال الأحاديث تحيد كامل (طلب المستخدم،
+                            // مرحلة قادمة): ما بقاش تظليل لا على الحديث لا على غيره.
+                            val bodyAndOffset = remember(state.text, state.spans, state.number, targetSpan) {
+                                val text = state.text ?: ""
+                                val targetAyah = targetSpan?.ayah ?: state.number
+                                val sb = StringBuilder(text.length + 64)
+                                val verseRanges = ArrayList<IntArray>()   // [start, end] ف النص الجديد
+                                var scrollOffset = 0
+                                var cursor = 0
+                                for (sp in state.spans.sortedBy { it.start }) {
+                                    val s0 = sp.start.coerceIn(0, text.length)
+                                    val e0 = sp.end.coerceIn(0, text.length)
+                                    if (e0 <= cursor || s0 < cursor) continue
+                                    if (s0 > cursor) sb.append(text, cursor, s0)
+                                    if (sp.kind == "v") {
+                                        val open = sb.length
+                                        sb.append("\uFD3F")            // ﴿
+                                        val inner = sb.length
+                                        sb.append(text, s0, e0)
+                                        sb.append("\uFD3E")            // ﴾
+                                        verseRanges.add(intArrayOf(open, sb.length))
+                                        if (sp.ayah != null && sp.ayah == targetAyah) scrollOffset = inner
+                                    } else {
+                                        // الحديث: بلا تظليل. النص كيتكتب كيما هو.
+                                        sb.append(text, s0, e0)
+                                    }
+                                    cursor = e0
+                                }
+                                if (cursor < text.length) sb.append(text, cursor, text.length)
+                                val plain = sb.toString()
+                                val built = buildAnnotatedString {
+                                    append(plain)
+                                    for (r in verseRanges) {
+                                        addStyle(SpanStyle(fontFamily = pageFont, fontSize = 22.sp,
+                                            color = pal.ink), r[0], r[1])
                                     }
                                 }
+                                built to scrollOffset
                             }
-                            LaunchedEffect(state.generation, target, tafsirLayout) {
+                            val body = bodyAndOffset.first
+                            LaunchedEffect(state.generation, bodyAndOffset.second, tafsirLayout) {
                                 val lr = tafsirLayout ?: return@LaunchedEffect
                                 val len = lr.layoutInput.text.length
                                 if (len == 0) return@LaunchedEffect
-                                val line = lr.getLineForOffset(target.coerceIn(0, len - 1))
+                                val line = lr.getLineForOffset(bodyAndOffset.second.coerceIn(0, len - 1))
                                 tafsirScroll.scrollTo(lr.getLineTop(line).toInt())
                                 state.landedAyah = targetSpan?.ayah ?: 0
                             }
