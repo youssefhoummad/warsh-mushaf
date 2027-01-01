@@ -263,8 +263,9 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
                 // سطر علوي: العنوان وحدو (سورة كذا، الآية كذا). المستخدم طلب يحيد زر التشغيل،
                 // زر التكرار و الترس من هاد النافذة — ما بقى فيها غير العنوان و الشرح.
-                Text("سورة ${a.surahName}، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.Center,
+                // اسم السورة بخط أسماء السور (الزخرفة كترسم «سورة» مع الاسم)، و رقم الآية بخط الواجهة.
+                SurahAyahLine(name = a.surahName, number = a.surah, before = "",
+                    after = "، الآية ${a.number}", color = pal.accent, fontSize = 16.sp,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 AyahAudioNote(audio.state, audio.failed)
                 Spacer(Modifier.height(10.dp))
