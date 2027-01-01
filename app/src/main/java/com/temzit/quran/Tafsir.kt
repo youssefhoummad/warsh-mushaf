@@ -553,11 +553,16 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                     if (e0 <= cursor || s0 < cursor) continue
                                     if (s0 > cursor) sb.append(text, cursor, s0)
                                     if (sp.kind == "v") {
+                                        // النص ف الكتاب كيوصل بأقواس ﴿ ﴾ من قبل (7679 زوج ف الكتاب).
+                                        // donc ما كنزيدوهاش مرة أخرى: كنزيدوها غير إلا كانت ناقصة،
+                                        // و كنحافظو على زوج واحد بالضبط. (قبل كانت كتخرج مزدوجة.)
+                                        val hasOpen = s0 < e0 && text[s0] == '\uFD3F'
+                                        val hasClose = s0 < e0 && text[e0 - 1] == '\uFD3E'
                                         val open = sb.length
-                                        sb.append("\uFD3F")            // ﴿
+                                        if (!hasOpen) sb.append('\uFD3F')      // ﴿
                                         val inner = sb.length
                                         sb.append(text, s0, e0)
-                                        sb.append("\uFD3E")            // ﴾
+                                        if (!hasClose) sb.append('\uFD3E')     // ﴾
                                         verseRanges.add(intArrayOf(open, sb.length))
                                         if (sp.ayah != null && sp.ayah == targetAyah) scrollOffset = inner
                                     } else {
@@ -568,14 +573,20 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                 }
                                 if (cursor < text.length) sb.append(text, cursor, text.length)
                                 val plain = sb.toString()
+                                // الفقرات: النص كيوصل بلا سطر جديد، فكنحطو سطر فارغ بين الفقرات
+                                // (القاعدة ف TafsirParagraphs). الأقواس و موضع التمرير كيتبدلو معاه
+                                // حيت المواضع كتزاد فيها 2 ف كل فاصل.
+                                val (paraText, pmap) = TafsirParagraphs.insert(plain, verseRanges)
                                 val built = buildAnnotatedString {
-                                    append(plain)
+                                    append(paraText)
                                     for (r in verseRanges) {
-                                        addStyle(SpanStyle(fontFamily = pageFont, fontSize = 22.sp,
-                                            color = pal.ink), r[0], r[1])
+                                        val s0 = pmap[r[0].coerceIn(0, plain.length)]
+                                        val e0 = pmap[r[1].coerceIn(0, plain.length)]
+                                        if (e0 > s0) addStyle(SpanStyle(fontFamily = pageFont, fontSize = 22.sp,
+                                            color = pal.ink), s0, e0)
                                     }
                                 }
-                                built to scrollOffset
+                                built to pmap[scrollOffset.coerceIn(0, plain.length)]
                             }
                             val body = bodyAndOffset.first
                             LaunchedEffect(state.generation, bodyAndOffset.second, tafsirLayout) {
