@@ -553,29 +553,32 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                     if (e0 <= cursor || s0 < cursor) continue
                                     if (s0 > cursor) sb.append(text, cursor, s0)
                                     if (sp.kind == "v") {
-                                        // النص ف الكتاب كيوصل بأقواس ﴿ ﴾ من قبل (7679 زوج ف الكتاب).
-                                        // donc ما كنزيدوهاش مرة أخرى: كنزيدوها غير إلا كانت ناقصة،
-                                        // و كنحافظو على زوج واحد بالضبط. (قبل كانت كتخرج مزدوجة.)
-                                        val hasOpen = s0 < e0 && text[s0] == '\uFD3F'
-                                        val hasClose = s0 < e0 && text[e0 - 1] == '\uFD3E'
-                                        val open = sb.length
-                                        if (!hasOpen) sb.append('\uFD3F')      // ﴿
+                                        // النص ف الكتاب كيوصل بأقواس ﴿ ﴾ من قبل (7679 زوج)، و الوسم كيغطي
+                                        // غير الداخل: القوس كيكون بالضبط قبل البداية ولا بعد النهاية.
+                                        // donc ما كنزيدو حتى حرف: كنمدو التنسيق على القوس اللي موجود
+                                        // (و إلا كان ما كاينش، الآية كتتزين بلا قوس، و النص كيبقى كيما هو).
+                                        // (قبل كانت الأقواس كتخرج مزدوجة ﴿﴿ ... ﴾﴾.)
+                                        val bracketBefore = s0 > 0 && text[s0 - 1] == '\uFD3F'
+                                        val bracketAfter = e0 < text.length && text[e0] == '\uFD3E'
+                                        val open = if (bracketBefore) sb.length - 1 else sb.length
                                         val inner = sb.length
                                         sb.append(text, s0, e0)
-                                        if (!hasClose) sb.append('\uFD3E')     // ﴾
-                                        verseRanges.add(intArrayOf(open, sb.length))
+                                        val closeEnd = sb.length + if (bracketAfter) 1 else 0
+                                        if (closeEnd > open) verseRanges.add(intArrayOf(open, closeEnd))
+                                        cursor = e0
                                         if (sp.ayah != null && sp.ayah == targetAyah) scrollOffset = inner
                                     } else {
                                         // الحديث: بلا تظليل. النص كيتكتب كيما هو.
                                         sb.append(text, s0, e0)
+                                        cursor = e0
                                     }
-                                    cursor = e0
                                 }
                                 if (cursor < text.length) sb.append(text, cursor, text.length)
                                 val plain = sb.toString()
-                                // الفقرات: النص كيوصل بلا سطر جديد، فكنحطو سطر فارغ بين الفقرات
-                                // (القاعدة ف TafsirParagraphs). الأقواس و موضع التمرير كيتبدلو معاه
-                                // حيت المواضع كتزاد فيها 2 ف كل فاصل.
+                                // الفقرات: 106 سور فيهم سطر جديد من الأصل، و 8 بلا حتى واحد.
+                                // كل سطر أصلي كيولي فقرة (سطر فارغ بيناتهم)، و السطر الطويل
+                                // كيتقسم بقاعدة العلامات (TafsirParagraphs). الأقواس و موضع
+                                // التمرير كيتبدلو مع النص حيت المواضع كتزاد فيها.
                                 val (paraText, pmap) = TafsirParagraphs.insert(plain, verseRanges)
                                 val built = buildAnnotatedString {
                                     append(paraText)
