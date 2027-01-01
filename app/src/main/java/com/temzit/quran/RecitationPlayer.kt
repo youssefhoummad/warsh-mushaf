@@ -76,8 +76,23 @@ internal class RecitationPlayer(private val context: Context) {
         file(reciter, surah).delete()
     }
 
-    /** يشغّل سورة كاملة. إن كانت محفوظة يقرأ من الملف مباشرة، و إلا يبث و يحفظ في نفس الوقت. */
-    fun play(reciter: Reciter, surah: Int, surahName: String) {
+    /** حجم التلاوة على الشبكة قبل التنزيل (HEAD)، ولا -1 إلا ما عرفناش. */
+    fun remoteSize(reciter: Reciter, surah: Int): Long = runCatching {
+        val c = java.net.URL(reciter.url(surah)).openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "HEAD"
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "WarshMushaf")
+        val n = if (c.responseCode in 200..299) c.contentLengthLong else -1L
+        c.disconnect()
+        n
+    }.getOrDefault(-1L)
+
+    /**
+     * يشغّل سورة كاملة. إن كانت محفوظة يقرأ من الملف مباشرة، و إلا يبث و يحفظ في نفس الوقت.
+     * [save] = false (المقترح 8: «تشغيل بلا حفظ»): كيتنزّل ف الكاش و كيتمحى، ما كيتخزنش.
+     */
+    fun play(reciter: Reciter, surah: Int, surahName: String, save: Boolean = true) {
         stop()
         this.surah = surah
         this.surahName = surahName
@@ -85,7 +100,8 @@ internal class RecitationPlayer(private val context: Context) {
         if (!chaining) pass = 1 else chaining = false
         title = "سورة $surahName"
         artist = reciter.name
-        val target = file(reciter, surah)
+        val target = if (save) file(reciter, surah)
+                     else File(context.cacheDir, "stream_${reciter.key}_$surah.mp3")
         val mp = MediaPlayer()
         mp.setAudioAttributes(
             AudioAttributes.Builder()

@@ -17,6 +17,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -74,6 +80,18 @@ internal fun DownloadsWindow(
 ) {
     val pal = LocalPalette.current
     val total = items.sumOf { it.third }
+    // المقترح 8: الحذف كان فوريًا بلا تأكيد. هنا سؤال واحد قبل ما تتمحى التلاوة.
+    var pending by remember { mutableStateOf<Triple<Reciter, Int, Long>?>(null) }
+    pending?.let { (r, n, _) ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            containerColor = pal.surface,
+            title = { Text("حذف التلاوة", color = pal.strong, fontSize = 18.sp, fontFamily = AppType.ui) },
+            text = { Text("ستُحذف تلاوة سورة ${surahName(n)} بصوت ${r.name} من الهاتف، ويمكن تنزيلها مرة أخرى.", color = pal.muted, fontSize = 14.sp, lineHeight = 22.sp, fontFamily = AppType.ui) },
+            confirmButton = { TextButton(onClick = { onDelete(r, n); pending = null }) { Text("حذف", color = pal.accent) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("إلغاء", color = pal.accent) } },
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)) {
         Box(Modifier.fillMaxWidth().height(58.dp)) {
             Text("التلاوات المنزلة", Modifier.align(Alignment.Center), color = pal.gold, fontSize = 22.sp,
@@ -101,7 +119,7 @@ internal fun DownloadsWindow(
                                     fontFamily = AppType.ui, modifier = Modifier.padding(top = 2.dp))
                             }
                             Spacer(Modifier.width(12.dp))
-                            SettingsAction("حذف", pal) { onDelete(reciter, number) }
+                            SettingsAction("حذف", pal) { pending = Triple(reciter, number, bytes) }
                         }
                     }
                 }

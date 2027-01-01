@@ -15,4 +15,12 @@ internal object Connectivity {
         val caps = if (net != null) cm.getNetworkCapabilities(net) else null
         caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }.getOrDefault(false)
+
+    /** واش الشبكة الحالية Wi-Fi؟ كيتستعمل ف «التنزيل على Wi-Fi فقط» (المقترح 8). */
+    fun wifi(ctx: Context): Boolean = runCatching {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val net = cm?.activeNetwork
+        val caps = if (net != null) cm.getNetworkCapabilities(net) else null
+        caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }.getOrDefault(false)
 }

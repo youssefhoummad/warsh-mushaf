@@ -1828,6 +1828,8 @@ internal fun SettingsWindow(
     onReinstallPack: () -> Unit,
     keepScreenOn: Boolean,
     onKeepScreenOn: (Boolean) -> Unit,
+    wifiOnly: Boolean,
+    onWifiOnly: (Boolean) -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
@@ -1875,6 +1877,9 @@ internal fun SettingsWindow(
             SettingsSection("الاستماع", pal) {
                 SettingsRow("القارئ", pal, reciterName,
                     control = { SettingsAction("تغيير", pal) { onOpenReciters() } })
+                // المقترح 8: «التنزيل على Wi-Fi فقط».
+                SettingsRow("التنزيل على Wi-Fi فقط", pal, "التلاوات ما تتنزّلش على بيانات الهاتف.",
+                    control = { SettingsSwitch(wifiOnly, pal) { onWifiOnly(it) } })
                 SettingsRow("التلاوات المنزلة", pal,
                     if (downloadsCount == 0) "لا شيء محفوظ بعد. تشغيل سورة مرة واحدة يحفظها."
                     else "$downloadsCount سورة · $downloadsSize",

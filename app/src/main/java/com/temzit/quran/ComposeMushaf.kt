@@ -177,6 +177,8 @@ fun ComposeMushaf(
     var barsHint by remember { mutableStateOf(false) }
     // المقترح 9: «إبقاء الشاشة مضاءة». الافتراضي مطفي، و كيتطبق دغيا على النافذة.
     var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    // المقترح 8: قبل أول تشغيل لسورة غير محفوظة، سؤال بالحجم: «تنزيل وتشغيل» ولا «تشغيل بلا حفظ».
+    var wifiOnly by remember { mutableStateOf(prefs.getBoolean("wifi_only", false)) }
     // سطر حزمة المصحف ف الإعدادات: الحالة و الحجم على الديسك.
     val packLine = remember {
         if (!MushafPack.isInstalled(context)) "غير مثبتة"
@@ -207,6 +209,16 @@ fun ComposeMushaf(
     var crashDetails by remember { mutableStateOf(false) }
     // الاستماع: مشغل واحد للشاشة، شريط فوق الشريط السفلي، و قارئ محفوظ في الإعدادات.
     val player = remember { RecitationPlayer(context) }
+    var pendingPlay by remember { mutableStateOf<Triple<Reciter, Int, String>?>(null) }
+    var pendingSize by remember { mutableStateOf(-1L) }
+    val requestPlay: (Reciter, Int, String) -> Unit = { r, n, name ->
+        if (player.isSaved(r, n)) {
+            player.play(r, n, name)
+        } else {
+            pendingSize = -1L
+            pendingPlay = Triple(r, n, name)
+        }
+    }
     var playing by remember { mutableStateOf(false) }
     var playerTitle by remember { mutableStateOf("") }
     var playerArtist by remember { mutableStateOf("") }
@@ -477,7 +489,7 @@ fun ComposeMushaf(
                         val startListening: () -> Unit = {
                             when {
                                 listenScope == "السورة" && curSurah > 0 ->
-                                    player.play(reciter, curSurah, curName)
+                                    requestPlay(reciter, curSurah, curName)
                                 listenScope == "آيات محددة" && curSurah > 0 -> {
                                     var a = rangeFrom.coerceAtLeast(1)
                                     var b = rangeTo.coerceAtLeast(a)
@@ -683,6 +695,11 @@ fun ComposeMushaf(
                                                 context.startActivity(android.content.Intent(context, MainActivity::class.java)
                                                     .putExtra("installer", true))
                                             },
+                                            wifiOnly = wifiOnly,
+                                            onWifiOnly = { on ->
+                                                wifiOnly = on
+                                                prefs.edit().putBoolean("wifi_only", on).apply()
+                                            },
                                             keepScreenOn = keepScreenOn,
                                             onKeepScreenOn = { on ->
                                                 keepScreenOn = on
@@ -825,7 +842,7 @@ fun ComposeMushaf(
                                         onPlay = { number ->
                                             val s = surahs.firstOrNull { it.number == number }
                                             askNotifyOnce()
-                                            player.play(reciter, number, s?.name ?: "")
+                                            requestPlay(reciter, number, s?.name ?: "")
                                             window = ""
                                         },
                                         // نبذة السورة كتحل من هنا: نافذة السور كتسد قبل، و كترجع
@@ -918,6 +935,47 @@ fun ComposeMushaf(
                 }
                 }
             }
+        }
+        // المقترح 8: مربع صغير قبل أول تشغيل لسورة غير محفوظة.
+        pendingPlay?.let { (r, n, name) ->
+            LaunchedEffect(pendingPlay) {
+                pendingSize = withContext(Dispatchers.IO) { player.remoteSize(r, n) }
+            }
+            val onWifi = remember(pendingPlay) { Connectivity.wifi(context) }
+            val blockedByWifi = wifiOnly && !onWifi
+            AlertDialog(
+                onDismissRequest = { pendingPlay = null },
+                containerColor = pal.surface,
+                title = { Text("سورة $name", color = pal.strong, fontSize = 18.sp, fontFamily = AppType.ui) },
+                text = {
+                    Text(
+                        if (pendingSize > 0) "لم تُحفظ هذه التلاوة بعد. حجمها نحو ${formatSize(pendingSize)}."
+                        else "لم تُحفظ هذه التلاوة بعد.",
+                        color = pal.muted, fontSize = 14.sp, lineHeight = 22.sp, fontFamily = AppType.ui)
+                },
+                confirmButton = {
+                    if (blockedByWifi) {
+                        Text("التنزيل على Wi-Fi فقط مفعّل", color = pal.muted, fontSize = 13.sp, fontFamily = AppType.ui,
+                            modifier = Modifier.padding(horizontal = 8.dp))
+                    } else {
+                        TextButton(onClick = {
+                            askNotifyOnce()
+                            player.play(r, n, name, save = true)
+                            pendingPlay = null
+                        }) { Text("تنزيل وتشغيل", color = pal.accent) }
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            askNotifyOnce()
+                            player.play(r, n, name, save = false)
+                            pendingPlay = null
+                        }) { Text("تشغيل بلا حفظ", color = pal.accent) }
+                        TextButton(onClick = { pendingPlay = null }) { Text("إلغاء", color = pal.muted) }
+                    }
+                },
+            )
         }
         // المقترح 3: بطاقة الإيماءات (مرة وحدة، و كتتخزن ملي كتسد) و التلميح القصير.
         if (gesturesOpen) {
