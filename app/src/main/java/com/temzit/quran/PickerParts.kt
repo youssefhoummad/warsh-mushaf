@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,9 +29,12 @@ internal fun PickerTop(surahName: String, surahNumber: Int, opening: String, fon
         SurahNameText(surahName, surahNumber, color = pal.accent, fontSize = 18.sp,
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
-        // سطرين على الأكثر، حتى ما يدفعش الدولاب للتحت: النص كيتقص قبل الرسم.
+        // سطرين على الأكثر، و البلاصة ديال السطرين محجوزة دايما: بعض الأحزاب كيتلو واحد السطر
+        // و بعضهم جوج، و بلا الحجز كان الدولاب كيتزحزح من حزب لحزب (عيب بلغ بيه المستخدم).
+        // 36sp × 2 = 72sp فوق بعضهم، بالضبط قد سطرين.
+        val twoLines = with(LocalDensity.current) { (36.sp * 2).toDp() }
         Text(opening.take(120).let { if (opening.length > 120) "$it…" else it },
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            modifier = Modifier.fillMaxWidth().height(twoLines).padding(top = 2.dp),
             color = pal.strong, fontSize = 22.sp, lineHeight = 36.sp,
             fontFamily = AppType.quran(font), textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis)

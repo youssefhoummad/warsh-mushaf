@@ -1085,18 +1085,19 @@ internal fun PagePickerWindow(
             Box(Modifier.align(Alignment.CenterStart).size(46.dp).clip(CircleShape)
                 .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
         }
-        // المحتوى (المعاينة + الدولاب + «الصفحة N» + السورة) متوسّط عموديا بين الشريط العلوي وزر الانتقال،
-        // والدولاب كيجي ف وسط النافذة. القياسات والألوان ديال الدولاب ما تمسّاتش.
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
-        // نفس ترتيب نافذة الحزب: اسم السورة فوق، سطر البداية تحتو (سطرين على الأكثر).
+        // نفس هيكل نافذة الحزب بالضبط (المستخدم سمّاه التماثل): الرأس، الزخرفة، سطر البداية
+        // (و بلاصة سطرين محجوزة)، ثم شريط الدولاب بنفس الارتفاع، ثم «الآية N - صفحة M»، ثم الانتقال.
+        // الفرق الوحيد بين النافذتين هو اتجاه الدولاب: هنا أفقي، و هناك عمودي. donc اسم السورة
+        // و سطر الأرقام كيجيو ف نفس البلاصة و بنفس القياس ف الجوج.
         com.temzit.quran.PickerTop(surahName, surahNumber, preview, font)
-        Spacer(Modifier.height(14.dp))
-        PageRuler(target, bookmarks) { onTarget(it) }
-        Spacer(Modifier.height(12.dp))
-        // تحت النافذة: رقم الآية و رقم الصفحة، بنفس سطر نافذة الحزب.
-        com.temzit.quran.PickerBottom(firstAyah, target)
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().height(WheelItemHeight * 6), contentAlignment = Alignment.Center) {
+            PageRuler(target, bookmarks) { onTarget(it) }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(8.dp))
+        com.temzit.quran.PickerBottom(firstAyah, target)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // السهمان معكوسان: كل جهة تشير في الاتجاه الذي تتحرك فيه.
             PageStepButton(pointsRight = true, enabled = target < pageTotal, onClick = { if (target < pageTotal) onTarget(target + 1) })
             Button(onClick = { onGo(target) }, modifier = Modifier.weight(1f).padding(horizontal = 12.dp).height(54.dp),
