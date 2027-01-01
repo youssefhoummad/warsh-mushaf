@@ -33,8 +33,12 @@ if [ -n "${TAFSIR_PREINSTALL:-}" ]; then
   ls /tmp/tafsir_unz
   adb push /tmp/tafsir_unz/. /data/local/tmp/tafsir_all/ >/dev/null
   adb shell run-as com.temzit.quran mkdir -p files/tafsir_packs/all
-  adb shell run-as com.temzit.quran sh -c 'cp -r /data/local/tmp/tafsir_all/. files/tafsir_packs/all/'
-  adb shell run-as com.temzit.quran ls files/tafsir_packs/all
+  # الجملة كاملة بين قوسين: بلاها adb كيقسمها و cp كيبقى بلا حجة (وقع مرة).
+  adb shell "run-as com.temzit.quran sh -c 'cp -r /data/local/tmp/tafsir_all/. files/tafsir_packs/all/'"
+  echo "tafsir pack in place:"; adb shell run-as com.temzit.quran ls files/tafsir_packs/all
+  if [ -z "$(adb shell run-as com.temzit.quran ls files/tafsir_packs/all | tr -d '\r')" ]; then
+    echo "the tafsir bundle did not land in the app's files"; exit 1
+  fi
 fi
 
 if [ -n "${UI_STEPS:-}" ]; then
