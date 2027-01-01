@@ -85,6 +85,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
       - name: Emulator run
+        # بلا هاد الحد، الخطوة كتعلق سوايع: الجوب عندو 240 دقيقة، فاش كيطول البوت
+        # كنا كنبقاو نستناو بلا ما نعرفو واش المشكل ف المحاكي ولا ف التطبيق.
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         env:
           PACK_UNZ: ${{ github.workspace }}/pack_unz
@@ -98,6 +101,7 @@ jobs:
           target: google_apis
           profile: pixel_5
           disable-animations: false
+          emulator-boot-timeout: 480
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096
           script: ./tools/walk_run.sh
 
