@@ -673,6 +673,8 @@ fun ComposeMushaf(
                                             tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
                                             tafsirProgress = tafsirPackProgress,
                                             onOpenGestures = { gesturesOpen = true },
+                                            bookmarksCount = bookmarkPages.size,
+                                            onOpenBookmarks = { window = "العلامات" },
                                             packLine = packLine,
                                             onReinstallPack = {
                                                 context.startActivity(android.content.Intent(context, MainActivity::class.java)
@@ -771,6 +773,27 @@ fun ComposeMushaf(
                                         onDelete = { r, n -> player.delete(r, n); downloadsTick++ },
                                         onClose = { window = "" },
                                     )
+                                    "العلامات" -> {
+                                        val entries = remember(bookmarkPages, pages) {
+                                            bookmarkPages.sorted().map { pg ->
+                                                val meta = pageMeta.getOrNull(pg - 1)
+                                                BookmarkEntry(
+                                                    page = pg,
+                                                    surahName = meta?.surahName ?: surahs.lastOrNull { it.page <= pg }?.name ?: "السور",
+                                                    preview = meta?.preview.orEmpty(),
+                                                )
+                                            }
+                                        }
+                                        BookmarksWindow(
+                                            entries = entries,
+                                            onOpen = { pg -> scope.launch { pagerState.scrollToPage((pg - 1).coerceIn(0, pages.size - 1)) }; window = "" },
+                                            onDelete = { pg ->
+                                                bookmarkPages = bookmarkPages - pg
+                                                saveBookmarkedPages(context, bookmarkPages)
+                                            },
+                                            onClose = { window = "" },
+                                        )
+                                    }
                                     "التراخيص" -> LicencesWindow(onClose = { window = "" })
                                     "السورة" -> SurahPickerWindow(
                                         drag = drag,

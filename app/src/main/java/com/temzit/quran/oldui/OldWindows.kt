@@ -1822,6 +1822,8 @@ internal fun SettingsWindow(
     tafsirProgress: Int,
     onTafsirPack: (String) -> Unit,
     onOpenGestures: () -> Unit,
+    bookmarksCount: Int,
+    onOpenBookmarks: () -> Unit,
     packLine: String,
     onReinstallPack: () -> Unit,
     keepScreenOn: Boolean,
@@ -1847,6 +1849,9 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
+                // المقترح 10: لائحة الصفحات المحفوظة.
+                SettingsRow("العلامات", pal, "الصفحات المحفوظة: الاسم وأول سطر ورقم الصفحة.",
+                    control = { SettingsAction(if (bookmarksCount == 0) "عرض" else "عرض (${westernNumber(bookmarksCount)})", pal) { onOpenBookmarks() } })
                 // المقترح 9: وضع القراءة. التكبير (المقترح 11) ما تبناش، فالصف كيقول الوضع
                 // الحالي بلا ما يخترع خيار ما كاينش.
                 SettingsRow("وضع القراءة", pal, "الوضع الحالي: صفحة كاملة.",
