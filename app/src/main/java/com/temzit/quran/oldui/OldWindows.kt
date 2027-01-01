@@ -999,7 +999,7 @@ internal fun HizbPickerWindow(
                             // Narrower than the full dialog width: about 60%, centred, but never narrower than 180dp so the labels fit.
                             // ارتفاع الدولاب = 5 × WheelItemHeight (52dp) بالضبط. القيمة فردية، فالحزب المختار كيبقى فوسط
                             // الدولاب و كيبقى فوقو و تحتو عدد صحيح من الأرقام: ما كيتقطع حتى حزب فالحافة.
-                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 7)) {
+                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 6)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
@@ -1025,7 +1025,7 @@ internal fun HizbPickerWindow(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
                             if (start != null) {
                                 // بلا اسم السورة: هو دابا فوق. هنا غير رقم الآية و رقم الصفحة.
                                 com.temzit.quran.PickerBottom(start.number, start.page)

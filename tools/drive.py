@@ -885,6 +885,8 @@ def s_surah_font():
         raise RuntimeError("the «الحزب» label is still under the ruler")
     if not any("سورة" in t for t in texts):
         raise RuntimeError("the hizb sheet lost its surah line")
+    if find(["انتقال"], 3) is None:
+        raise RuntimeError("the «انتقال» button is pushed out of the hizb sheet")
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1.2)
     # 3) نافذة موضوعات السورة: العنوان بخط الأسماء
