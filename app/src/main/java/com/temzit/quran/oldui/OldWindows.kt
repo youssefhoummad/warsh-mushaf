@@ -971,9 +971,11 @@ internal fun HizbPickerWindow(
                                 Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                                     .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
-                            // اسم السورة فوق سطر النص، بخط أسماء السور (طلب المستخدم).
-                            SurahAyahLine(name = surahName, number = surahNumber, before = "سورة ", after = "",
-                                color = pal.accent, fontSize = 17.sp, modifier = Modifier.fillMaxWidth())
+                            // اسم السورة فوق سطر النص، بخط أسماء السور. الخط كيرسم «سورة الفاتحة»
+                            // كاملة ف الزخرفة، فما كنزيدش «سورة» وحدها (كانت كتقرا مرتين). و الحجم
+                            // صغير على نص الآية (22sp) كيما بغى المستخدم.
+                            SurahNameText(surahName, surahNumber, color = pal.accent, fontSize = 18.sp,
+                                modifier = Modifier.fillMaxWidth())
                             // أول سطر من نص الحزب تحتو، بنفس معالجة سطر بداية الصفحة ف نافذة الصفحة:
                             // نفس الخط و نفس الحجم و نفس التوسيط و نفس الحد (سطرين).
                             Text(preview, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -1100,7 +1102,7 @@ internal fun PagePickerWindow(
             }
         }
         // اسم السورة بخط أسماء السور، كما ف زخرفة الصفحة و ف لائحة السور (طلب المستخدم).
-        SurahNameText(surahName, surahNumber, color = pal.muted, fontSize = 20.sp,
+        SurahNameText(surahName, surahNumber, color = pal.muted, fontSize = 18.sp,
             modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

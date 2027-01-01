@@ -146,8 +146,8 @@ internal fun SurahThemesWindow(surahName: String, surahNumber: Int, onDismiss: (
     WindowLayer(onDismiss = onDismiss) { win ->
         WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 20.dp, vertical = 4.dp)) {
-                SurahAyahLine(name = surahName, number = surahNumber, before = "سورة ", after = "",
-                    color = pal.accent, fontSize = 20.sp, modifier = Modifier.fillMaxWidth())
+                SurahNameText(surahName, surahNumber, color = pal.accent, fontSize = 18.sp,
+                    modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
                 if (info == null || info.isEmpty) {
                     Text("لا توجد موضوعات محفوظة لهذه السورة.", color = pal.muted, fontSize = 15.sp,

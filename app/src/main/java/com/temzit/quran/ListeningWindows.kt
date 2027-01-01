@@ -95,7 +95,7 @@ internal fun DownloadsWindow(
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 SurahAyahLine(name = surahName(number), number = number,
-                                    before = "سورة ", after = "", color = pal.ink,
+                                    before = "", after = "", color = pal.ink,
                                     fontSize = 16.sp, center = false)
                                 Text("${reciter.name} · ${formatSize(bytes)}", color = pal.muted, fontSize = 12.5.sp,
                                     fontFamily = AppType.ui, modifier = Modifier.padding(top = 2.dp))

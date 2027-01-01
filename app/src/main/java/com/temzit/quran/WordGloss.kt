@@ -72,7 +72,7 @@ internal fun GlossWindow(word: String, surahName: String, surahNumber: Int, ayah
         WindowSurface(win, "", bottomPad = 0.dp, wrapContent = true) {
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 20.dp, vertical = 4.dp)) {
                 // اسم السورة بخط أسماء السور، و الباقي بخط الواجهة.
-                SurahAyahLine(name = surahName, number = surahNumber, before = "سورة ",
+                SurahAyahLine(name = surahName, number = surahNumber, before = "",
                     after = " - الآية $ayahNumber", color = pal.muted, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth(), center = false)
                 Spacer(Modifier.height(6.dp))
