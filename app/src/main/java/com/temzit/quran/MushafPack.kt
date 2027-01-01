@@ -62,13 +62,29 @@ object MushafPack {
         data class Failed(val message: String) : InstallResult()
     }
 
+    /**
+     * تثبيت من ملف منزّل داخل التطبيق (المقترح 2: زر «تنزيل حزمة المصحف»).
+     * نفس المسار بالضبط: فك الضغط، التحقق، ثم التبديل.
+     */
+    fun installFromZipFile(ctx: Context, file: File): InstallResult {
+        val input = runCatching { file.inputStream() }.getOrNull()
+            ?: return InstallResult.Failed("تعذر فتح الحزمة المنزلة")
+        return input.use { installStream(ctx, it) }
+    }
+
     /** ينسخ الحزمة إلى مجلد مؤقت، يتحقق منها، ثم يبدلها. لا يمس الحزمة القديمة إذا فشل التحقق. */
     fun install(ctx: Context, uri: Uri): InstallResult {
+        val input = runCatching { ctx.contentResolver.openInputStream(uri) }.getOrNull()
+            ?: return InstallResult.Failed("تعذر فتح الملف المختار")
+        return input.use { installStream(ctx, it) }
+    }
+
+    private fun installStream(ctx: Context, input: java.io.InputStream): InstallResult {
         val tmp = File(ctx.cacheDir, "pack_tmp")
         tmp.deleteRecursively()
         if (!tmp.mkdirs()) return InstallResult.Failed("تعذر إنشاء مجلد مؤقت")
         try {
-            ctx.contentResolver.openInputStream(uri)?.use { input ->
+            run {
                 ZipInputStream(input.buffered()).use { zip ->
                     var entry = zip.nextEntry
                     while (entry != null) {
@@ -85,7 +101,7 @@ object MushafPack {
                         entry = zip.nextEntry
                     }
                 }
-            } ?: return InstallResult.Failed("تعذر فتح الملف المختار")
+            }
         } catch (e: Exception) {
             tmp.deleteRecursively()
             return InstallResult.Failed("تعذر قراءة الحزمة: ${e.message ?: "خطأ"}")

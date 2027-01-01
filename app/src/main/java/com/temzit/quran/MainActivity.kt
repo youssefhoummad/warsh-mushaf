@@ -155,8 +155,19 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) installPack(uri)
     }
 
-    /** أول تشغيل: لا حزمة بعد، فالشاشة كلها دعوة واحدة لتثبيتها. */
-    private fun showPackInstaller(status: String? = null) {
+    /**
+     * أول تشغيل: لا حزمة بعد.
+     * المقترح 2: زر تنزيل داخل التطبيق (بالحجم و شريط تقدم)، و «تثبيت من ملف» خيار ثاني،
+     * و رسالة فشل واحدة مفهومة مع «تفاصيل» للنص التقني.
+     */
+    private var packProgressBar: android.widget.ProgressBar? = null
+    private var packProgressText: TextView? = null
+    private var packStatusText: TextView? = null
+    private var packDetailsButton: TextView? = null
+    private var packTechnical: String? = null
+
+    private fun showPackInstaller(status: String? = null, technical: String? = null) {
+        packTechnical = technical
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -168,21 +179,96 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
         root.addView(text("تُثبَّت حزمة المصحف (الخطوط والصفحات) مرة واحدة، ثم يُفتح المصحف مباشرة. تحديثات التطبيق لا تتطلب تنزيلها مرة أخرى.",
             17f, WarshPalette.muted).apply { gravity = Gravity.CENTER; setLineSpacing(dp(6).toFloat(), 1f) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)))
-        val button = text("تثبيت حزمة المصحف", 21f, WarshPalette.accent, true).apply {
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
+
+        // الزر الأول: التنزيل من داخل التطبيق، و الحجم مكتوب تحته.
+        val download = text("تنزيل حزمة المصحف", 21f, WarshPalette.accent, true).apply {
             gravity = Gravity.CENTER
-            // زر بمستطيل و زوايا مستديرة (كان بيضوي/كبسولة).
             background = GradientDrawable().apply {
                 setColor(WarshPalette.surahBadge)
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(14).toFloat()
             }
+            setOnClickListener { startPackDownload() }
+        }
+        root.addView(download, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+        root.addView(text("الحجم: ${PackDownload.sizeLabel()}", 14f, WarshPalette.muted).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)).apply { topMargin = dp(4) })
+
+        // شريط التقدم و نصه: كيبانو غير أثناء التنزيل.
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; visibility = View.GONE
+        }
+        packProgressBar = bar
+        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(10) })
+        val progressText = text("", 14f, WarshPalette.muted).apply { gravity = Gravity.CENTER; visibility = View.GONE }
+        packProgressText = progressText
+        root.addView(progressText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24)).apply { topMargin = dp(2) })
+
+        // الزر الثاني: التثبيت من ملف (كما كان)، بلا ما يكون هو الطريق الوحيد.
+        val fromFile = text("تثبيت من ملف", 17f, WarshPalette.strong, false).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0x00000000)
+                setStroke(dp(1), WarshPalette.muted)
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+            }
             setOnClickListener { pickPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
         }
-        root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(12) })
-        root.addView(text(status ?: "", 15f, WarshPalette.muted).apply { gravity = Gravity.CENTER; setLineSpacing(dp(4).toFloat(), 1f) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(90)).apply { topMargin = dp(14) })
+        root.addView(fromFile, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(10) })
+
+        // الحالة: جملة واحدة. التفصيل التقني وراء «تفاصيل».
+        val statusText = text(status ?: "", 15f, WarshPalette.muted).apply { gravity = Gravity.CENTER; setLineSpacing(dp(4).toFloat(), 1f) }
+        packStatusText = statusText
+        root.addView(statusText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(12) })
+        val details = text("تفاصيل", 13f, WarshPalette.accent, false).apply {
+            gravity = Gravity.CENTER
+            visibility = if (technical == null) View.GONE else View.VISIBLE
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("تفاصيل")
+                    .setMessage(packTechnical ?: "")
+                    .setPositiveButton("إغلاق", null)
+                    .show()
+            }
+        }
+        packDetailsButton = details
+        root.addView(details, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
         setContentView(root)
+    }
+
+    /** التنزيل من داخل التطبيق: تقدم بالبايت، ثم نفس مسار التثبيت الصارم. */
+    private fun startPackDownload() {
+        packProgressBar?.visibility = View.VISIBLE
+        packProgressText?.visibility = View.VISIBLE
+        packStatusText?.text = "جارٍ التنزيل…"
+        packDetailsButton?.visibility = View.GONE
+        Thread {
+            val outcome = PackDownload.downloadAndInstall(this) { done, total ->
+                runOnUiThread {
+                    if (total > 0) {
+                        packProgressBar?.progress = ((done * 100) / total).toInt()
+                        packProgressText?.text = "جارٍ التنزيل… ${done / (1024 * 1024)} من ${total / (1024 * 1024)} م.ب"
+                    } else {
+                        packProgressText?.text = "جارٍ التنزيل… ${done / (1024 * 1024)} م.ب"
+                    }
+                }
+            }
+            runOnUiThread {
+                packProgressBar?.visibility = View.GONE
+                packProgressText?.visibility = View.GONE
+                if (outcome.ok) {
+                    packStatusText?.text = "تم تثبيت حزمة المصحف."
+                    startActivity(Intent(this, ComposeMushafActivity::class.java))
+                    finish()
+                } else {
+                    packStatusText?.text = outcome.friendly
+                    packTechnical = outcome.detail
+                    packDetailsButton?.visibility = if (outcome.detail == null) View.GONE else View.VISIBLE
+                }
+            }
+        }.start()
     }
 
     /** نوع الحزمة من بيانها: «tafsir» ولا حزمة مصحف. كنقرو البيان قبل أي تحقق. */
@@ -228,7 +314,10 @@ class MainActivity : AppCompatActivity() {
                         startActivity(Intent(this, ComposeMushafActivity::class.java))
                         finish()
                     }
-                    is MushafPack.InstallResult.Failed -> showPackInstaller("لم تُثبَّت الحزمة: ${result.message}")
+                    // المقترح 2: جملة واحدة مفهومة، و التفصيل التقني («ملف ناقص في الحزمة: …»)
+                    // كيبان غير ف «تفاصيل».
+                    is MushafPack.InstallResult.Failed -> showPackInstaller(
+                        "الملف المختار ليس حزمة مصحف صالحة.", result.message)
                 }
             }
         }.start()
