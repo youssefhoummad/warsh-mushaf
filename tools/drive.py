@@ -1449,8 +1449,10 @@ def s_tafsir():
             # من الحزمة: النص كيبان دغيا، بلا «جارٍ تحميل».
             time.sleep(3.5)
             shot("56-tafsir-%s-offline" % tag)
-            if find(["من حزمة التفسير المحلية"], 4) is None:
-                raise RuntimeError("window for %s is not reading from the pack" % spec)
+            # «من حزمة التفسير المحلية» تحيدت من النافذة (طلب المستخدم)، فالحكم على المحتوى:
+            # خاص النص يبان بلا «جارٍ تحميل» و بلا خطأ شبكة.
+            if find(["جارٍ تحميل"], 1) is not None:
+                raise RuntimeError("window for %s is still loading" % spec)
             if find(["تعذر تحميل التفسير"], 2) is not None:
                 raise RuntimeError("offline window for %s shows the network error" % spec)
             ink = ink_in(os.path.join(SHOTS, "56-tafsir-%s-offline.png" % tag), lo=0.30, hi=0.75, xlo=0.10, xhi=0.90)
@@ -1594,8 +1596,8 @@ def s_tafsir_marks():
             raise RuntimeError("tafsir button not found for 60:1")
         tap_node(btn)
         time.sleep(3.5)
-        if find(["من حزمة التفسير المحلية"], 4) is None:
-            raise RuntimeError("97:1 is not reading from the pack")
+        if find(["جارٍ تحميل"], 1) is not None:
+            raise RuntimeError("97:1 is still loading")
         w, h = screen()
         best = (0, 0)
         for i in range(4):

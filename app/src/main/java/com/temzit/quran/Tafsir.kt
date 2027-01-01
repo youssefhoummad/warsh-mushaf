@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.temzit.quran.oldui.AppType
+import com.temzit.quran.oldui.westernNumber
 import com.temzit.quran.oldui.Ayah
 import com.temzit.quran.oldui.CloseGlyph
 import com.temzit.quran.oldui.LocalPalette
@@ -433,13 +434,16 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)) {
                 // العنوان: المصدر ف الوسط، زر الإغلاق ف الطرف.
-                Box(Modifier.fillMaxWidth().height(44.dp)) {
+                Box(Modifier.fillMaxWidth().height(66.dp)) {
                     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("تفسير الآية", color = pal.gold, fontSize = 17.sp,
+                        // العنوان كيحمل رقم الآية المفتوحة (طلب المستخدم).
+                        Text("تفسير الآية ${westernNumber(state.number)}", color = pal.gold, fontSize = 17.sp,
                             fontWeight = FontWeight.Bold, fontFamily = AppType.ui)
-                        SurahAyahLine(name = state.surahName, number = state.surah,
-                            before = "", after = "، الآية ${state.number}",
-                            color = pal.muted, fontSize = 13.sp)
+                        // تحت العنوان: اسم السورة ف الزخرفة وحدو، بلا «الآية N»، و بمساحة حوله.
+                        Spacer(Modifier.height(6.dp))
+                        SurahNameText(state.surahName, state.surah, color = pal.muted, fontSize = 18.sp,
+                            modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(6.dp))
                     }
                     Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape)
                         .clickable { state.close() }, contentAlignment = Alignment.Center) {
@@ -451,12 +455,6 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                     Text(state.quarterLine, color = pal.accent, fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold, fontFamily = AppType.ui,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
-                }
-                // من وين جاء النص: الحزمة المحلية ولا الشبكة.
-                if (state.fromPack) {
-                    Text("من حزمة التفسير المحلية", color = pal.muted, fontSize = 11.sp,
-                        fontFamily = AppType.ui, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
                 }
                 // إلا ما كانش شرح بالضبط لهاد الآية، كنقولو عند شمن آية وقف — ماشي نسكتو
                 // و نخليوه يحسب راسو ف بداية السورة.
@@ -575,18 +573,10 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                                 tafsirScroll.scrollTo(lr.getLineTop(line).toInt())
                                 state.landedAyah = targetSpan?.ayah ?: 0
                             }
-                            Text(body, color = pal.ink, fontSize = 16.sp, lineHeight = 28.sp,
+                            Text(body, color = pal.ink, fontSize = 16.sp, lineHeight = 30.sp,
                                 fontFamily = AppType.ui, textAlign = TextAlign.Justify,
                                 onTextLayout = { tafsirLayout = it },
                                 modifier = Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(14.dp))
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.divider))
-                            Spacer(Modifier.height(8.dp))
-                            // المصدر: الكتاب و صاحبه و الموقع، ظاهرين مع النص ماشي مخبيين.
-                            Text("«التيسير في أحاديث التفسير» لمحمد المكي الناصري، من موقع quranpedia.net",
-                                color = pal.muted, fontSize = 12.sp, lineHeight = 19.sp,
-                                fontFamily = AppType.ui, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
                         }
                     }
                     Spacer(Modifier.height(10.dp))
