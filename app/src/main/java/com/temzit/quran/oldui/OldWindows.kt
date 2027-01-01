@@ -95,7 +95,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberUpdatedState
+import com.temzit.quran.HizbInfo
 import com.temzit.quran.MushafPageView
+import com.temzit.quran.MushafRepository
 import com.temzit.quran.SurahAyahLine
 import com.temzit.quran.SurahNameText
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -545,7 +547,8 @@ internal object WheelTick {
         // outlives the window. A failure here is counted as a failure now, so a phone where the generator cannot be made
         // shows up as no sound instead of a rising counter with silence behind it.
         val sounded = runCatching {
-            val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60)
+            // 40 من 100 بدل 60: نفس النغمة و نفس المدة، غير أخف (طلب المستخدم).
+            val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 40)
             t.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 12)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { t.release() } }, 150)
         }.isSuccess
@@ -941,20 +944,35 @@ internal fun SurahPickerWindow(
 @Composable
 internal fun HizbPickerWindow(
     drag: DragDismissState,
-    target: Int,
+    initial: Int,
     bookmark: Int,
-    start: Ayah?,
-    surahName: String,
-    surahNumber: Int,
-    preview: String,
+    hizbs: List<HizbInfo>,
     font: FontFamily?,
-    onTarget: (Int) -> Unit,
-    onToggleBookmark: () -> Unit,
+    onToggleBookmark: (Int) -> Unit,
     onGo: (Ayah) -> Unit,
     onClose: () -> Unit,
 ) {
-    val pal = LocalPalette.current
+    // الحزب المختار كيتعاش ف هاد النافذة وحدها: النافذة اللي برا ما كتبدلش حالتها مع كل خطوة
+    // ديال الدولاب، فالدولاب كيتحرك و ما كيتعاودش رسم النافذة كاملة (كان كيبرّق).
+    var target by remember { mutableIntStateOf(initial) }
+    val start = hizbs.getOrNull(target - 1)?.let { h ->
+        // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
+        Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
+    }
+    val surahName = start?.surahName.orEmpty()
+    val surahNumber = start?.surah ?: 0
+    // نص أول سطر من الحزب: كيتقرا مرة ف الخلفية و كيتبدل غير فاش الدولاب كيوقف، ماشي مع كل خطوة.
     val context = androidx.compose.ui.platform.LocalContext.current
+    var preview by remember { mutableStateOf("") }
+    LaunchedEffect(target) {
+        preview = ""
+        kotlinx.coroutines.delay(260)
+        val h = hizbs.getOrNull(target - 1) ?: return@LaunchedEffect
+        preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { MushafRepository.ayahText(context, h.surah, h.ayah) }.getOrDefault("")
+        }
+    }
+    val pal = LocalPalette.current
     // Laid out left to right on every phone.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 22.dp, vertical = 18.dp)
@@ -962,7 +980,7 @@ internal fun HizbPickerWindow(
                             Box(Modifier.fillMaxWidth().height(56.dp)) {
                                 // Reference mark for this hizb: saves it (the wheel then shows the mark beside its name). 48 dp touch target.
                                 Box(Modifier.align(Alignment.CenterStart).size(48.dp).clip(CircleShape)
-                                    .clickable { onToggleBookmark() }
+                                    .clickable { onToggleBookmark(target) }
                                     .semantics { contentDescription = if (target == bookmark) "إزالة علامة الحزب" else "حفظ الحزب" },
                                     contentAlignment = Alignment.Center) {
                                     BookmarkGlyph(target == bookmark, Modifier.size(30.dp))
@@ -971,17 +989,9 @@ internal fun HizbPickerWindow(
                                 Box(Modifier.align(Alignment.CenterEnd).size(46.dp).clip(CircleShape)
                                     .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
                             }
-                            // اسم السورة فوق سطر النص، بخط أسماء السور. الخط كيرسم «سورة الفاتحة»
-                            // كاملة ف الزخرفة، فما كنزيدش «سورة» وحدها (كانت كتقرا مرتين). و الحجم
-                            // صغير على نص الآية (22sp) كيما بغى المستخدم.
-                            SurahNameText(surahName, surahNumber, color = pal.accent, fontSize = 18.sp,
-                                modifier = Modifier.fillMaxWidth())
-                            // أول سطر من نص الحزب تحتو، بنفس معالجة سطر بداية الصفحة ف نافذة الصفحة:
-                            // نفس الخط و نفس الحجم و نفس التوسيط و نفس الحد (سطرين).
-                            Text(preview, modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                color = pal.strong, fontSize = 22.sp, lineHeight = 36.sp,
-                                fontFamily = AppType.quran(font), textAlign = TextAlign.Center,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            // نفس الجزء المشترك ديال نافذة الصفحة: اسم السورة ف الزخرفة، و سطر
+                            // البداية تحتو (سطرين على الأكثر).
+                            com.temzit.quran.PickerTop(surahName, surahNumber, preview, font)
                             // العجلة في الوسط: فراغ مرن فوقها وآخر تحتها، فيتوسطها الفراغ بين الرأس والأزرار.
                             Spacer(Modifier.weight(1f))
                             // The hizb ruler: hizbs only, top to bottom from hizb 1 to hizb 60. Ticks at the ends look smaller and fainter.
@@ -989,24 +999,22 @@ internal fun HizbPickerWindow(
                             // Narrower than the full dialog width: about 60%, centred, but never narrower than 180dp so the labels fit.
                             // ارتفاع الدولاب = 5 × WheelItemHeight (52dp) بالضبط. القيمة فردية، فالحزب المختار كيبقى فوسط
                             // الدولاب و كيبقى فوقو و تحتو عدد صحيح من الأرقام: ما كيتقطع حتى حزب فالحافة.
-                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 5)) {
+                            BoxWithConstraints(Modifier.fillMaxWidth().height(WheelItemHeight * 7)) {
                                 val wheelWidth = (maxWidth * 0.6f).coerceAtLeast(180.dp).coerceAtMost(maxWidth)
-                                // رقم الحزب الصغير حدا الدولاب من اليسار (ماشي ف حافة النافذة)،
-                                // ف محاذاة الصف المختار: وسط الدولاب.
-                                val sideGap = ((maxWidth - wheelWidth) / 2 - 26.dp).coerceAtLeast(0.dp)
-                                Text(westernNumber(target), color = pal.accent, fontSize = 14.sp,
-                                    fontFamily = AppType.ui, maxLines = 1,
-                                    modifier = Modifier.align(Alignment.CenterStart).offset(x = sideGap))
                                 VerticalWheel(value = target - 1, count = 60, ruler = true,
                                     modifier = Modifier.align(Alignment.TopCenter).width(wheelWidth).fillMaxHeight(),
-                                    onValueChange = { onTarget(it + 1) }) { v, centred ->
+                                    onValueChange = { target = it + 1 }) { v, centred ->
                                     val hizbColor = when {
                                         centred -> pal.accent
                                         (v + 1) == bookmark -> pal.gold
                                         else -> pal.ink
                                     }
-                                    // The saved hizb shows a filled reference mark beside its name, in the primary colour.
+                                    // الرقم كيتكتب مع كل صف و كيتحرك معاه (ماشي رقم واحد للصف المختار)،
+                                    // و الإشارة المرجعية كتبقى حدا الاسم.
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                        Text(westernNumber(v + 1), color = hizbColor, fontSize = 12.sp,
+                                            fontFamily = AppType.ui, maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.width(8.dp))
                                         Text(hizbOrdinal(v + 1), color = hizbColor, fontSize = 20.sp,
                                             fontWeight = if (centred) FontWeight.Bold else FontWeight.Normal,
                                             fontFamily = AppType.ui, maxLines = 1, softWrap = false)
@@ -1020,10 +1028,7 @@ internal fun HizbPickerWindow(
                             Spacer(Modifier.height(10.dp))
                             if (start != null) {
                                 // بلا اسم السورة: هو دابا فوق. هنا غير رقم الآية و رقم الصفحة.
-                                Text("الآية ${westernNumber(start.number)} - صفحة ${westernNumber(start.page)}",
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    color = pal.muted, fontSize = 15.sp, fontFamily = AppType.ui,
-                                    textAlign = TextAlign.Center)
+                                com.temzit.quran.PickerBottom(start.number, start.page)
                             } else {
                                 Text("غير متوفر", modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                     color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)
@@ -1058,6 +1063,7 @@ internal fun PagePickerWindow(
     preview: String,
     surahName: String,
     surahNumber: Int,
+    firstAyah: Int,
     bookmarked: Boolean,
     bookmarks: Set<Int>,
     pageTotal: Int,
@@ -1082,28 +1088,13 @@ internal fun PagePickerWindow(
         // المحتوى (المعاينة + الدولاب + «الصفحة N» + السورة) متوسّط عموديا بين الشريط العلوي وزر الانتقال،
         // والدولاب كيجي ف وسط النافذة. القياسات والألوان ديال الدولاب ما تمسّاتش.
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
-        Text(preview, modifier = Modifier.fillMaxWidth(),
-            color = pal.strong, fontSize = 22.sp, lineHeight = 36.sp, fontFamily = AppType.quran(font),
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // نفس ترتيب نافذة الحزب: اسم السورة فوق، سطر البداية تحتو (سطرين على الأكثر).
+        com.temzit.quran.PickerTop(surahName, surahNumber, preview, font)
         Spacer(Modifier.height(14.dp))
         PageRuler(target, bookmarks) { onTarget(it) }
         Spacer(Modifier.height(12.dp))
-        // «الصفحة 47»: the word first, the number after it, on a line whose direction is fixed to RTL so the word is
-        // the rightmost thing and the number sits to its left.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Text("الصفحة", color = pal.accent, fontSize = 24.sp, fontFamily = AppType.ui,
-                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
-                    modifier = Modifier.alignByBaseline())
-                Spacer(Modifier.width(6.dp))
-                Text(westernNumber(target), color = pal.accent, fontSize = 21.sp, fontFamily = AppType.ui,
-                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
-                    modifier = Modifier.alignByBaseline())
-            }
-        }
-        // اسم السورة بخط أسماء السور، كما ف زخرفة الصفحة و ف لائحة السور (طلب المستخدم).
-        SurahNameText(surahName, surahNumber, color = pal.muted, fontSize = 18.sp,
-            modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
+        // تحت النافذة: رقم الآية و رقم الصفحة، بنفس سطر نافذة الحزب.
+        com.temzit.quran.PickerBottom(firstAyah, target)
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // السهمان معكوسان: كل جهة تشير في الاتجاه الذي تتحرك فيه.

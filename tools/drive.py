@@ -871,6 +871,11 @@ def s_surah_font():
         raise RuntimeError("hizb tab not found")
     time.sleep(1.6)
     shot("73-hizb-sheet-number")
+    # وسط السحب: الدولاب كيتحرك و الأرقام كتتحرك مع الصفوف.
+    w1, h1 = screen()
+    swipe(w1 // 2, int(h1 * 0.62), w1 // 2, int(h1 * 0.52), 900)
+    shot("73b-hizb-wheel-midscroll")
+    time.sleep(1.5)
     texts = [n["text"].strip() for n in nodes(dump()) if n["text"].strip()]
     if not any(t.isdigit() for t in texts):
         raise RuntimeError("the hizb sheet has no number beside the ruler: %r" % texts[:12])

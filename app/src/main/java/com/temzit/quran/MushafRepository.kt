@@ -149,6 +149,16 @@ object MushafRepository {
     fun hasText(ctx: Context): Boolean = java.io.File(MushafPack.dir(ctx), "quran_text.json").isFile
 
     private var ayahTexts: Map<Long, String>? = null
+    private var pageFirstAyah: Map<Int, Int>? = null
+
+    /** رقم أول آية ف صفحة (الترتيب ديال النص هو ترتيب المصحف). */
+    fun firstAyahOfPage(ctx: Context, page: Int): Int {
+        val idx = pageFirstAyah ?: LinkedHashMap<Int, Int>().also { m ->
+            for (a in loadAyahs(ctx)) if (!m.containsKey(a.page)) m[a.page] = a.number
+            pageFirstAyah = m
+        }
+        return idx[page] ?: 0
+    }
 
     /** نص آية واحدة من غير ما نعاودو نقراو الملف كامل ف كل مرة (كيتبنى مرة ف الخلفية). */
     fun ayahText(ctx: Context, surah: Int, ayah: Int): String {

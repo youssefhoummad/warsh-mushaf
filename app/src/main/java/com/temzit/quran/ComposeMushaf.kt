@@ -771,48 +771,39 @@ fun ComposeMushaf(
                                         onClose = { window = "" },
                                     )
                                     "الحزب" -> {
-                                        val target = hizbTarget
-                                        val hizbInfo = hizbs.getOrNull(target - 1)
-                                        // أول سطر من نص الحزب: نص أول آية فيه (البسملة ف أول حزب).
-                                        var hizbPreview by remember(hizbInfo?.surah, hizbInfo?.ayah) {
-                                            mutableStateOf("")
-                                        }
-                                        LaunchedEffect(hizbInfo?.surah, hizbInfo?.ayah) {
-                                            val h = hizbInfo ?: return@LaunchedEffect
-                                            hizbPreview = withContext(Dispatchers.Default) {
-                                                runCatching {
-                                                    MushafRepository.ayahText(context, h.surah, h.ayah)
-                                                }.getOrDefault("")
-                                            }
-                                        }
+                                        // النافذة كتملك الحزب المختار من بعد ما كتحل: هكذا الدولاب كيتحرك
+                                        // بلا ما تتبدل حالة الشاشة كاملة مع كل خطوة.
                                         HizbPickerWindow(
                                             drag = drag,
-                                            target = target,
+                                            initial = hizbTarget,
                                             bookmark = bookmarkHizb,
-                                            start = hizbInfo?.let { h ->
-                                                // أول حزب كيبدا من البسملة (آية 0 فالنص)، و العرض كيبدا من الآية 1.
-                                                Ayah(h.surah, h.surahName, maxOf(1, h.ayah), "", h.page, h.number)
-                                            },
-                                            surahName = hizbInfo?.surahName.orEmpty(),
-                                            surahNumber = hizbInfo?.surah ?: 0,
-                                            preview = hizbPreview,
+                                            hizbs = hizbs,
                                             font = listFont,
-                                            onTarget = { hizbTarget = it },
-                                            onToggleBookmark = {
+                                            onToggleBookmark = { hizb ->
                                                 // علامة واحدة للحزب، كما في التطبيق السابق: ضغطها مرة أخرى يرفعها.
-                                                bookmarkHizb = if (bookmarkHizb == target) 0 else target
+                                                bookmarkHizb = if (bookmarkHizb == hizb) 0 else hizb
                                                 prefs.edit().putInt("bookmark_hizb", bookmarkHizb).apply()
                                             },
                                             onGo = { ayah -> scope.launch { pagerState.scrollToPage(ayah.page - 1) }; window = "" },
                                             onClose = { window = "" },
                                         )
                                     }
-                                    else -> PagePickerWindow(
+                                    else -> {
+                                    // رقم أول آية ف الصفحة اللي كنعرضوها، لسطر «الآية N - صفحة M» تحت النافذة.
+                                    var pageFirstAyah by remember(pageTarget) { mutableIntStateOf(0) }
+                                    LaunchedEffect(pageTarget) {
+                                        pageFirstAyah = withContext(Dispatchers.Default) {
+                                            runCatching { MushafRepository.firstAyahOfPage(context, pageTarget) }
+                                                .getOrDefault(0)
+                                        }
+                                    }
+                                    PagePickerWindow(
                                         drag = drag,
                                         target = pageTarget,
                                         preview = pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty(),
                                         surahName = pageMeta.getOrNull(pageTarget - 1)?.surahName.orEmpty(),
                                         surahNumber = pageMeta.getOrNull(pageTarget - 1)?.surah ?: 0,
+                                        firstAyah = pageFirstAyah,
                                         bookmarked = pageTarget in bookmarkPages,
                                         bookmarks = bookmarkPages,
                                         pageTotal = pages.size,
@@ -827,6 +818,7 @@ fun ComposeMushaf(
                                         onGo = { p -> scope.launch { pagerState.scrollToPage(p - 1) }; window = "" },
                                         onClose = { window = "" },
                                     )
+                                    }
                                 }
                                 }
                             }
