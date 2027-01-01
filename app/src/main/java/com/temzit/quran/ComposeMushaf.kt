@@ -172,6 +172,9 @@ fun ComposeMushaf(
     var bookmarkPages by remember { mutableStateOf(loadBookmarkedPages(context)) }
     var bookmarkHizb by remember { mutableIntStateOf(loadBookmarkHizb(context)) }
     var chromeVisible by remember { mutableStateOf(true) }
+    // المقترح 3: بطاقة الإيماءات مرة وحدة ف أول فتح، و تلميح مرة وحدة عند أول إخفاء للشريطين.
+    var gesturesOpen by remember { mutableStateOf(!prefs.getBoolean("gestures_seen", false)) }
+    var barsHint by remember { mutableStateOf(false) }
     // الشريط السفلي عندو جوج وجوه: الوجه العادي (السورة/الصفحة/الحزب) و وجه السماع
     // (اللي كيتسمع، تشغيل/إيقاف، التكرار). السحب الأفقي على الشريط بوحدو كيبدل بيناتهم،
     // فالصفحة كتحافظ على لمساتها و سحبها كيف ما كان.
@@ -327,6 +330,11 @@ fun ComposeMushaf(
             if (now - lastToggleAt > 250) {
                 lastToggleAt = now
                 chromeVisible = !chromeVisible
+                // تلميح لمرة وحدة عند أول إخفاء: «لمسة أخرى تعيد الأشرطة».
+                if (!chromeVisible && !prefs.getBoolean("bars_hint_seen", false)) {
+                    prefs.edit().putBoolean("bars_hint_seen", true).apply()
+                    barsHint = true
+                }
             }
         }
     }
@@ -651,6 +659,7 @@ fun ComposeMushaf(
                                             },
                                             tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
                                             tafsirProgress = tafsirPackProgress,
+                                            onOpenGestures = { gesturesOpen = true },
                                             onTafsirPack = { title ->
                                                 if (tafsirPackBusyId != null) return@SettingsWindow
                                                 val offer = TafsirPacks.offers.firstOrNull { it.title == title }
@@ -859,6 +868,20 @@ fun ComposeMushaf(
                 }
                 }
                 }
+            }
+        }
+        // المقترح 3: بطاقة الإيماءات (مرة وحدة، و كتتخزن ملي كتسد) و التلميح القصير.
+        if (gesturesOpen) {
+            GesturesCard {
+                prefs.edit().putBoolean("gestures_seen", true).apply()
+                gesturesOpen = false
+            }
+        }
+        if (barsHint) {
+            BarsHint()
+            LaunchedEffect(barsHint) {
+                kotlinx.coroutines.delay(2200)
+                barsHint = false
             }
         }
         // المقترح 4: سطر واحد بدل أثر برمجي بالإنجليزية فوق المصحف. النص التقني غير داخل

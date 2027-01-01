@@ -1821,6 +1821,7 @@ internal fun SettingsWindow(
     tafsirBusyTitle: String?,
     tafsirProgress: Int,
     onTafsirPack: (String) -> Unit,
+    onOpenGestures: () -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
@@ -1842,6 +1843,9 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
+                // المقترح 3: البطاقة اللي كتشرح الإيماءات كتتعاود تتفتح من هنا.
+                SettingsRow("إيماءات القارئ", pal, "شرح اللمس والسحب والضغط المطول.",
+                    control = { SettingsAction("عرض", pal) { onOpenGestures() } })
             }
             Spacer(Modifier.height(18.dp))
             // الاستماع: القارئ و ما نُزّل من تلاوات. السورة كاملة، بلا اختيار مدى.
