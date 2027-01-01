@@ -25,6 +25,18 @@ sleep 10
 
 adb install -r "$APK" || { echo "the APK did not install"; exit 1; }
 
+# حزمة التفسير من الإصدار ديالها مباشرة، بلا ما نعتمدو على التنزيل من داخل التطبيق.
+if [ -n "${TAFSIR_PREINSTALL:-}" ]; then
+  gh release download tafsir-all-v5 --pattern 'tafsir-all-v5.zip' --dir . --clobber 2>/dev/null \
+    || curl -fL --retry 3 -o tafsir-all-v5.zip "https://github.com/youssefhoummad/warsh-mushaf/releases/download/tafsir-all-v5/tafsir-all-v5.zip"
+  rm -rf /tmp/tafsir_unz && mkdir -p /tmp/tafsir_unz && unzip -q tafsir-all-v5.zip -d /tmp/tafsir_unz
+  ls /tmp/tafsir_unz
+  adb push /tmp/tafsir_unz/. /data/local/tmp/tafsir_all/ >/dev/null
+  adb shell run-as com.temzit.quran mkdir -p files/tafsir_packs/all
+  adb shell run-as com.temzit.quran sh -c 'cp -r /data/local/tmp/tafsir_all/. files/tafsir_packs/all/'
+  adb shell run-as com.temzit.quran ls files/tafsir_packs/all
+fi
+
 if [ -n "${UI_STEPS:-}" ]; then
   ONLY="$UI_STEPS" python3 tools/drive.py "$APK" 2>&1 | tee shots/walk.log
   exit 0

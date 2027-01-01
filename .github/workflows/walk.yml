@@ -10,6 +10,10 @@ on:
         description: 'Pages to walk, comma separated (empty = all 604)'
         required: false
         default: ''
+      tafsir_preinstall:
+        description: 'Put the tafsir bundle in place before the UI steps (1 = yes)'
+        required: false
+        default: ''
       ui_steps:
         description: 'Comma separated UI steps to run instead of the page walk (empty = walk)'
         required: false
@@ -87,6 +91,7 @@ jobs:
           APK: ${{ github.workspace }}/app-walk.apk
           WALK_LIST: ${{ github.event.inputs.pages }}
           UI_STEPS: ${{ github.event.inputs.ui_steps }}
+          TAFSIR_PREINSTALL: ${{ github.event.inputs.tafsir_preinstall }}
         with:
           api-level: 34
           arch: x86_64
