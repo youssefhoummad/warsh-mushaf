@@ -904,6 +904,29 @@ def s_surah_font():
     time.sleep(1.0)
 
 
+def s_search_tap():
+    """الصفحة تحت البحث ما كتستقبلش اللمس: لمسة ف بلاصة خاوية ما كتحلش شرح كلمة."""
+    launch()
+    if find(["الحزب"], 60) is None:
+        raise RuntimeError("reader did not open")
+    if not tap_text(["بحث"], 15):
+        raise RuntimeError("search icon not found")
+    time.sleep(1.8)
+    w, h = screen()
+    for fy in (0.55, 0.70):
+        shell("input tap %d %d" % (int(w * 0.5), int(h * fy)))
+        time.sleep(1.2)
+    shot("75-search-empty-tap")
+    if find(["تفسير الآية"], 2) is not None:
+        raise RuntimeError("a window opened on the search page after a tap on its empty area")
+    if find(["بحث"], 3) is None:
+        raise RuntimeError("the search page closed itself on a tap")
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(1.2)
+    if find(["الحزب"], 8) is None:
+        raise RuntimeError("back did not return to the reader")
+
+
 def s_justify():
     """كل سطر كيتمدّد على العرض كامل: عطب صفحة 590 (سطر واقف قبل الهامش الأيسر)."""
     def page_shown(n):
@@ -1733,6 +1756,7 @@ def main():
     step("back-closes", s_back)
     step("gloss-trim", s_gloss_trim)
     step("surah-font", s_surah_font)
+    step("search-tap", s_search_tap)
     step("justify", s_justify)
     step("banner-pages", s_banner_pages)
     step("new-items", s_new_items)

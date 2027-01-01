@@ -154,7 +154,8 @@ object MushafRepository {
     /** رقم أول آية ف صفحة (الترتيب ديال النص هو ترتيب المصحف). */
     fun firstAyahOfPage(ctx: Context, page: Int): Int {
         val idx = pageFirstAyah ?: LinkedHashMap<Int, Int>().also { m ->
-            for (a in loadAyahs(ctx)) if (!m.containsKey(a.page)) m[a.page] = a.number
+            // آية 0 هي البسملة ف أول الفاتحة، ماشي آية: ما كتتحسبش.
+            for (a in loadAyahs(ctx)) if (a.number > 0 && !m.containsKey(a.page)) m[a.page] = a.number
             pageFirstAyah = m
         }
         return idx[page] ?: 0

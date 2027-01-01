@@ -300,7 +300,10 @@ internal fun SearchSheet(
             hadFocus = false
         }
     }
-    Column(Modifier.fillMaxSize().background(pal.bg)) {
+    // الشاشة كتسد الصفحة: كل لمسة كتوقف هنا، حتى فالبلاصة الخاوية. بلا هاد السطر اللمسة
+    // كتعدي للصفحة اللي تحت (AndroidView) و كتحل شرح كلمة على شاشة ما فيها حتى كلمة.
+    Column(Modifier.fillMaxSize().background(pal.bg)
+        .pointerInput(Unit) { detectTapGestures { } }) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             // الرأس: سهم الرجوع ف اليمين و «بحث» حده.
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
