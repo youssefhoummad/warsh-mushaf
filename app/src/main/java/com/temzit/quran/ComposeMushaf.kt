@@ -175,6 +175,19 @@ fun ComposeMushaf(
     // المقترح 3: بطاقة الإيماءات مرة وحدة ف أول فتح، و تلميح مرة وحدة عند أول إخفاء للشريطين.
     var gesturesOpen by remember { mutableStateOf(!prefs.getBoolean("gestures_seen", false)) }
     var barsHint by remember { mutableStateOf(false) }
+    // المقترح 9: «إبقاء الشاشة مضاءة». الافتراضي مطفي، و كيتطبق دغيا على النافذة.
+    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    // سطر حزمة المصحف ف الإعدادات: الحالة و الحجم على الديسك.
+    val packLine = remember {
+        if (!MushafPack.isInstalled(context)) "غير مثبتة"
+        else "مثبتة · " + formatSize(MushafPack.dir(context).walkTopDown().filter { it.isFile }.sumOf { it.length() })
+    }
+    androidx.compose.runtime.DisposableEffect(keepScreenOn) {
+        val w = (context as? android.app.Activity)?.window
+        if (keepScreenOn) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { }
+    }
     // الشريط السفلي عندو جوج وجوه: الوجه العادي (السورة/الصفحة/الحزب) و وجه السماع
     // (اللي كيتسمع، تشغيل/إيقاف، التكرار). السحب الأفقي على الشريط بوحدو كيبدل بيناتهم،
     // فالصفحة كتحافظ على لمساتها و سحبها كيف ما كان.
@@ -660,6 +673,16 @@ fun ComposeMushaf(
                                             tafsirBusyTitle = TafsirPacks.offers.firstOrNull { it.id == tafsirPackBusyId }?.title,
                                             tafsirProgress = tafsirPackProgress,
                                             onOpenGestures = { gesturesOpen = true },
+                                            packLine = packLine,
+                                            onReinstallPack = {
+                                                context.startActivity(android.content.Intent(context, MainActivity::class.java)
+                                                    .putExtra("installer", true))
+                                            },
+                                            keepScreenOn = keepScreenOn,
+                                            onKeepScreenOn = { on ->
+                                                keepScreenOn = on
+                                                prefs.edit().putBoolean("keep_screen_on", on).apply()
+                                            },
                                             onTafsirPack = { title ->
                                                 if (tafsirPackBusyId != null) return@SettingsWindow
                                                 val offer = TafsirPacks.offers.firstOrNull { it.title == title }

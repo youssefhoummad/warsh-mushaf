@@ -1822,6 +1822,10 @@ internal fun SettingsWindow(
     tafsirProgress: Int,
     onTafsirPack: (String) -> Unit,
     onOpenGestures: () -> Unit,
+    packLine: String,
+    onReinstallPack: () -> Unit,
+    keepScreenOn: Boolean,
+    onKeepScreenOn: (Boolean) -> Unit,
     onOpenReciters: () -> Unit,
     onOpenDownloads: () -> Unit,
     onClose: () -> Unit,
@@ -1843,9 +1847,23 @@ internal fun SettingsWindow(
                     control = {
                         SettingsChoice(themeMode, listOf(THEME_LIGHT to "فاتح", THEME_DARK to "داكن", THEME_SYSTEM to "حسب الجهاز"), pal) { onThemeMode(it) }
                     })
+                // المقترح 9: وضع القراءة. التكبير (المقترح 11) ما تبناش، فالصف كيقول الوضع
+                // الحالي بلا ما يخترع خيار ما كاينش.
+                SettingsRow("وضع القراءة", pal, "الوضع الحالي: صفحة كاملة.",
+                    control = { })
+                // المقترح 9: إبقاء الشاشة مضاءة أثناء القراءة.
+                SettingsRow("إبقاء الشاشة مضاءة", pal, "الشاشة ما تنطفاش و أنت كتقرا.",
+                    control = { SettingsSwitch(keepScreenOn, pal) { onKeepScreenOn(it) } })
                 // المقترح 3: البطاقة اللي كتشرح الإيماءات كتتعاود تتفتح من هنا.
                 SettingsRow("إيماءات القارئ", pal, "شرح اللمس والسحب والضغط المطول.",
                     control = { SettingsAction("عرض", pal) { onOpenGestures() } })
+            }
+            Spacer(Modifier.height(18.dp))
+            // المقترح 9: صف حزمة المصحف. كان المسار الوحيد لتثبيت الحزمة هو أول تشغيل،
+            // و رسالة البحث كانت تطالب بحزمة جديدة و ما كاينش منين تجيبها بعد التثبيت.
+            SettingsSection("حزمة المصحف", pal) {
+                SettingsRow("حزمة المصحف", pal, packLine,
+                    control = { SettingsAction("إعادة التثبيت", pal) { onReinstallPack() } })
             }
             Spacer(Modifier.height(18.dp))
             // الاستماع: القارئ و ما نُزّل من تلاوات. السورة كاملة، بلا اختيار مدى.

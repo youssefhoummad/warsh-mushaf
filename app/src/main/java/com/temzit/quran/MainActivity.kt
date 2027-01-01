@@ -45,7 +45,9 @@ class MainActivity : AppCompatActivity() {
         tvPageValue = findViewById(R.id.tvPageValue)
         tvSurah = findViewById(R.id.tvSurah)
 
-        if (!MushafPack.isInstalled(this)) {
+        // المقترح 9: «إعادة التثبيت» من الإعدادات كتفتح هاد الشاشة حتى و الحزمة مثبتة.
+        val forceInstaller = intent?.getBooleanExtra("installer", false) == true
+        if (!MushafPack.isInstalled(this) || forceInstaller) {
             showPackInstaller()
             // تشخيص للـdebug: `am start ... --es pack /sdcard/MushafPack.zip` كيدير نفس اللي
             // كيدير زر التثبيت (نفس installPack)، باش الفحص يقدر يمر من مسار التثبيت بلا منتقي الملفات.
