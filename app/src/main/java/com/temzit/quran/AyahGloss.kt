@@ -198,7 +198,8 @@ internal fun rememberAyahGlossState(context: Context): AyahGlossState {
  * كتخرج، و الآية اللي كتستقر هي اللي كتتشرح: أول كلمة فيها كتتحل مشروحة و مظللة.
  */
 @Composable
-internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp, reciterKey: String) {
+internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui.unit.Dp, reciterKey: String,
+    onOpenTafsirSettings: () -> Unit = {}) {
     if (!state.open) return
     val pal = LocalPalette.current
     val context = LocalContext.current
@@ -306,7 +307,12 @@ internal fun AyahGlossHost(state: AyahGlossState, bottomPad: androidx.compose.ui
                 }
                 // تفسير الآية كاملة من الشبكة (Tafsir.kt): إضافة تحت الشرح، الشرح ما تبدلش.
                 val tafsirState = state.tafsir
-                if (tafsirState != null) TafsirButton { tafsirState.openFor(a) }
+                if (tafsirState != null) {
+                    val ctx = LocalContext.current
+                    val hasPack = remember(ctx) { TafsirPacks.installed(ctx).isNotEmpty() }
+                    val online = remember(ctx) { Connectivity.online(ctx) }
+                    TafsirButton(available = hasPack || online, onOpenSettings = onOpenTafsirSettings) { tafsirState.openFor(a) }
+                }
             }
         }
     }

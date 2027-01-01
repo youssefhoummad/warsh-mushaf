@@ -615,11 +615,13 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
 
 /** الزر اللي ف نافذة شرح الكلمة: «تفسير الآية». كيضاف تحت الشرح و ما كيبدلش فيه والو. */
 @Composable
-internal fun TafsirButton(onClick: () -> Unit) {
+internal fun TafsirButton(available: Boolean, onOpenSettings: () -> Unit, onClick: () -> Unit) {
     val pal = LocalPalette.current
     Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
         Text(
-            "تفسير الآية",
+            // المقترح 18: الزر كيقول حالته. «تفسير الآية» إلا كانت الحزمة مثبتة ولا كاين اتصال،
+            // و «(يتطلب اتصالًا)» إلا ما كان حتى واحد، و الضغطة كتمشي لقسم التفسير ف الإعدادات.
+            if (available) "تفسير الآية" else "تفسير الآية (يتطلب اتصالًا)",
             color = pal.accent,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
@@ -627,7 +629,7 @@ internal fun TafsirButton(onClick: () -> Unit) {
             modifier = Modifier
                 .clip(RoundedCornerShape(22.dp))
                 .border(1.dp, pal.accent.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
-                .clickable { onClick() }
+                .clickable { if (available) onClick() else onOpenSettings() }
                 .padding(horizontal = 24.dp, vertical = 8.dp),
         )
     }
