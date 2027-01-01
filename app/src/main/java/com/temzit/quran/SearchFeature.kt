@@ -88,6 +88,8 @@ internal fun SearchOverlay(
     state: SearchState,
     onOpenAyah: (Ayah) -> Unit,
     onWordTap: (Ayah, Int) -> Unit,
+    currentSurah: Int = 0,
+    currentSurahName: String = "",
 ) {
     if (state.open) {
         SearchSheet(
@@ -100,6 +102,8 @@ internal fun SearchOverlay(
             onPeek = { state.peek = it },
             onOpen = { ayah -> onOpenAyah(ayah) },
             onClose = { state.close() },
+            currentSurah = currentSurah,
+            currentSurahName = currentSurahName,
             peekOpen = state.peek != null,
         )
     }

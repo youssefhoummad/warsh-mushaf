@@ -599,6 +599,9 @@ fun ComposeMushaf(
                         state = search,
                         onOpenAyah = openAyah,
                         onWordTap = { a, offset -> gloss.open(a, offset) },
+                        // المقترح 6 (ج): نطاق «في السورة الحالية» كيحتاج السورة اللي كتقرا دابا.
+                        currentSurah = pageMeta.getOrNull(pagerState.currentPage)?.surah ?: 0,
+                        currentSurahName = pageMeta.getOrNull(pagerState.currentPage)?.surahName.orEmpty(),
                     )
 
                     // شرح كلمة من نافذة النظرة، فوق النص الموجود أصلاً (الصفحة ما كتتلمسش): WordGloss.kt.

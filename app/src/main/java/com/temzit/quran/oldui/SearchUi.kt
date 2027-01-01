@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -89,7 +90,10 @@ import java.io.File
  */
 @Composable
 internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loaded: Boolean, loadError: String, font: FontFamily?,
-                              bottomPad: Dp, modifier: Modifier = Modifier, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
+                              bottomPad: Dp, modifier: Modifier = Modifier, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit,
+                              currentSurah: Int = 0, currentSurahName: String = "") {
+    // المقترح 6 (ج): نطاق البحث، المصحف كامل ولا السورة اللي كتقرا.
+    var inSurahOnly by remember(query, currentSurah) { mutableStateOf(false) }
     val pal = LocalPalette.current
     Box(modifier, contentAlignment = Alignment.Center) {
         if (!loaded) {
@@ -101,17 +105,25 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
         } else if (outcome.total == 0) {
             Text("لا توجد نتائج في القرآن الكامل", color = pal.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
         } else {
+            val hits = if (inSurahOnly && currentSurah > 0) outcome.hits.filter { it.ayah.surah == currentSurah } else outcome.hits
             Column(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    // شريحة النطاق فوق النتائج.
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ScopeChip("في المصحف", !inSurahOnly, pal, true) { inSurahOnly = false }
+                        Spacer(Modifier.width(6.dp))
+                        ScopeChip("في السورة الحالية", inSurahOnly, pal, currentSurah > 0) { inSurahOnly = true }
+                    }
                     // العدّاد: على اليمين، بالذهبي، بالأرقام الغربية داخل قوسين.
-                    Text("نص الآيات (${westernNumber(outcome.total)})", color = pal.gold, fontSize = 16.sp,
+                    Text("نص الآيات (${westernNumber(hits.size)})", color = pal.gold, fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp))
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp))
                 }
                 LazyColumn(Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 0.dp, bottom = bottomPad + 16.dp)) {
-                    items(outcome.hits) { hit ->
-                        SearchHitRow(hit, font, onPeek, onOpen)
+                    items(hits) { hit ->
+                        SearchHitRow(hit, font, query, onPeek, onOpen)
                         HorizontalDivider(color = pal.divider, thickness = 1.dp,
                             modifier = Modifier.padding(horizontal = 14.dp))
                     }
@@ -123,11 +135,14 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
+internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, query: String,
+                          onPeek: (Ayah) -> Unit, onOpen: (Ayah) -> Unit) {
     val pal = LocalPalette.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 14.dp)
-            .combinedClickable(onClick = { onOpen(hit.ayah) }, onLongClick = { onPeek(hit.ayah) }),
+            // المقترح 6 (ب): اللمس كيحل نافذة المعاينة، و «فتح الصفحة» اللي فيها كتنقل للصفحة.
+            // قبل، اللمس كان كيقفز للصفحة قبل ما يتحقق القارئ من النتيجة.
+            .clickable { onPeek(hit.ayah) },
             verticalAlignment = Alignment.CenterVertically) {
             // العدسة ف حد الصف على اليمين.
             SearchGlyph(pal.muted, Modifier.size(20.dp))
@@ -142,7 +157,9 @@ internal fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah
             }
             Spacer(Modifier.width(10.dp))
             // بداية الآية، مقطوعة بـ«…» ف حد السطر.
-            Text(hit.ayah.text, color = pal.ink, fontSize = 18.sp, lineHeight = 26.sp,
+            // المقترح 6 (أ): الكلمة المطابقة مظللة داخل سطر النتيجة.
+            val marked = remember(hit, query) { highlightMatch(hit.ayah.text, query, pal.accent) }
+            Text(marked, color = pal.ink, fontSize = 18.sp, lineHeight = 26.sp,
                 fontFamily = AppType.quran(font), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
@@ -280,6 +297,8 @@ internal fun SearchSheet(
     onPeek: (Ayah) -> Unit,
     onOpen: (Ayah) -> Unit,
     onClose: () -> Unit,
+    currentSurah: Int = 0,
+    currentSurahName: String = "",
     /** نافذة النظرة محلولة: الكيبورد كيتخبى، و ملي كتتسد كيرجع التركيز و الكيبورد كيما كانو. */
     peekOpen: Boolean = false,
 ) {
@@ -349,7 +368,52 @@ internal fun SearchSheet(
         if (query.isNotBlank()) {
             SearchResultsPage(outcome, query, loaded = loaded, loadError = loadError, font = font,
                 bottomPad = 0.dp, modifier = Modifier.fillMaxWidth().weight(1f),
-                onPeek = onPeek, onOpen = onOpen)
+                onPeek = onPeek, onOpen = onOpen,
+                currentSurah = currentSurah, currentSurahName = currentSurahName)
         }
+    }
+}
+
+/** شريحة نطاق البحث: «في المصحف» / «في السورة الحالية» (المقترح 6 ج). */
+@Composable
+private fun ScopeChip(label: String, chosen: Boolean, pal: Palette, enabled: Boolean, onClick: () -> Unit) {
+    val bg = if (chosen) pal.accent else pal.surfaceHigh
+    val fg = if (chosen) pal.onAccent else if (enabled) pal.ink else pal.muted
+    Box(
+        Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(bg)
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = fg, fontSize = 13.sp, fontFamily = AppType.ui)
+    }
+}
+
+/**
+ * الكلمة المطابقة مظللة داخل سطر النتيجة (المقترح 6 أ). البحث كيتجاهل التشكيل، donc كنقارنو
+ * النص بلا حركات: كنشيلو الحركات من الطرفين و كنحسبو المواضع ف النص الأصلي.
+ */
+internal fun highlightMatch(text: String, query: String, accent: Color): AnnotatedString {
+    val q = query.trim()
+    if (q.isEmpty()) return AnnotatedString(text)
+    // نسخة بلا حركات، و خريطة من كل موضع فيها لموضعو ف الأصل.
+    val stripped = StringBuilder()
+    val map = ArrayList<Int>(text.length)
+    for (i in text.indices) {
+        val c = text[i]
+        if (isMarkOrSpace(c)) continue
+        stripped.append(c)
+        map.add(i)
+    }
+    val hay = stripped.toString()
+    val needle = q.filter { !isMarkOrSpace(it) }
+    if (needle.isEmpty()) return AnnotatedString(text)
+    val at = hay.indexOf(needle)
+    if (at < 0) return AnnotatedString(text)
+    val from = map[at]
+    val to = map[minOf(at + needle.length - 1, map.size - 1)] + 1
+    return buildAnnotatedString {
+        append(text)
+        addStyle(SpanStyle(background = accent.copy(alpha = 0.28f)), from, minOf(to, text.length))
     }
 }
