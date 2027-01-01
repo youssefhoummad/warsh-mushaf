@@ -84,7 +84,7 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 
 /**
- * نتائج البحث كما ف التصميم: عدّاد «نص الايات (N)» بالذهبي على اليمين، من بعد صف لكل نتيجة،
+ * نتائج البحث كما ف التصميم: عدّاد «نص الآيات (N)» بالذهبي على اليمين، من بعد صف لكل نتيجة،
  * و خط رقيق بين الصفوف. بلا سطور تلميح (التصميم ما فيهاش).
  */
 @Composable
@@ -104,7 +104,7 @@ internal fun SearchResultsPage(outcome: QuranSearch.Outcome?, query: String, loa
             Column(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     // العدّاد: على اليمين، بالذهبي، بالأرقام الغربية داخل قوسين.
-                    Text("نص الايات (${westernNumber(outcome.total)})", color = pal.gold, fontSize = 16.sp,
+                    Text("نص الآيات (${westernNumber(outcome.total)})", color = pal.gold, fontSize = 16.sp,
                         fontWeight = FontWeight.Bold, fontFamily = AppType.ui, textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp))
                 }
@@ -263,7 +263,7 @@ internal fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, 
 
 /**
  * شاشة البحث كما ف تصميم المستخدم: رأس فيه «بحث» و سهم رجوع على اليمين، خانة مدوّرة فيها
- * العدسة على اليمين و «×» على اليسار كتفرّغ الكلمات، من بعد عدّاد «نص الايات (N)» بالذهبي،
+ * العدسة على اليمين و «×» على اليسار كتفرّغ الكلمات، من بعد عدّاد «نص الآيات (N)» بالذهبي،
  * و صف لكل نتيجة: اسم السورة بخط عريض و تحته «آية N»، و بداية الآية مقطوعة بـ«…»،
  * و عدسة ف حد الصف على اليمين، و سهم «‹» على اليسار، و خط رقيق بين الصفوف.
  * الشاشة كتحل خاوية: بلا نص إرشادي ف الخانة و بلا سطر تلميح تحتها (طلب المستخدم).

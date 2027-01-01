@@ -85,7 +85,7 @@ internal fun DownloadsWindow(
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             if (items.isEmpty()) {
-                Text("لا توجد تلاوات محفوظة بعد. شغّل سورة مرة واحدة و كتبقى محفوظة للاستماع بلا إنترنت.",
+                Text("لا توجد تلاوات محفوظة بعد. شغّل سورة مرة واحدة فتُحفظ للاستماع بلا إنترنت.",
                     color = pal.muted, fontSize = 14.sp, lineHeight = 22.sp, fontFamily = AppType.ui,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp))
             } else {

@@ -131,10 +131,13 @@ private fun CardBody(
 @Composable
 private fun RepeatStepChip(text: String, onClick: () -> Unit) {
     val pal = LocalPalette.current
-    Box(
-        Modifier.size(30.dp).clip(CircleShape).background(pal.surface).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = pal.accent, fontSize = 17.sp, fontFamily = AppType.ui)
+    // الرسم 30dp كيما كان، و هدف اللمس 48dp (المقترح 21).
+    TouchTarget {
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(pal.surface).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, color = pal.accent, fontSize = 17.sp, fontFamily = AppType.ui)
+        }
     }
 }

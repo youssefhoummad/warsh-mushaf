@@ -466,7 +466,7 @@ internal fun TafsirHost(state: TafsirState, bottomPad: androidx.compose.ui.unit.
                         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))
                 }
                 if (state.landedAyah == 0 && state.text != null && !state.loading) {
-                    Text("حزمة التفسير المثبتة لا تحدد مواضع الآيات، فما يمكنش نحلو عند الآية. حدّثها من الإعدادات.",
+                    Text("حزمة التفسير المثبتة لا تحدد مواضع الآيات، فلا يمكن الانتقال إلى الآية. حدّثها من الإعدادات.",
                         color = pal.accent, fontSize = 11.sp, lineHeight = 17.sp,
                         fontFamily = AppType.ui, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp))

@@ -176,7 +176,7 @@ internal object TafsirPacks {
         val mf = File(d, MANIFEST)
         if (!mf.isFile) return "لا يوجد ملف بيان في الحزمة"
         val m = runCatching { JSONObject(mf.readText()) }.getOrNull() ?: return "بيان الحزمة غير صالح"
-        if (m.optString("kind", "") != "tafsir") return "هاد الملف ماشي حزمة تفسير"
+        if (m.optString("kind", "") != "tafsir") return "هذا الملف ليس حزمة تفسير"
         if (m.optInt("version", 0) < 1) return "رقم إصدار الحزمة غير صالح"
         if (m.optString("scope", "").isBlank()) return "الحزمة بلا مدى سور"
         val data = File(d, DATA)

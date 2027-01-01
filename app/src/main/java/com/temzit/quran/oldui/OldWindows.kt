@@ -895,12 +895,16 @@ internal fun SurahPickerWindow(
                                                 }
                                                 Spacer(Modifier.width(8.dp))
                                                 // معلومات السورة: نفس مقاس زر الاستماع، بأيقونة معلومات و ليس تشغيلا.
-                                                Surface(shape = CircleShape, color = pal.surface,
-                                                    modifier = Modifier.size(34.dp).clickable { onInfo(number) }
-                                                        .semantics { contentDescription = "موضوعات السورة" }) {
-                                                    Box(contentAlignment = Alignment.Center) { InfoGlyph(pal.strong, Modifier.size(18.dp)) }
+                                                // الرسم 34dp، و هدف اللمس 48dp (المقترح 21).
+                                                com.temzit.quran.TouchTarget {
+                                                    Surface(shape = CircleShape, color = pal.surface,
+                                                        modifier = Modifier.size(34.dp).clickable { onInfo(number) }
+                                                            .semantics { contentDescription = "موضوعات السورة" }) {
+                                                        Box(contentAlignment = Alignment.Center) { InfoGlyph(pal.strong, Modifier.size(18.dp)) }
+                                                    }
                                                 }
                                                 Spacer(Modifier.width(6.dp))
+                                                com.temzit.quran.TouchTarget {
                                                 Surface(shape = CircleShape, color = pal.surface,
                                                     modifier = Modifier.size(34.dp)
                                                         .then(if (onPlay == null) Modifier else Modifier.clickable { onPlay(number) })
@@ -911,6 +915,7 @@ internal fun SurahPickerWindow(
                                                     Box(contentAlignment = Alignment.Center) {
                                                         PlayGlyph(if (onPlay == null) pal.muted else pal.gold, Modifier.size(15.dp))
                                                     }
+                                                }
                                                 }
                                             }
                                             }
@@ -1079,9 +1084,11 @@ internal fun PagePickerWindow(
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             // نفس ترتيب باقي النوافذ: × ف اليمين و العلامة المرجعية ف اليسار (كان العكس هنا،
             // فكانت نافذة الانتقال وحدها مختلفة على نافذة الحزب و نافذة السور).
-            BookmarkGlyph(bookmarked, Modifier.align(Alignment.CenterEnd).size(30.dp)
-                .clickable { onToggleBookmark() }
-                .semantics { contentDescription = if (bookmarked) "إزالة علامة الصفحة" else "حفظ الصفحة" })
+            // الرسم 30dp كيما كان، و هدف اللمس 48dp (المقترح 21).
+            com.temzit.quran.TouchTarget(Modifier.align(Alignment.CenterEnd)) {
+                BookmarkGlyph(bookmarked, Modifier.size(30.dp).clickable { onToggleBookmark() }
+                    .semantics { contentDescription = if (bookmarked) "إزالة علامة الصفحة" else "حفظ الصفحة" })
+            }
             Box(Modifier.align(Alignment.CenterStart).size(46.dp).clip(CircleShape)
                 .clickable { onClose() }.semantics { contentDescription = "إغلاق" }, contentAlignment = Alignment.Center) { CloseGlyph(pal.strong, Modifier.size(20.dp)) }
         }
@@ -1099,12 +1106,15 @@ internal fun PagePickerWindow(
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             // السهمان معكوسان: كل جهة تشير في الاتجاه الذي تتحرك فيه.
-            PageStepButton(pointsRight = true, enabled = target < pageTotal, onClick = { if (target < pageTotal) onTarget(target + 1) })
+            // المقترح 20 (كلام المستخدم: «الواجهة صحيحة، الوظائف مقلوبة»): الرسم كيما هو،
+            // و الفعل تبدل: السهم اللي كيشير لليمين كيرجع للصفحة السابقة، و اللي كيشير
+            // لليسار كيمشي للصفحة الموالية، كيما التقليب ف مصحف كيتقرا من اليمين لليسار.
+            PageStepButton(pointsRight = true, enabled = target > 1, onClick = { if (target > 1) onTarget(target - 1) })
             Button(onClick = { onGo(target) }, modifier = Modifier.weight(1f).padding(horizontal = 12.dp).height(54.dp),
                 shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = pal.surahBadge, contentColor = pal.accent)) {
                 Text("انتقال", fontSize = 21.sp)
             }
-            PageStepButton(pointsRight = false, enabled = target > 1, onClick = { if (target > 1) onTarget(target - 1) })
+            PageStepButton(pointsRight = false, enabled = target < pageTotal, onClick = { if (target < pageTotal) onTarget(target + 1) })
         }
     }
 }
@@ -1839,7 +1849,7 @@ internal fun SettingsWindow(
                 SettingsRow("القارئ", pal, reciterName,
                     control = { SettingsAction("تغيير", pal) { onOpenReciters() } })
                 SettingsRow("التلاوات المنزلة", pal,
-                    if (downloadsCount == 0) "لا شيء محفوظ بعد. تشغيل سورة مرة واحدة كيحفظها."
+                    if (downloadsCount == 0) "لا شيء محفوظ بعد. تشغيل سورة مرة واحدة يحفظها."
                     else "$downloadsCount سورة · $downloadsSize",
                     control = { SettingsAction("عرض", pal) { onOpenDownloads() } })
             }
