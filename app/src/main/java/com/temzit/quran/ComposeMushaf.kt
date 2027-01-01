@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -184,7 +185,10 @@ fun ComposeMushaf(
     var rangeTo by remember { mutableIntStateOf(0) }
     // ارتفاع الشريط السفلي المقيس: النافذة تتوقف عنده بالضبط، لا قبله و لا تحته.
     var barPx by remember { mutableFloatStateOf(0f) }
-    var crashLog by remember { mutableStateOf(CrashLog.read(context)) }
+    // المقترح 4: العطل كيتقرا مرة وحدة و كيتمحى دغيا، فما كيبانش مرتين. النص كيبقى ف الذاكرة
+    // باش «نسخ التفاصيل» و «عرض التفاصيل» يخدمو، و ما بقاش يتحل عند كل فتحة.
+    var crashLog by remember { mutableStateOf(CrashLog.read(context)?.also { CrashLog.clear(context) }) }
+    var crashDetails by remember { mutableStateOf(false) }
     // الاستماع: مشغل واحد للشاشة، شريط فوق الشريط السفلي، و قارئ محفوظ في الإعدادات.
     val player = remember { RecitationPlayer(context) }
     var playing by remember { mutableStateOf(false) }
@@ -856,15 +860,21 @@ fun ComposeMushaf(
                 }
             }
         }
-        // سجل العطل السابق: نافذة واحدة عند الفتح، بنص كامل يُنسخ.
+        // المقترح 4: سطر واحد بدل أثر برمجي بالإنجليزية فوق المصحف. النص التقني غير داخل
+        // «عرض التفاصيل»، و النافذة كتتسد باللمسة من برا.
         crashLog?.let { log ->
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = { crashLog = null },
                 containerColor = pal.surface,
-                title = { Text("حصل خطأ في المرة السابقة", color = pal.strong, fontSize = 19.sp, fontFamily = AppType.ui) },
+                title = { Text("حدث خطأ في المرة السابقة", color = pal.strong, fontSize = 18.sp, fontFamily = AppType.ui) },
                 text = {
-                    Column(Modifier.heightIn(max = Dp(360f)).verticalScroll(rememberScrollState())) {
-                        Text(log, fontSize = 11.sp, lineHeight = 15.sp, color = pal.ink)
+                    if (crashDetails) {
+                        Column(Modifier.heightIn(max = Dp(360f)).verticalScroll(rememberScrollState())) {
+                            Text(log, fontSize = 11.sp, lineHeight = 15.sp, color = pal.ink)
+                        }
+                    } else {
+                        Text("يمكنك نسخ التفاصيل وإرسالها، أو إخفاء هذا الإشعار.",
+                            color = pal.muted, fontSize = 14.sp, fontFamily = AppType.ui)
                     }
                 },
                 confirmButton = {
@@ -872,11 +882,16 @@ fun ComposeMushaf(
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("crash", log))
                         Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
-                    }) { Text("نسخ", color = pal.accent) }
+                    }) { Text("نسخ التفاصيل", color = pal.accent) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { CrashLog.clear(context); crashLog = null }) {
-                        Text("إغلاق", color = pal.accent)
+                    Row {
+                        TextButton(onClick = { crashDetails = !crashDetails }) {
+                            Text(if (crashDetails) "إخفاء التفاصيل" else "عرض التفاصيل", color = pal.accent)
+                        }
+                        TextButton(onClick = { crashLog = null }) {
+                            Text("إخفاء", color = pal.accent)
+                        }
                     }
                 },
             )

@@ -118,29 +118,45 @@ class ComposeMushafActivity : ComponentActivity() {
         }
         val prefs = getSharedPreferences("mushaf", MODE_PRIVATE)
         val start = prefs.getInt("last_page", 1)
+        // المقترح 17: الواجهة كتركّب دغيا بمؤشر «جارٍ فتح المصحف…»، و ملي تتقرا الحزمة
+        // كيتبدل المؤشر بالقارئ ف نفس الشاشة. قبل كانت الشاشة كتبقى خاوية بلا أي خبر.
+        val loaded = androidx.compose.runtime.mutableStateOf<Quad?>(null)
+        val dark = themeIsDark(this)
+        setContent {
+            MaterialTheme {
+                // لون الخلفية يتبع المظهر المحفوظ، حتى لا يظهر شريط فاتح تحت الواجهة الداكنة.
+                Surface(color = if (dark) Color(0xFF1D1C1B) else Color(0xFFFDFBF7)) {
+                    val q = loaded.value
+                    if (q == null) {
+                        OpeningIndicator(dark)
+                    } else {
+                        ComposeMushaf(
+                            pages = q.pages,
+                            surahs = q.surahs,
+                            hizbs = q.hizbs,
+                            pageMeta = q.meta,
+                            initialPage = start,
+                            onPageSelected = { p -> getSharedPreferences("mushaf", MODE_PRIVATE).edit().putInt("last_page", p).apply() },
+                            onRegisterPageTap = { tap -> onPageTap = tap },
+                        )
+                    }
+                }
+            }
+        }
         Thread {
             val pages = MushafRepository.loadPages(this)
             val surahs = MushafRepository.loadSurahs(this)
             val hizbs = MushafRepository.loadHizbs(this)
             val meta = MushafRepository.loadPageMeta(this)
-            runOnUiThread {
-                setContent {
-                    MaterialTheme {
-                        // لون الخلفية يتبع المظهر المحفوظ، حتى لا يظهر شريط فاتح تحت الواجهة الداكنة.
-                        Surface(color = if (themeIsDark(this@ComposeMushafActivity)) Color(0xFF1D1C1B) else Color(0xFFFDFBF7)) {
-                            ComposeMushaf(
-                                pages = pages,
-                                surahs = surahs,
-                                hizbs = hizbs,
-                                pageMeta = meta,
-                                initialPage = start,
-                                onPageSelected = { p -> getSharedPreferences("mushaf", MODE_PRIVATE).edit().putInt("last_page", p).apply() },
-                                onRegisterPageTap = { tap -> onPageTap = tap },
-                            )
-                        }
-                    }
-                }
-            }
+            runOnUiThread { loaded.value = Quad(pages, surahs, hizbs, meta) }
         }.start()
     }
+
+    /** الحزمة كاملة بعد ما تتقرا: كنخزنوها ف حالة وحدى باش الشاشة تبدل من المؤشر للقارئ. */
+    private data class Quad(
+        val pages: List<PageData>,
+        val surahs: List<SurahInfo>,
+        val hizbs: List<HizbInfo>,
+        val meta: List<PageMeta>,
+    )
 }
