@@ -885,7 +885,10 @@ fun ComposeMushaf(
                                     PagePickerWindow(
                                         drag = drag,
                                         target = pageTarget,
-                                        preview = pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty(),
+                                        // المقترح: معاينة الصفحة كانت مقطوعة ف وسط الكلمة من الحزمة
+                                        // (553 صفحة من 604)، و فيها علامة ۞ ف 72 صفحة. كنقادوها بنفس
+                                        // قاعدة الأحزاب باش الجوج يقراو بنفس الشكل.
+                                        preview = PreviewText.of(pageMeta.getOrNull(pageTarget - 1)?.preview.orEmpty()),
                                         surahName = pageMeta.getOrNull(pageTarget - 1)?.surahName.orEmpty(),
                                         surahNumber = pageMeta.getOrNull(pageTarget - 1)?.surah ?: 0,
                                         firstAyah = pageFirstAyah,

@@ -974,7 +974,8 @@ internal fun HizbPickerWindow(
         kotlinx.coroutines.delay(260)
         val h = hizbs.getOrNull(target - 1) ?: return@LaunchedEffect
         preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching { MushafRepository.ayahText(context, h.surah, h.ayah) }.getOrDefault("")
+            com.temzit.quran.PreviewText.of(
+                runCatching { MushafRepository.ayahText(context, h.surah, h.ayah) }.getOrDefault(""))
         }
     }
     val pal = LocalPalette.current
